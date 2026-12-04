@@ -55,6 +55,9 @@ Section Definitions.
           [ Γ |- A ] ->
           [Γ ,, A |- B ] ->
           [ Γ |- tSigW gr A B ]
+      | wfTypeList {Γ} {A} :
+          [ Γ |- A ] ->
+          [ Γ |- tList A ]
       | wfTypeUniv {Γ} {A} :
           [ Γ |- A : U ] -> 
           [ Γ |- A ]
@@ -148,6 +151,24 @@ Section Definitions.
         [Γ |- t : tSigW gr A B] ->
         [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
         [Γ |- tProdRec r gr C t u : C[t..]]
+      | wfTermList {Γ} {A} :
+        [Γ |- A : U] ->
+        [Γ |- tList A : U]
+      | wfTermNil {Γ} {A} :
+        [Γ |- A] ->
+        [Γ |- tNil A : tList A]
+      | wfTermCons {Γ} {A hd tl} :
+        [Γ |- A] ->
+        [Γ |- hd : A] ->
+        [Γ |- tl : tList A] ->
+        [Γ |- tCons A hd tl : tList A]
+      | wfTermListElim {Γ gp gq gr A P hn hc l} :
+        [Γ |- A] ->
+        [Γ,, tList A |- P] ->
+        [Γ |- hn : P[(tNil A)..]] ->
+        [Γ |- hc : elimConsHypTy gp gq gr A P] ->
+        [Γ |- l : tList A] ->
+        [Γ |- tListElim gp gq gr A P hn hc l : P[l..]]
       | wfTermConv {Γ} {t A B} :
           [ Γ |- t : A ] -> 
           [ Γ |- A ≅ B ] -> 
@@ -175,6 +196,9 @@ Section Definitions.
           [ Γ |- A ≅ B] ->
           [ Γ ,, A |- C ≅ D] ->
           [ Γ |- tSigW gr A C ≅ tSigW gr B D]
+      | TypeListCong {Γ} {A A'} :
+          [ Γ |- A ≅ A'] ->
+          [ Γ |- tList A ≅ tList A']
       | TypeRefl {Γ} {A} : 
           [ Γ |- A ] ->
           [ Γ |- A ≅ A]
@@ -353,6 +377,48 @@ Section Definitions.
           [Γ |- b : B'[a..]] ->
           [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
           [Γ |- tProdRec r gr C (tPairW gr A' B' a b) u ≅ u[b .: a..] : C[(tPairW gr A' B' a b)..]]
+      | TermListCong {Γ} {A A'} :
+          [Γ |- A ≅ A' : U] ->
+          [Γ |- tList A ≅ tList A' : U]
+      | TermNilCong {Γ} {A A' A''} :
+          [Γ |- A] ->
+          [Γ |- A ≅ A'] ->
+          [Γ |- A ≅ A''] ->
+          [Γ |- tNil A' ≅ tNil A'' : tList A]
+      | TermConsCong {Γ} {A A' A'' hd hd' tl tl'} :
+          [Γ |- A] ->
+          [Γ |- A ≅ A'] ->
+          [Γ |- A ≅ A''] ->
+          [Γ |- hd ≅ hd' : A] ->
+          [Γ |- tl ≅ tl' : tList A] ->
+          [Γ |- tCons A' hd tl ≅ tCons A'' hd' tl' : tList A]
+      | TermListElimCong {Γ gp gq gr A A' P P' hn hn' hc hc' l l'} :
+          [Γ |- A] ->
+          [Γ |- A ≅ A'] ->
+          [Γ,, tList A |- P ≅ P'] ->
+          [Γ |- hn ≅ hn' : P[(tNil A)..]] ->
+          [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
+          [Γ |- l ≅ l' : tList A] ->
+          [Γ |- tListElim gp gq gr A P hn hc l ≅ tListElim gp gq gr A' P' hn' hc' l' : P[l..]]
+      | TermListElimNil {Γ gp gq gr A P hn hc A'} :
+          [Γ |- A] ->
+          [Γ,, tList A |- P] ->
+          [Γ |- hn : P[(tNil A)..]] ->
+          [Γ |- hc : elimConsHypTy gp gq gr A P] ->
+          [Γ |- A'] ->
+          [Γ |- A ≅ A'] ->
+          [Γ |- tListElim gp gq gr A P hn hc (tNil A') ≅ hn : P[(tNil A')..]]
+      | TermListElimCons {Γ gp gq gr A P hn hc A' hd tl} :
+          [Γ |- A] ->
+          [Γ,, tList A |- P] ->
+          [Γ |- hn : P[(tNil A)..]] ->
+          [Γ |- hc : elimConsHypTy gp gq gr A P] ->
+          [Γ |- A'] ->
+          [Γ |- A ≅ A'] ->
+          [Γ |- hd : A] ->
+          [Γ |- tl : tList A] ->
+          [Γ |- tListElim gp gq gr A P hn hc (tCons A' hd tl) ≅
+            tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl) : P[(tCons A' hd tl)..]]
       | TermRefl {Γ} {t A} :
           [ Γ |- t : A ] -> 
           [ Γ |- t ≅ t : A ]
@@ -448,6 +514,14 @@ Section Definitions.
       [Γ |- n ~ n' : tSigW gr A B] ->
       [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] ->
       [Γ |- tProdRec r gr C n u ~ tProdRec r gr C' n' u' : C[n..]]
+
+  | neuConvListElim {gp gq gr A A' P P' hn hn' hc hc' n n'} :
+      [Γ |- A ≅ A'] ->
+      [Γ,, tList A |- P ≅ P'] ->
+      [Γ |- hn ≅ hn' : P[(tNil A)..]] ->
+      [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
+      [Γ |- n ~ n' : tList A] ->
+      [Γ |- tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n' : P[n..]]
 
   | neuConvConv {A B n n'} :
       [Γ |- n ~ n' : A] ->
@@ -611,6 +685,11 @@ Definition termGenData (Γ : context) (t T : term) : Type :=
      [× T = tSigW gr A B, [Γ |- A], [Γ,, A |- B], [Γ |- a : A] & [Γ |- b : B[a..]]]
     | tProdRec r gr C t u => ∑ A B,
       [× T = C[t..], [Γ |- A], [Γ,, A |- B], [Γ,, tSigW gr A B |- C], [Γ |- t : tSigW gr A B] & [Γ,, A,, B |- u : prodRecMotive gr A B C]]
+    | tList A => [× T = U & [Γ |- A : U]]
+    | tNil A => [× T = tList A & [Γ |- A]]
+    | tCons A hd tl => [× T = tList A, [Γ |- A], [Γ |- hd : A] & [Γ |- tl : tList A]]
+    | tListElim gp gq gr A P hn hc l =>
+      [× T = P[l..], [Γ |- A], [Γ,, tList A |- P], [Γ |- hn : P[(tNil A)..]], [Γ |- hc : elimConsHypTy gp gq gr A P] & [Γ |- l : tList A]]
   end.
 
 (* Use `termGen` from later on instead after this file. *)
@@ -658,6 +737,16 @@ Proof.
     split ; now econstructor.
 Qed.
 
+Lemma list_ty_inv Γ A :
+  [Γ |- tList A] -> [Γ |- A].
+Proof.
+  intros Hty.
+  inversion Hty ; subst ; refold.
+  - easy.
+  - eapply _termGen in H as (?&[]&_) ; subst.
+    now econstructor.
+Qed.
+
 Lemma id_ty_inv Γ A x y :
   [Γ |- tId A x y] ->
   [× [Γ |- A], [Γ |- x : A] & [Γ |- y : A]].
@@ -674,6 +763,6 @@ Lemma neutral_ty_inv Γ A :
 Proof.
   intros Hty Hne.
   inversion Hty ; subst ; refold.
-  1-7: inversion Hne.
+  1-8: inversion Hne.
   easy.
 Qed.

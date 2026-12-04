@@ -255,6 +255,9 @@ Section GenericTyping.
       [ Γ |- A ] ->
       [Γ ,, A |- B ] ->
       [ Γ |- tSigW gr A B ] ;
+    wft_list {Γ} {A} :
+      [ Γ |- A ] ->
+      [ Γ |- tList A ] ;
     wft_term {Γ} {A} :
       [ Γ |- A : U ] ->
       [ Γ |- A ] ;
@@ -352,6 +355,24 @@ Section GenericTyping.
         [Γ |- t : tSigW gr A B] ->
         [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
         [Γ |- tProdRec r gr C t u : C[t..]] ;
+    ty_list {Γ} {A} :
+        [Γ |- A : U] ->
+        [Γ |- tList A : U] ;
+    ty_nil {Γ} {A} :
+        [Γ |- A] ->
+        [Γ |- tNil A : tList A] ;
+    ty_cons {Γ} {A hd tl} :
+        [Γ |- A] ->
+        [Γ |- hd : A] ->
+        [Γ |- tl : tList A] ->
+        [Γ |- tCons A hd tl : tList A] ;
+    ty_listElim {Γ gp gq gr A P hn hc l} :
+        [Γ |- A] ->
+        [Γ,, tList A |- P] ->
+        [Γ |- hn : P[(tNil A)..]] ->
+        [Γ |- hc : elimConsHypTy gp gq gr A P] ->
+        [Γ |- l : tList A] ->
+        [Γ |- tListElim gp gq gr A P hn hc l : P[l..]] ;
     ty_exp {Γ t A A'} : [Γ |- t : A'] -> [Γ |- A ⤳* A'] -> [Γ |- t : A] ;
     ty_conv {Γ t A A'} : [Γ |- t : A'] -> [Γ |- A' ≅ A] -> [Γ |- t : A] ;
   }.
@@ -385,6 +406,9 @@ Section GenericTyping.
       [Γ |- A] ->
       [Γ |- A ≅ A'] -> [Γ,, A |- B ≅ B'] ->
       [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ;
+    convty_list {Γ A A'} :
+      [Γ |- A ≅ A'] ->
+      [Γ |- tList A ≅ tList A'] ;
   }.
 
   Class ConvTermProperties :=
@@ -463,6 +487,19 @@ Section GenericTyping.
       [Γ |- a' : A'] ->
       [Γ |- b' : B'[a'..]] ->
       [Γ |- tPairW gr A B a b ≅ tPairW gr A' B' a' b' : tSigW gr A B] ;
+    convtm_list {Γ A A'} :
+      [Γ |- A ≅ A' : U] ->
+      [Γ |- tList A ≅ tList A' : U] ;
+    convtm_nil {Γ A A'} :
+      [Γ |- A] ->
+      [Γ |- A ≅ A'] ->
+      [Γ |- tNil A ≅ tNil A' : tList A] ;
+    convtm_cons {Γ A A' hd hd' tl tl'} :
+      [Γ |- A] ->
+      [Γ |- A ≅ A'] ->
+      [Γ |- hd ≅ hd' : A] ->
+      [Γ |- tl ≅ tl' : tList A] ->
+      [Γ |- tCons A hd tl ≅ tCons A' hd' tl' : tList A] ;
   }.
 
   Class ConvNeuProperties :=
@@ -513,6 +550,15 @@ Section GenericTyping.
       [Γ |- n ~ n' : tSigW gr A B] ->
       [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] ->
       [Γ |- tProdRec r gr C n u ~ tProdRec r gr C' n' u' : C[n..]] ;
+    convneu_listElim {Γ gp gq gr A A' P P' hn hn' hc hc' n n'} :
+      (* Parameter well formed, as for [convneu_IdElim] *)
+      [Γ |- A] ->
+      [Γ |- A ≅ A'] ->
+      [Γ,, tList A |- P ≅ P'] ->
+      [Γ |- hn ≅ hn' : P[(tNil A)..]] ->
+      [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
+      [Γ |- n ~ n' : tList A] ->
+      [Γ |- tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n' : P[n..]] ;
   }.
 
   Class RedTypeProperties :=
@@ -624,6 +670,32 @@ Section GenericTyping.
       [Γ |- t ⤳* t' : tSigW gr A B] ->
       [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
       [Γ |- tProdRec r gr C t u ⤳* tProdRec r gr C t' u : C[t..]] ;
+    redtm_listElimNil {Γ gp gq gr A P hn hc A'} :
+      [Γ |- A] ->
+      [Γ,, tList A |- P] ->
+      [Γ |- hn : P[(tNil A)..]] ->
+      [Γ |- hc : elimConsHypTy gp gq gr A P] ->
+      [Γ |- A'] ->
+      [Γ |- A ≅ A'] ->
+      [Γ |- tListElim gp gq gr A P hn hc (tNil A') ⤳* hn : P[(tNil A')..]] ;
+    redtm_listElimCons {Γ gp gq gr A P hn hc A' hd tl} :
+      [Γ |- A] ->
+      [Γ,, tList A |- P] ->
+      [Γ |- hn : P[(tNil A)..]] ->
+      [Γ |- hc : elimConsHypTy gp gq gr A P] ->
+      [Γ |- A'] ->
+      [Γ |- A ≅ A'] ->
+      [Γ |- hd : A] ->
+      [Γ |- tl : tList A] ->
+      [Γ |- tListElim gp gq gr A P hn hc (tCons A' hd tl) ⤳*
+        tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl) : P[(tCons A' hd tl)..]] ;
+    redtm_listElim {Γ gp gq gr A P hn hc l l'} :
+      [Γ |- A] ->
+      [Γ,, tList A |- P] ->
+      [Γ |- hn : P[(tNil A)..]] ->
+      [Γ |- hc : elimConsHypTy gp gq gr A P] ->
+      [Γ |- l ⤳* l' : tList A] ->
+      [Γ |- tListElim gp gq gr A P hn hc l ⤳* tListElim gp gq gr A P hn hc l' : P[l..]] ;
     redtm_conv {Γ t u A A'} :
       [Γ |- t ⤳* u : A] ->
       [Γ |- A ≅ A'] ->
@@ -662,11 +734,11 @@ Class GenericTypingProperties `(ta : tag)
 #[export] Hint Resolve wfc_wft wfc_ty wfc_convty wfc_convtm wfc_redty wfc_redtm : gen_typing.
 (* Priority 2 *)
 #[export] Hint Resolve wfc_nil wfc_cons | 2 : gen_typing.
-#[export] Hint Resolve wft_wk wft_U wft_prod wft_sig wft_Id wft_sigW | 2 : gen_typing.
-#[export] Hint Resolve ty_wk ty_var ty_prod ty_lam ty_app ty_nat ty_empty ty_zero ty_succ ty_natElim ty_emptyElim ty_sig ty_pair ty_fst ty_snd ty_Id ty_refl ty_IdElim ty_sigW ty_pairW ty_prodRec | 2 : gen_typing.
-#[export] Hint Resolve convty_wk convty_uni convty_prod convty_sig convty_Id convty_sigW | 2 : gen_typing.
-#[export] Hint Resolve convtm_wk convtm_prod convtm_sig convtm_eta convtm_nat convtm_empty convtm_zero convtm_succ convtm_eta_sig convtm_Id convtm_refl convtm_sigW convtm_pairW | 2 : gen_typing.
-#[export] Hint Resolve convneu_wk convneu_var convneu_app convneu_natElim convneu_emptyElim convneu_fst convneu_snd convneu_IdElim convneu_prodRec | 2 : gen_typing.
+#[export] Hint Resolve wft_wk wft_U wft_prod wft_sig wft_Id wft_sigW wft_list | 2 : gen_typing.
+#[export] Hint Resolve ty_wk ty_var ty_prod ty_lam ty_app ty_nat ty_empty ty_zero ty_succ ty_natElim ty_emptyElim ty_sig ty_pair ty_fst ty_snd ty_Id ty_refl ty_IdElim ty_sigW ty_pairW ty_prodRec ty_list ty_nil ty_cons ty_listElim | 2 : gen_typing.
+#[export] Hint Resolve convty_wk convty_uni convty_prod convty_sig convty_Id convty_sigW convty_list | 2 : gen_typing.
+#[export] Hint Resolve convtm_wk convtm_prod convtm_sig convtm_eta convtm_nat convtm_empty convtm_zero convtm_succ convtm_eta_sig convtm_Id convtm_refl convtm_sigW convtm_pairW convtm_list convtm_nil convtm_cons | 2 : gen_typing.
+#[export] Hint Resolve convneu_wk convneu_var convneu_app convneu_natElim convneu_emptyElim convneu_fst convneu_snd convneu_IdElim convneu_prodRec convneu_listElim | 2 : gen_typing.
 #[export] Hint Resolve redty_ty_src redtm_ty_src | 2 : gen_typing.
 (* Priority 4 *)
 #[export] Hint Resolve wft_term convty_term convtm_convneu | 4 : gen_typing.

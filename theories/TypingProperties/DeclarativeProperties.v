@@ -43,6 +43,7 @@ Section TypingWk.
     - intros * _ ihA _ ihB **; rewrite <- wk_sigW.
       constructor; eauto.
       eapply ihB; constructor; eauto.
+    - intros * _ ihA **; cbn; constructor; eauto.
     - intros * _ IHA ? * ?.
       econstructor.
       now eapply IHA.
@@ -145,6 +146,20 @@ Section TypingWk.
       + rewrite wk_sigW; now eapply iht.
       + rewrite <- wk_prodRecMotive; eapply (ihu _ (wk_up _ (wk_up _ ρ))).
         now constructor.
+    - intros * _ ihA **; cbn; constructor; eauto.
+    - intros * _ ihA **; cbn; constructor; eauto.
+    - intros * _ ihA _ ihhd _ ihtl **; cbn; constructor; eauto.
+    - intros * _ ihA _ ihP _ ihhn _ ihhc _ ihl Δ ρ HΔ.
+      erewrite (subst_ren_wk_up (A := tList A)); cbn; eapply wfTermListElim.
+      * now eapply ihA.
+      * eapply ihP; constructor; tea; constructor; now eapply ihA.
+      * eapply typing_meta_conv.
+        1: now eapply ihhn.
+        now bsimpl.
+      * eapply typing_meta_conv.
+        1: now eapply ihhc.
+        now rewrite wk_elimConsHypTy.
+      * now eapply ihl.
     - intros * _ IHt _ IHAB ? ρ ?.
       econstructor.
       1: now eapply IHt.
@@ -165,6 +180,7 @@ Section TypingWk.
     - intros * ? ihA ? ihAB ? ihCD **; rewrite <- !wk_sigW.
       constructor; eauto.
       eapply ihCD; constructor; eauto.
+    - intros * _ ihA **; cbn; constructor; eauto.
     - intros * _ IHA ? ρ ?.
       eapply TypeRefl.
       now eapply IHA.
@@ -356,6 +372,49 @@ Section TypingWk.
       + rewrite <- subst_ren_wk_up; now eapply ihb'.
       + rewrite <- wk_prodRecMotive; eapply (ihu _ (wk_up _ (wk_up _ ρ))).
         now constructor.
+    - intros * _ ihA **; cbn; constructor; eauto.
+    - intros * _ ihA _ ihA' _ ihA'' **; cbn; constructor; eauto.
+    - intros * _ ihA _ ihA' _ ihA'' _ ihhd _ ihtl **; cbn; constructor; eauto.
+    - intros * _ ihA _ ihAA' _ ihP _ ihhn _ ihhc _ ihl Δ ρ HΔ.
+      erewrite (subst_ren_wk_up (A := tList A)); cbn; eapply TermListElimCong.
+      * now eapply ihA.
+      * now eapply ihAA'.
+      * eapply ihP; constructor; tea; constructor; now eapply ihA.
+      * eapply convtm_meta_conv.
+        1: now eapply ihhn.
+        2: reflexivity.
+        now bsimpl.
+      * eapply convtm_meta_conv.
+        1: now eapply ihhc.
+        2: reflexivity.
+        now rewrite wk_elimConsHypTy.
+      * now eapply ihl.
+    - intros * _ ihA _ ihP _ ihhn _ ihhc _ ihA' _ ihAA' Δ ρ HΔ.
+      erewrite (subst_ren_wk_up (A := tList A)); cbn; eapply TermListElimNil.
+      * now eapply ihA.
+      * eapply ihP; constructor; tea; constructor; now eapply ihA.
+      * eapply typing_meta_conv.
+        1: now eapply ihhn.
+        now bsimpl.
+      * eapply typing_meta_conv.
+        1: now eapply ihhc.
+        now rewrite wk_elimConsHypTy.
+      * now eapply ihA'.
+      * now eapply ihAA'.
+    - intros * _ ihA _ ihP _ ihhn _ ihhc _ ihA' _ ihAA' _ ihhd _ ihtl Δ ρ HΔ.
+      erewrite (subst_ren_wk_up (A := tList A)); cbn; eapply TermListElimCons.
+      * now eapply ihA.
+      * eapply ihP; constructor; tea; constructor; now eapply ihA.
+      * eapply typing_meta_conv.
+        1: now eapply ihhn.
+        now bsimpl.
+      * eapply typing_meta_conv.
+        1: now eapply ihhc.
+        now rewrite wk_elimConsHypTy.
+      * now eapply ihA'.
+      * now eapply ihAA'.
+      * now eapply ihhd.
+      * now eapply ihtl.
     - intros * _ IHt ? ρ ?.
       now econstructor.
     - intros * _ IHt _ IHA ? ρ ?.
@@ -390,18 +449,26 @@ Section Boundaries.
     now inversion 1.
   Qed.
 
+  (** Graded fork: proved together, since [tNil A] has only the type premise [Γ |- A]. *)
+  Lemma boundary_ty_tm_ctx :
+    WfDeclInductionConcl (fun _ => True) (fun Γ _ => [|- Γ]) (fun Γ _ _ => [|- Γ])
+      (fun _ _ _ => True) (fun _ _ _ _ => True).
+  Proof.
+    apply WfDeclInduction; intros; now eauto using boundary_ctx_ctx.
+  Qed.
+
   Definition boundary_tm_ctx {Γ} {t A} :
       [ Γ |- t : A ] ->
       [ |- Γ ].
   Proof.
-    induction 1 ; now eauto using boundary_ctx_ctx.
+    apply boundary_ty_tm_ctx.
   Qed.
 
   Definition boundary_ty_ctx {Γ} {A} :
       [ Γ |- A ] ->
       [ |- Γ ].
   Proof.
-    induction 1; now eauto using boundary_tm_ctx.
+    apply boundary_ty_tm_ctx.
   Qed.
 
   Definition boundary_tm_conv_ctx {Γ} {t u A} :
@@ -611,6 +678,7 @@ Module WeakDeclarativeTypingProperties.
   - now econstructor.
   - now econstructor.
   - now econstructor.
+  - now econstructor.
   Qed.
 
   #[export, refine] Instance ConvTermDeclProperties : ConvTermProperties (ta := de) := {}.
@@ -650,6 +718,9 @@ Module WeakDeclarativeTypingProperties.
   - now econstructor.
   - now econstructor.
   - intros; eapply TermPairWCong; tea; eapply TypeRefl; now econstructor.
+  - now econstructor.
+  - intros; eapply (TermNilCong (A' := A)); tea; now apply TypeRefl.
+  - intros; eapply (TermConsCong (A' := A)); tea; now apply TypeRefl.
   Qed.
 
   #[export, refine] Instance ConvNeuDeclProperties : ConvNeuProperties (ta := de) := {}.
@@ -671,6 +742,7 @@ Module WeakDeclarativeTypingProperties.
   - intros ?????? [] ; split; now econstructor.
   - intros * ??????? []; split; now econstructor.
   - intros * ??? [] ?; split; now econstructor.
+  - intros * ????? []; split; now econstructor.
   Qed.
 
   #[export, refine] Instance RedTermDeclProperties : RedTermProperties (ta := de) := {}.
@@ -741,6 +813,24 @@ Module WeakDeclarativeTypingProperties.
   - intros * ??? [] ?; split; refold.
     + now econstructor.
     + now eapply redalg_prodRec.
+    + econstructor; tea; first [now eapply TypeRefl|now eapply TermRefl].
+  - intros; split; refold.
+    + eapply wfTermListElim; tea.
+      eapply wfTermConv; [now econstructor|].
+      now eapply TypeSym, TypeListCong.
+    + eapply redalg_one_step; constructor.
+    + now eapply TermListElimNil.
+  - intros; split; refold.
+    + eapply wfTermListElim; tea.
+      eapply wfTermConv; [eapply wfTermCons|]; tea.
+      * now econstructor.
+      * econstructor; tea; now constructor.
+      * now eapply TypeSym, TypeListCong.
+    + eapply redalg_one_step; constructor.
+    + now eapply TermListElimCons.
+  - intros * ???? []; split; refold.
+    + now econstructor.
+    + now eapply redalg_listElim.
     + econstructor; tea; first [now eapply TypeRefl|now eapply TermRefl].
   - intros; now eapply redtmdecl_conv.
   - intros; split.
