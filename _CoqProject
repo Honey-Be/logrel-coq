@@ -119,3 +119,4 @@ theories/Graded/Usage.v
 theories/Graded/UsageSR.v
 theories/Graded/Target.v
 theories/Graded/Erasure.v
+theories/Graded/ErasureRel.v
