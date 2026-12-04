@@ -136,7 +136,7 @@ Qed.
         1-3: reflexivity.
         econstructor.
         1-2: eapply isFun_whnf ;
-          match goal with H : isWfFun _ _ _ ?f |- isFun ?f => destruct H end; constructor;
+          match goal with H : isWfFun _ _ _ _ ?f |- isFun ?f => destruct H end; constructor;
           match goal with H : [_ |-[bn] ?f ~ ?f : _] |- whne ?f =>
             now destruct H as [?????%algo_conv_wh] end.
         eassumption.
@@ -157,7 +157,7 @@ Qed.
         1-3: reflexivity.
         econstructor; tea.
         1-2: eapply isPair_whnf;
-          match goal with H : isWfPair _ _ _ ?f |- isPair ?f => destruct H end; constructor;
+          match goal with H : isWfPair _ _ _ _ ?f |- isPair ?f => destruct H end; constructor;
           match goal with H : [_ |-[bn] ?f ~ ?f : _] |- whne ?f =>
             now destruct H as [?????%algo_conv_wh] end.
     - intros_bn.
@@ -506,7 +506,7 @@ Module IntermediateTypingProperties.
       + boundary.
       + do 2 econstructor ; [| |gen_typing].
         all: eapply isFun_whnf;
-          match goal with H : isWfFun _ _ _ ?f |- isFun ?f => destruct H end; constructor;
+          match goal with H : isWfFun _ _ _ _ ?f |- isFun ?f => destruct H end; constructor;
           match goal with H : [_ |-[bni] ?f ~ ?f : _] |- whne ?f =>
             now destruct H as [?????%algo_conv_wh] end.
     - intros.
@@ -524,7 +524,7 @@ Module IntermediateTypingProperties.
         1-3: reflexivity.
         econstructor; [| |gen_typing|gen_typing].
         all: eapply isPair_whnf;
-          match goal with H : isWfPair _ _ _ ?f |- isPair ?f => destruct H end; constructor;
+          match goal with H : isWfPair _ _ _ _ ?f |- isPair ?f => destruct H end; constructor;
           match goal with H : [_ |-[bni] ?f ~ ?f : _] |- whne ?f =>
             now destruct H as [?????%algo_conv_wh] end.
     - intros ? HΓ.
@@ -631,7 +631,7 @@ Module IntermediateTypingProperties.
         econstructor.
         1: now econstructor.
         eassumption.
-    - intros ? ? ? ? ? ? ? ? ? [? ? Hr]; econstructor.
+    - intros ? ? ? ? ? ? ? ? ? ? ? [? ? Hr]; econstructor.
       + now eapply boundary_tm_ctx.
       + now constructor.
       + clear - Hr; induction Hr; try constructor.
