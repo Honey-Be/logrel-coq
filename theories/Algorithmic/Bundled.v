@@ -370,6 +370,34 @@ Section Invariants.
     boundary.
   Qed.
 
+  Lemma typeSigWCongAlg_prem0 {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] tSigW gr A B] × [Γ |-[ de ] tSigW gr A' B'] ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] A'].
+  Proof.
+    now intros * [[]%sigW_ty_inv []%sigW_ty_inv].
+  Qed.
+
+  Lemma typeSigWCongAlg_prem1 {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] tSigW gr A B] × [Γ |-[ de ] tSigW gr A' B'] ->
+    [Γ,, A |-[ de ] B] × [Γ,, A |-[ de ] B'].
+  Proof.
+    intros * ? [[]%sigW_ty_inv []%sigW_ty_inv].
+    split ; [gen_typing|..].
+    now eapply stability1.
+  Qed.
+
+  Lemma typeSigWCongAlg_concl {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ,, A |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] tSigW gr A B] × [Γ |-[ de ] tSigW gr A' B'] ->
+    [Γ |-[ de ] tSigW gr A B ≅ tSigW gr A' B'].
+  Proof.
+    intros * ?? _.
+    econstructor ; tea.
+    boundary.
+  Qed.
+
   Lemma typeIdCongAlg_prem0 (Γ : context) (A A' x x' y y' : term) :
     [Γ |-[ de ] tId A x y] × [Γ |-[ de ] tId A' x' y'] ->
     [Γ |-[ de ] A] × [Γ |-[ de ] A'].
@@ -662,6 +690,68 @@ Section Invariants.
     now constructor.
   Qed.
 
+  Lemma neuProdRecCong_prem0 {r gr} (Γ : context) (C C' n n' u u' : term) :
+    well_typed (ta := de) Γ (tProdRec r gr C n u) × well_typed (ta := de) Γ (tProdRec r gr C' n' u') ->
+    well_typed (ta := de) Γ n × well_typed (ta := de) Γ n'.
+  Proof.
+    intros * [[? (?&(?&?&[])&?)%termGen'] [? (?&(?&?&[])&?)%termGen']].
+    split ; now eexists.
+  Qed.
+
+  Lemma neuProdRecCong_prem1 {r gr} (Γ : context) (A B C C' n n' u u' : term) :
+    [Γ |-[ de ] n ~ n' : tSigW gr A B] ->
+    well_typed (ta := de) Γ (tProdRec r gr C n u) × well_typed (ta := de) Γ (tProdRec r gr C' n' u') ->
+    [Γ,, tSigW gr A B |-[ de ] C] × [Γ,, tSigW gr A B |-[ de ] C'].
+  Proof.
+    intros * [? Hu1 Hu2]%conv_neu_typing_unique
+      [[? (?&(A0&B0&[? ? ? ? hn ?])&?)%termGen'] [? (?&(A1&B1&[? ? ? ? hn' ?])&?)%termGen']].
+    pose proof (Hu1 _ hn) as hS0.
+    pose proof (Hu2 _ hn') as hS1.
+    assert [Γ |-[de] tSigW gr A B] by boundary.
+    split.
+    all: eapply stability1 ; [..|eassumption] ; tea.
+    all: now constructor.
+  Qed.
+
+  Lemma neuProdRecCong_prem2 {r gr} (Γ : context) (A B C C' n n' u u' : term) :
+    [Γ |-[ de ] n ~ n' : tSigW gr A B] ->
+    [Γ,, tSigW gr A B |-[ de ] C ≅ C'] ->
+    well_typed (ta := de) Γ (tProdRec r gr C n u) × well_typed (ta := de) Γ (tProdRec r gr C' n' u') ->
+    [Γ,, A,, B |-[ de ] u : prodRecMotive gr A B C] × [Γ,, A,, B |-[ de ] u' : prodRecMotive gr A B C].
+  Proof.
+    intros * [? Hu1 Hu2]%conv_neu_typing_unique HC
+      [[? (?&(A0&B0&[? ? ? ? hn ?])&?)%termGen'] [? (?&(A1&B1&[? ? ? ? hn' ?])&?)%termGen']].
+    pose proof (Hu1 _ hn) as hS0.
+    pose proof (Hu2 _ hn') as hS1.
+    assert [Γ |-[de] tSigW gr A B] as HΣ by boundary.
+    pose proof HΣ as [HA HB]%sigW_ty_inv.
+    pose proof hS0 as [eA0 eB0]%sigW_ty_inj.
+    pose proof hS1 as [eA1 eB1]%sigW_ty_inj.
+    split.
+    - eapply wfTermConv.
+      + eapply stability ; [eassumption|].
+        eapply conv_ccons ; [eapply conv_ccons|] ; tea.
+        1: eapply ctx_refl ; boundary.
+      + eapply TypeSym, prodRecMotive_conv_annot ; tea.
+        eapply TypeRefl, stability1 ; [..|eassumption] ; tea.
+    - eapply wfTermConv.
+      + eapply stability ; [eassumption|].
+        eapply conv_ccons ; [eapply conv_ccons|] ; tea.
+        1: eapply ctx_refl ; boundary.
+      + eapply TypeSym, prodRecMotive_conv_annot ; tea.
+  Qed.
+
+  Lemma neuProdRecCong_concl {r gr} (Γ : context) (A B C C' n n' u u' : term) :
+    [Γ |-[ de ] n ~ n' : tSigW gr A B] ->
+    [Γ,, tSigW gr A B |-[ de ] C ≅ C'] ->
+    [Γ,, A,, B |-[ de ] u ≅ u' : prodRecMotive gr A B C] ->
+    well_typed (ta := de) Γ (tProdRec r gr C n u) × well_typed (ta := de) Γ (tProdRec r gr C' n' u') ->
+    [Γ |-[ de ] tProdRec r gr C n u ~ tProdRec r gr C' n' u' : C[n..]].
+  Proof.
+    intros.
+    now econstructor.
+  Qed.
+
   Lemma neuConvRed_prem0 (Γ : context) (m n : term) :
     well_typed (ta := de) Γ m × well_typed (ta := de) Γ n ->
     well_typed (ta := de) Γ m × well_typed (ta := de) Γ n.
@@ -921,6 +1011,79 @@ Section Invariants.
     + eassumption.
   Qed.
 
+  Lemma termSigWCongAlg_prem0 {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] tSigW gr A B : U] × [Γ |-[ de ] tSigW gr A' B' : U] ->
+    [Γ |-[ de ] A : U] × [Γ |-[ de ] A' : U].
+  Proof.
+    intros * [[? [[->] _]]%termGen' [? [[->] _]]%termGen'].
+    now split.
+  Qed.
+
+  Lemma termSigWCongAlg_prem1 {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] A ≅ A' : U] ->
+    [Γ |-[ de ] tSigW gr A B : U] × [Γ |-[ de ] tSigW gr A' B' : U] ->
+    [Γ,, A |-[ de ] B : U] × [Γ,, A |-[ de ] B' : U].
+  Proof.
+    intros * ? [[? [[->] _]]%termGen' [? [[->] _]]%termGen'].
+    split.
+    1: eassumption.
+    eapply stability1 ; tea.
+    now constructor.
+  Qed.
+
+  Lemma termSigWCongAlg_concl {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] A ≅ A' : U] ->
+    [Γ,, A |-[ de ] B ≅ B' : U] ->
+    [Γ |-[ de ] tSigW gr A B : U] × [Γ |-[ de ] tSigW gr A' B' : U] ->
+    [Γ |-[ de ] tSigW gr A B ≅ tSigW gr A' B' : U].
+  Proof.
+    intros.
+    constructor ; tea.
+    boundary.
+  Qed.
+
+  Lemma termPairWCongAlg_prem0 {gr} (Γ : context) (A B A' B' A'' B'' a a' b b' : term) :
+    [Γ |-[ de ] tPairW gr A' B' a b : tSigW gr A B] × [Γ |-[ de ] tPairW gr A'' B'' a' b' : tSigW gr A B] ->
+    [Γ |-[ de ] a : A] × [Γ |-[ de ] a' : A].
+  Proof.
+    intros * [[? [[->] e1]]%termGen' [? [[->] e2]]%termGen'].
+    eapply sigW_ty_inj in e1 as [], e2 as [].
+    split ; now eapply wfTermConv.
+  Qed.
+
+  Lemma termPairWCongAlg_prem1 {gr} (Γ : context) (A B A' B' A'' B'' a a' b b' : term) :
+    [Γ |-[ de ] a ≅ a' : A] ->
+    [Γ |-[ de ] tPairW gr A' B' a b : tSigW gr A B] × [Γ |-[ de ] tPairW gr A'' B'' a' b' : tSigW gr A B] ->
+    [Γ |-[ de ] b : B[a..]] × [Γ |-[ de ] b' : B[a..]].
+  Proof.
+    intros * ha [[? [[-> ?? ha1 hb1] e1]]%termGen' [? [[-> ?? ha2 hb2] e2]]%termGen'].
+    assert [Γ |-[de] tSigW gr A B] as [? HB]%sigW_ty_inv by boundary.
+    eapply sigW_ty_inj in e1 as [], e2 as [].
+    split.
+    - eapply wfTermConv ; tea.
+      eapply typing_subst1 ; tea.
+      now eapply TermRefl.
+    - eapply wfTermConv ; tea.
+      eapply TypeTrans.
+      + eapply typing_subst1 ; tea.
+        now eapply TermRefl.
+      + eapply typing_subst1.
+        1: now eapply TermSym.
+        eapply TypeRefl ; boundary.
+  Qed.
+
+  Lemma termPairWCongAlg_concl {gr} (Γ : context) (A B A' B' A'' B'' a a' b b' : term) :
+    [Γ |-[ de ] a ≅ a' : A] ->
+    [Γ |-[ de ] b ≅ b' : B[a..]] ->
+    [Γ |-[ de ] tPairW gr A' B' a b : tSigW gr A B] × [Γ |-[ de ] tPairW gr A'' B'' a' b' : tSigW gr A B] ->
+    [Γ |-[ de ] tPairW gr A' B' a b ≅ tPairW gr A'' B'' a' b' : tSigW gr A B].
+  Proof.
+    intros * ha hb [[? [[-> ?? ha1 hb1] e1]]%termGen' [? [[-> ?? ha2 hb2] e2]]%termGen'].
+    assert [Γ |-[de] tSigW gr A B] as [] %sigW_ty_inv by boundary.
+    eapply TermPairWCong ; tea.
+    all: now eapply TypeSym.
+  Qed.
+
   Lemma termNeuConvAlg_prem0 (Γ : context) (m n P : term) :
     [Γ |-[ de ] m : P] × [Γ |-[ de ] n : P] ->
     well_typed (ta := de) Γ m × well_typed (ta := de) Γ n.
@@ -1078,6 +1241,10 @@ Section BundledConv.
       eapply typeIdCongAlg_prem1, IHx in Hpre0 as [? [? Hpre1]%dup] ; eauto.
       eapply typeIdCongAlg_prem2, IHy in Hpre1 as [? [? Hpre2]%dup] ; eauto.
       eapply typeIdCongAlg_concl in Hpre2 ; eauto 20.
+    - intros * ? IHA ? IHB [? Hconcl]%dup.
+      eapply typeSigWCongAlg_prem0, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply typeSigWCongAlg_prem1, IHB in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply typeSigWCongAlg_concl in Hpre1 ; eauto.
     - intros * ?? Hconv IH [? Hconcl]%dup.
       eapply typeNeuConvAlg_prem2, IH in Hconcl as [? [? Hpre2]%dup] ; eauto.
       eapply typeNeuConvAlg_concl in Hpre2 ; eauto.
@@ -1108,6 +1275,11 @@ Section BundledConv.
       eapply neuIdElimCong_prem1, IHP in Hpre0 as [? [? Hpre1]%dup] ; eauto.
       eapply neuIdElimCong_prem2, IHe in Hpre1 as [? [? Hpre2]%dup] ; eauto.
       eapply neuIdElimCong_concl in Hpre2 ; eauto 20.
+    - intros * ? IHn ? IHC ? IHu [? Hconcl]%dup.
+      eapply neuProdRecCong_prem0, IHn in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply neuProdRecCong_prem1, IHC in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply neuProdRecCong_prem2, IHu in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuProdRecCong_concl in Hpre2 ; eauto 20.
     - intros * ? IHm ?? [? Hconcl]%dup.
       eapply IHm in Hconcl as [? [? Hpre0]]%dup.
       eapply neuConvRed_concl in Hpre0 as [? Hconcl]%dup ; eauto.
@@ -1148,6 +1320,14 @@ Section BundledConv.
       eapply termIdCongAlg_concl in Hpre2 ; eauto 20.
     - intros * [? Hconcl]%dup.
       eapply termIdReflCong_concl in Hconcl ; eauto.
+    - intros * ? IHA ? IHB [? Hconcl]%dup.
+      eapply termSigWCongAlg_prem0, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply termSigWCongAlg_prem1, IHB in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply termSigWCongAlg_concl in Hpre1 ; eauto.
+    - intros * ? IHa ? IHb [? Hconcl]%dup.
+      eapply termPairWCongAlg_prem0, IHa in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply termPairWCongAlg_prem1, IHb in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply termPairWCongAlg_concl in Hpre1 ; eauto.
     - intros * ? IH ? [? Hconcl]%dup.
       eapply termNeuConvAlg_prem0, IH in Hconcl as [? [? Hpre0]%dup] ; eauto.
       eapply termNeuConvAlg_concl in Hpre0 ; eauto.
@@ -1341,7 +1521,7 @@ Section BundledTyping.
   Proof.
     intros Hconv **.
     apply AlgoTypingInduction.
-    1-7: intros ; crush.
+    1-8: intros ; crush.
 
     - intros * Hin ? ; crush.
 
@@ -1476,6 +1656,35 @@ Section BundledTyping.
       split. 1:eauto 10.
       split ; [econstructor; tea; [eapply ihP| eapply ihhr| eapply ihy | eapply ihe]; eauto|..].
       now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ? ihB ?.
+      edestruct ihA as (?&?&?); tea.
+      edestruct ihB as (?&?&?).
+      1: gen_typing.
+      split; [eauto|..].
+      split ; [econstructor|..] ; eauto.
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ? ihB ? iha ? ihb ?.
+      edestruct ihA as []; tea.
+      edestruct ihB as [].
+      1: gen_typing.
+      edestruct iha as []; tea.
+      edestruct ihb as []; tea.
+      1: now eapply typing_subst1.
+      split;[eauto 10|..].
+      split ; [econstructor|..] ; eauto.
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? iht ? ihC ? ihu ?.
+      edestruct iht as (?&?&?); tea.
+      assert [Γ |-[de] tSigW gr A B] as [HA HB]%dup by boundary.
+      eapply sigW_ty_inv in HB as [HA' HB].
+      assert [|-[de] Γ,, tSigW gr A B] by now econstructor.
+      edestruct ihC as []; tea.
+      assert [|-[de] Γ,, A,, B] by (econstructor ; tea ; now econstructor).
+      assert [Γ,, A,, B |-[de] prodRecMotive gr A B C] by now eapply prodRecMotive_ty.
+      edestruct ihu as []; tea.
+      split;[eauto 10|..].
+      split ; [econstructor|..] ; eauto.
+      now intros ? (?&(?&?&[->])&?)%termGen'.
     - eintros * ? IH [HA ?]%dup ? ?.
       destruct IH as (?&?&?) ; tea.
       eapply subject_reduction_type, reddecl_conv in HA ; refold.
