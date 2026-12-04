@@ -348,6 +348,15 @@ Section TypeConstructors.
     all: eassumption.
   Qed.
 
+  Corollary list_ty_inj {Γ A A'} :
+    [Γ |- tList A ≅ tList A'] -> [Γ |- A ≅ A'].
+  Proof.
+    intros Hty.
+    unshelve eapply ty_conv_inj in Hty.
+    1-2: constructor.
+    exact Hty.
+  Qed.
+
   Corollary id_ty_inj {Γ A A' x x' y y'} :
     [Γ |- tId A x y ≅ tId A' x' y'] ->
     [× [Γ |- A ≅ A'], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]].
@@ -435,6 +444,15 @@ Section TermConstructors.
     unshelve eintros ?%univ_conv_inj.
     1-2: now econstructor.
     cbn in *; prod_hyp_splitter; now split.
+  Qed.
+
+  Lemma list_tm_inj Γ A A' :
+    [Γ |-[de] tList A ≅ tList A' : U] ->
+    [Γ |-[de] A ≅ A' : U].
+  Proof.
+    unshelve eintros ?%univ_conv_inj.
+    1-2: now econstructor.
+    now cbn in *.
   Qed.
 
   Lemma id_tm_inj Γ A x y A' x' y' :
@@ -568,6 +586,27 @@ Section SubjectReduction.
       + now eapply wfTermConv.
       + eapply wfTermConv; tea.
         now eapply typing_subst1.
+    - apply termGen' in Hty as [? [[-> hA hP hhn hhc hl] Heq]].
+      eapply TermConv; [|exact Heq]; refold.
+      eapply TermListElimCong; tea.
+      + now eapply TypeRefl.
+      + now eapply TypeRefl.
+      + now eapply TermRefl.
+      + now eapply TermRefl.
+      + now eapply IHHred.
+    - apply termGen' in Hty as [? [[-> hA hP hhn hhc hl] Heq]].
+      apply termGen' in hl as [? [[-> hA'] hL]].
+      eapply TermConv; [|exact Heq]; refold.
+      eapply TermListElimNil; tea.
+      now eapply TypeSym, list_ty_inj.
+    - apply termGen' in Hty as [? [[-> hA hP hhn hhc hl] Heq]].
+      apply termGen' in hl as [? [[-> hA' hx hxs] hL]].
+      pose proof (list_ty_inj hL) as eA.
+      eapply TermConv; [|exact Heq]; refold.
+      eapply TermListElimCons; tea.
+      + now eapply TypeSym.
+      + now eapply wfTermConv.
+      + now eapply wfTermConv.
   Qed.
 
   Theorem subject_reduction_one_type Γ A A' :
@@ -874,6 +913,23 @@ Section WhClassification.
     all:
       match goal with
         H : [_ |-[de] _ ≅ tSigW _ _ _] |- _ => unshelve eapply ty_conv_inj in H as Hconv
+      end; try econstructor.
+    all: now cbn in Hconv.
+  Qed.
+
+  Lemma list_isList Γ t {A} :
+    [Γ |-[de] t : tList A] ->
+    whnf t ->
+    isList t.
+  Proof.
+    intros Hty wh; destruct wh.
+    all: try now econstructor.
+    all: eapply termGen' in Hty; cbn in *.
+    all: exfalso.
+    all: prod_hyp_splitter ; try easy; subst.
+    all:
+      match goal with
+        H : [_ |-[de] _ ≅ tList _] |- _ => unshelve eapply ty_conv_inj in H as Hconv
       end; try econstructor.
     all: now cbn in Hconv.
   Qed.

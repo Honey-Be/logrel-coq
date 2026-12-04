@@ -69,6 +69,7 @@ Section Properties.
       | @SigType gr A B, @SigType gr' A' B' => [× gr = gr', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']]
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A'], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
       | @SigWType gr A B, @SigWType gr' A' B' => [× gr = gr', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']]
+      | @ListType A, @ListType A' => [Γ |- A ≅ A']
       | _, _ => False
     end.
 
@@ -97,6 +98,7 @@ Section Properties.
 
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A' : U], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
       | @SigWType gr A B, @SigWType gr' A' B' => [× gr = gr', [Γ |- A ≅ A' : U] & [Γ,, A |- B ≅ B' : U]]
+      | @ListType A, @ListType A' => [Γ |- A ≅ A' : U]
       | _, _ => False
     end.
 
@@ -172,6 +174,28 @@ Section Properties.
     subst; f_equal; apply isPairW_uniq.
   Qed.
 
+  (** Lists: the annotations of [nil]/[cons] are convertible to the parameter of the list type
+      at which they are compared, and the components are convertible. *)
+  Definition list_hd_view (Γ : context) (A : term) {t t' : term}
+    (nft : isList t) (nft' : isList t') : Type :=
+    match nft, nft' with
+      | @NilList A0, @NilList A1 => [Γ |- A ≅ A0] × [Γ |- A ≅ A1]
+      | @ConsList A0 hd tl, @ConsList A1 hd' tl' =>
+        [× [Γ |- A ≅ A0], [Γ |- A ≅ A1], [Γ |- hd ≅ hd' : A] & [Γ |- tl ≅ tl' : tList A]]
+      | NeList _, NeList _ => [Γ |- t ≅ t' : tList A]
+      | _, _ => False
+    end.
+
+  Lemma list_hd_view_irr {Γ A t0 t0' t1 t1'}
+    (nft0 : isList t0) (nft0' : isList t0') (nft1 : isList t1) (nft1' : isList t1') :
+    t0 = t1 -> t0' = t1' -> list_hd_view Γ A nft0 nft0' -> list_hd_view Γ A nft1 nft1'.
+  Proof.
+    intros ??.
+    enough (h : list_hd_view Γ A nft0 nft0' = list_hd_view Γ A nft1 nft1')
+    by now rewrite h.
+    subst; f_equal; apply isList_uniq.
+  Qed.
+
   Class TermConstructorsInj :=
   {
     univ_conv_inj (Γ : context) (T T' : term)
@@ -198,6 +222,11 @@ Section Properties.
       (nft : isPairW t) (nft' : isPairW t') :
       [Γ |- t ≅ t' : tSigW gr A B] ->
       pairW_hd_view Γ gr A B nft nft' ;
+
+    list_conv_inj (Γ : context) (A t t' : term)
+      (nft : isList t) (nft' : isList t') :
+      [Γ |- t ≅ t' : tList A] ->
+      list_hd_view Γ A nft nft' ;
 
     (* neu_conv_inj (Γ : context) (A t t' : term) :
       whne A -> whne t -> whne t' ->
@@ -258,6 +287,14 @@ Section Properties.
         [Γ |- n ≅ n' : tSigW gr A B],
         [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] &
         [Γ |- C[n..] ≅ T]]
+    | @whne_tListElim gp gq gr A P hn hc n _, @whne_tListElim gp' gq' gr' A' P' hn' hc' n' _ =>
+      [× gp' = gp, gq' = gq, gr' = gr,
+        [Γ |- A ≅ A'],
+        [Γ,, tList A |- P ≅ P'],
+        [Γ |- hn ≅ hn' : P[(tNil A)..]],
+        [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P],
+        [Γ |- n ≅ n' : tList A] &
+        [Γ |- P[n..] ≅ T]]
     | _, _ => False
   end.
 

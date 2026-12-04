@@ -96,6 +96,24 @@ Section NeuConvProperties.
       + now bsimpl.
       + cbn; f_equal; now bsimpl.
 
+    - assert [Γ |- A] by boundary.
+      assert [|- Δ,, (tList A)⟨ρ⟩] by (constructor; tea; constructor; now eapply typing_wk).
+      cbn in *; eapply convne_meta_conv.
+      1: eapply neuConvListElim; [| | | | exact IHDeclNeutralConversion].
+      + now eapply typing_wk.
+      + rewrite <- (wk_up_ren_on _ _ ρ (tList A) P).
+        eapply typing_wk; tea.
+      + eapply convtm_meta_conv.
+        1: now eapply typing_wk.
+        2: reflexivity.
+        now bsimpl.
+      + eapply convtm_meta_conv.
+        1: now eapply typing_wk.
+        2: reflexivity.
+        now rewrite wk_elimConsHypTy.
+      + now bsimpl.
+      + cbn; f_equal; now bsimpl.
+
     - econstructor ; eauto.
       now eapply typing_wk.
 
@@ -114,6 +132,7 @@ Section NeuConvProperties.
       boundary.
     - assert [|- Γ,, A,, B] by boundary.
       boundary.
+    - boundary.
   Qed.
 
   Lemma boundary_neu_conv_l Γ A m n :
@@ -169,6 +188,11 @@ Section NeuConvProperties.
         [× t' = tProdRec r gr C' n' u',
           [Γ,, tSigW gr A B |- C ≅ C'], [Γ |- n ~ n' : tSigW gr A B],
           [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] & [Γ |- C[n..] ≅ T]]
+      | tListElim gp gq gr A P hn hc n => ∑ A' P' hn' hc' n',
+        [× t' = tListElim gp gq gr A' P' hn' hc' n',
+          [Γ |- A ≅ A'], [Γ,, tList A |- P ≅ P'], [Γ |- hn ≅ hn' : P[(tNil A)..]],
+          [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P],
+          [Γ |- n ~ n' : tList A] & [Γ |- P[n..] ≅ T]]
       | _ => False
     end.
 
@@ -207,6 +231,9 @@ Section NeuConvProperties.
         now bsimpl.
       + boundary.
       + boundary.
+    - econstructor.
+      eapply typing_subst1.
+      all: eauto using conv_neu_sound with boundary.
     - econstructor.
       eapply typing_subst1.
       all: eauto using conv_neu_sound with boundary.
@@ -348,6 +375,22 @@ Section NeuConvProperties.
         now eapply prodRecMotive_conv.
       + eapply TypeSym, typing_subst1; eauto using conv_neu_sound.
 
+    - assert [Γ |- A] by boundary.
+      assert [Γ |- tList A ≅ tList A'] by now eapply TypeListCong.
+      assert [Γ |- tNil A ≅ tNil A' : tList A]
+        by (eapply TermNilCong; tea; now eapply TypeRefl).
+      assert [Γ,, tList A |- P] by boundary.
+      eapply neuConvConv.
+      1: eapply neuConvListElim.
+      + now eapply TypeSym.
+      + eapply stability1; now eapply TypeSym.
+      + eapply TermConv; refold; [now eapply TermSym|].
+        now eapply typing_subst1.
+      + eapply TermConv; refold; [now eapply TermSym|].
+        now eapply elimConsHypTy_conv.
+      + eapply neuConvConv; [exact IHDeclNeutralConversion|tea].
+      + eapply TypeSym, typing_subst1; eauto using conv_neu_sound.
+
     - econstructor ; eauto.
 
   Qed.
@@ -406,6 +449,11 @@ Section NeuConvProperties.
       eapply typing_subst1 ; tea.
       now eapply conv_neu_sound.
 
+    - eapply termGen' in Hty as [? [[->]]].
+      eapply TypeTrans ; tea.
+      eapply typing_subst1 ; tea.
+      now eapply conv_neu_sound.
+
     - eapply TypeTrans ; refold ; eauto.
       now eapply TypeSym.
 
@@ -434,7 +482,7 @@ Section NeuConvProperties.
   Proof.
     intros H H'.
     induction H in n3, H' |- *.
-    1-8: eapply neuConvGen in H' ; cbn in * ; refold ; prod_hyp_splitter ; subst.
+    1-9: eapply neuConvGen in H' ; cbn in * ; refold ; prod_hyp_splitter ; subst.
     - now econstructor.
     - eapply conv_neu_typing in H.
       2: clear H ; eauto using conv_neu_sound with boundary.
@@ -533,6 +581,23 @@ Section NeuConvProperties.
         1: eapply stability; [exact hu2|].
         1: econstructor; [econstructor; [now eapply ctx_refl| exact eA]| exact eB].
         eapply TypeSym, prodRecMotive_conv_annot; tea.
+    - assert [Γ |- A] by boundary.
+      assert (eL : [Γ |- tList A ≅ tList A']) by now eapply TypeListCong.
+      assert [Γ |- tNil A ≅ tNil A' : tList A]
+        by (eapply TermNilCong; tea; now eapply TypeRefl).
+      assert [Γ,, tList A |- P] by boundary.
+      eapply neuConvListElim.
+      + now eapply TypeTrans.
+      + eapply TypeTrans; [eassumption|].
+        eapply stability1; tea.
+      + eapply TermTrans; [eassumption|].
+        eapply TermConv; refold; [eassumption|].
+        eapply TypeSym, typing_subst1; tea.
+      + eapply TermTrans; [eassumption|].
+        eapply TermConv; refold; [eassumption|].
+        eapply TypeSym, elimConsHypTy_conv; tea.
+      + eapply IHDeclNeutralConversion.
+        eapply neuConvConv; [eassumption| now eapply TypeSym].
     - econstructor ; eauto.
       eapply IHDeclNeutralConversion.
       econstructor ; eauto.
