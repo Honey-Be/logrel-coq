@@ -96,6 +96,9 @@ Section CTotal.
         - now rewrite wk_id_ren_on. }
       destruct (IHcod Δ a a wk_id wfΔ ha eq_refl) as [PB HB].
       rewrite (subst_wk_id_scons R decode) in HB. now exists PB.
+    - intros LA IHpar ->. destruct LA as [parL parR redL redR eq parRed parPER]. cbn in *.
+      destruct (IHpar eq_refl) as [PA HA]. exists (ListC R ρ PA).
+      eapply cinterp_reds; [eapply redtywf_red; exact redL|]. now constructor.
   Qed.
 
   Theorem cinterp1_total A : [Δ |-[de] A] -> exists P, CInterp1 R decode Δ ρ A P.

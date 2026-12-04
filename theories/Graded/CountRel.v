@@ -18,6 +18,9 @@
     - [Id A x y]: the source evaluates to [refl]; the target evaluates to [tzero], paid
       for by [g].
     - [U]: the source is a small type; neutral types relate everything; [Empty] nothing.
+    - [List A] (stage I4): both sides evaluate to lists of the same length ([ListC]); at
+      each [cons] the budget pays for the trace that reached it, for the head (in full:
+      [cons] uses its head once) and for the tail.
 
     Properties as for the erasure relation; closure under expansion of the target now
     costs the trace of the expansion ([crel_back]), and [crel_sub] weakens a budget. *)
@@ -70,6 +73,14 @@ Section CRel.
     (exists A' x', inhabited (RedClosureAlg t (tRefl A' x'))) /\
     exists tr, csteps ρ v tzero tr /\ sub g (embt tr).
 
+  (** Lists: the target evaluates (with trace [tr]) to [tlnil] or to [tlcons vh vtl]; the
+      budget pays for [tr], the head and the tail. *)
+  Inductive ListC (PA : CRel) : CRel :=
+  | lc_nil t v A' tr g : [t ⤳* tNil A'] -> csteps ρ v tlnil tr -> sub g (embt tr) -> ListC PA t v g
+  | lc_cons t v A' h tl vh vtl tr g gh gtl : [t ⤳* tCons A' h tl] ->
+      csteps ρ v (tlcons vh vtl) tr -> PA h vh gh -> ListC PA tl vtl gtl ->
+      sub g (vadd (embt tr) (vadd gh gtl)) -> ListC PA t v g.
+
   Inductive CInterpExt (hasU : bool) (IU : term -> Prop) : term -> CRel -> Prop :=
   | CI_univ : hasU = true -> CInterpExt hasU IU U (fun A _ _ => IU A)
   | CI_nat : CInterpExt hasU IU tNat NatC
@@ -93,7 +104,8 @@ Section CRel.
       CInterpExt hasU IU A PA ->
       (forall a, [Δ |-[de] a : A] -> exists PB, PF a PB) ->
       (forall a PB, [Δ |-[de] a : A] -> PF a PB -> CInterpExt hasU IU B[a..] PB) ->
-      CInterpExt hasU IU (tSigW p A B) (SigWC p PA PF).
+      CInterpExt hasU IU (tSigW p A B) (SigWC p PA PF)
+  | CI_list A PA : CInterpExt hasU IU A PA -> CInterpExt hasU IU (tList A) (ListC PA).
 
   Definition CInterp0 : term -> CRel -> Prop := CInterpExt false (fun _ => False).
   Definition CIU1 : term -> Prop := fun A => exists P, CInterp0 A P.
@@ -115,6 +127,36 @@ Section CRel.
       apply (ub_add_l R CL), H3.
     - eapply nc_s; [exact H1|eapply csteps_trans; eassumption|exact H3|].
       eapply sub_back; eassumption.
+  Qed.
+
+  Lemma listc_exp PA t t' v g : [t ⤳* t'] -> ListC PA t' v g -> ListC PA t v g.
+  Proof.
+    intros Hr H. destruct H.
+    - eapply lc_nil; [etransitivity; eassumption|eassumption..].
+    - eapply lc_cons; [etransitivity; eassumption|eassumption..].
+  Qed.
+
+  Lemma listc_back PA t v v' tr g' g : csteps ρ v v' tr -> ListC PA t v' g' ->
+    sub g (vadd (embt tr) g') -> ListC PA t v g.
+  Proof.
+    intros Hs H Hg. destruct H as [t v' A' tr2 g' H1 H2 H3|t v' A' h tl vh vtl tr2 g' gh gtl H1 H2 H3 H4 H5].
+    - eapply lc_nil; [exact H1|eapply csteps_trans; eassumption|].
+      intros l. eapply (ub_trans R CL); [apply Hg|]. unfold vadd. rewrite embt_app.
+      apply (ub_add_l R CL), H3.
+    - eapply lc_cons; [exact H1|eapply csteps_trans; eassumption|exact H3|exact H4|].
+      eapply sub_back; eassumption.
+  Qed.
+
+  (** [ListC] is monotone in the element relation, on well-typed lists. *)
+  Lemma listc_mono A PA PA' :
+    (forall h w g, [Δ |-[de] h : A] -> PA h w g -> PA' h w g) ->
+    forall t v g, [Δ |-[de] t : tList A] -> ListC PA t v g -> ListC PA' t v g.
+  Proof.
+    intros Hmono t v g Ht H. induction H.
+    - eapply lc_nil; eassumption.
+    - pose proof (subject_reduction_raw _ _ _ _ H Ht) as Hc.
+      destruct (cons_tm_inv _ _ _ _ _ Hc) as [Hh Htl].
+      eapply lc_cons; eauto.
   Qed.
 
   Section Props.
@@ -210,6 +252,18 @@ Section CRel.
     - injection E as -> -> ->. exists PA, PF. repeat split; auto.
   Qed.
 
+  Lemma cinterp_list_inv A P : I (tList A) P ->
+    exists PA, I A PA /\ (forall t v g, P t v g <-> ListC PA t v g).
+  Proof.
+    intros H. remember (tList A) as T eqn:E. revert A E.
+    induction H; intros; try discriminate.
+    - subst; match goal with Hw : whne _ |- _ => inversion Hw end.
+    - subst. nored.
+    - destruct (IHCInterpExt _ E) as (PA & H1 & H2).
+      exists PA. split; auto. intros. rewrite <- H0. apply H2.
+    - injection E as ->. exists PA. split; auto. tauto.
+  Qed.
+
   Lemma cinterp_pi_inv p A B P : I (tProd p A B) P -> CPiData p A B P.
   Proof.
     intros H. remember (tProd p A B) as T eqn:E. revert p A B E.
@@ -283,6 +337,10 @@ Section CRel.
         exists g', A', B', a, b, va, vb, tr, ga, gb, PB. repeat split; auto.
         * apply (H2 a PB Hta HPB PB' (Hfam' a PB' Hta HPB') _ _ _ Htb), Hb.
         * intros Hp. apply (IHCInterpExt PA' HA' a va ga Hta), Ha, Hp.
+    - apply cinterp_list_inv in HQ as (PA' & HA' & HQ).
+      rewrite HQ. split; eapply listc_mono; try eassumption; intros h w g' Hh.
+      + apply (IHCInterpExt PA' HA' h w g' Hh).
+      + apply (IHCInterpExt PA' HA' h w g' Hh).
   Qed.
 
   (** *** Invariance under type conversion *)
@@ -335,6 +393,9 @@ Section CRel.
         assert (Ha' : [Δ |-[de] a : A]) by (eapply wfTermConv; [eassumption|now eapply TypeSym]).
         eapply H2; [exact Ha'|eassumption|].
         eapply ty_conv_subst1; [now eapply TermRefl|eassumption].
+    - apply red_compl_list_l in HC as (A' & [HrC HA']).
+      eapply cinterp_reds; [eapply redty_red; eassumption|].
+      constructor. now eapply IHCInterpExt.
   Qed.
 
   Corollary cinterp_conv_det A B P Q : I A P -> I B Q -> [Δ |-[de] A ≅ B] ->
@@ -370,6 +431,7 @@ Section CRel.
       exists g'', A', B', a, b, va, vb, (tr ++ tr2), ga, gb, PB.
       split; [exact Hr'|]. split; [eapply csteps_trans; eassumption|].
       repeat split; auto. eapply sub_back; eassumption.
+    - eapply listc_back; eassumption.
   Qed.
 
   Corollary crel_sub A P : I A P -> forall t v g' g, [Δ |-[de] t : A] -> P t v g' -> sub g g' -> P t v g.
@@ -413,6 +475,7 @@ Section CRel.
     - destruct Hv as (g'' & A' & B' & a & b & va & vb & tr & ga & gb & PB & [Hr'] & Hrest).
       exists g'', A', B', a, b, va, vb, tr, ga, gb, PB. split; [|exact Hrest].
       constructor. etransitivity; eassumption.
+    - eapply listc_exp; eassumption.
   Qed.
 
   End Props.

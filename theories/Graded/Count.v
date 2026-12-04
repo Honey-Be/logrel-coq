@@ -257,7 +257,11 @@ Section Counting.
   | c_fst t t' tr : cstep t t' tr -> cstep (tfst t) (tfst t') tr
   | c_snd t t' tr : cstep t t' tr -> cstep (tsnd t) (tsnd t') tr
   | c_prP a b u : cstep (tprodrec (tprod a b) u) (tsubst (tcons b (tcons a tvar)) u) []
-  | c_pr t t' u tr : cstep t t' tr -> cstep (tprodrec t u) (tprodrec t' u) tr.
+  | c_pr t t' u tr : cstep t t' tr -> cstep (tprodrec t u) (tprodrec t' u) tr
+  | c_lrN n c : cstep (tlistrec n c tlnil) n []
+  | c_lrC n c a l : cstep (tlistrec n c (tlcons a l))
+      (tsubst (tcons (tlistrec n c l) (tcons l (tcons a tvar))) c) []
+  | c_lr n c l l' tr : cstep l l' tr -> cstep (tlistrec n c l) (tlistrec n c l') tr.
 
   Inductive csteps : ttm -> ttm -> list nat -> Prop :=
   | cs_refl t : csteps t t []
@@ -278,6 +282,7 @@ Section Counting.
   Lemma csteps_fst t t' tr : csteps t t' tr -> csteps (tfst t) (tfst t') tr. Proof. cong. Qed.
   Lemma csteps_snd t t' tr : csteps t t' tr -> csteps (tsnd t) (tsnd t') tr. Proof. cong. Qed.
   Lemma csteps_pr t t' u tr : csteps t t' tr -> csteps (tprodrec t u) (tprodrec t' u) tr. Proof. cong. Qed.
+  Lemma csteps_lr n c l l' tr : csteps l l' tr -> csteps (tlistrec n c l) (tlistrec n c l') tr. Proof. cong. Qed.
 
   (** Evaluation is deterministic, so "the" trace of a program is well defined. *)
   Local Ltac noval := match goal with
@@ -285,6 +290,8 @@ Section Counting.
     | H : cstep tzero _ _ |- _ => inversion H
     | H : cstep (tsucc _) _ _ |- _ => inversion H
     | H : cstep (tprod _ _) _ _ |- _ => inversion H
+    | H : cstep tlnil _ _ |- _ => inversion H
+    | H : cstep (tlcons _ _) _ _ |- _ => inversion H
     end.
   Lemma cstep_det t w1 tr1 : cstep t w1 tr1 -> forall w2 tr2, cstep t w2 tr2 -> w1 = w2 /\ tr1 = tr2.
   Proof.
