@@ -53,8 +53,8 @@ Proof.
 Defined.
 
 
-Lemma elimSuccHypTy_subst {P} σ :
-  elimSuccHypTy P[up_term_term σ] = (elimSuccHypTy P)[σ].
+Lemma elimSuccHypTy_subst {gp gq P} σ :
+  elimSuccHypTy gp gq P[up_term_term σ] = (elimSuccHypTy gp gq P)[σ].
 Proof.
   unfold elimSuccHypTy.
   cbn. rewrite shift_up_eq.
@@ -68,7 +68,7 @@ Lemma liftSubst_singleSubst_eq {t u v: term} : t[u]⇑[v..] = t[u[v..]..].
 Proof. now bsimpl. Qed.
 
 Section NatElimRedEq.
-  Context {Γ l P Q hs hs' hz hz'}
+  Context {Γ gp gq l P Q hs hs' hz hz'}
     (NN : [Γ ||-Nat tNat ≅ tNat])
     (RN := LRNat_ _ NN)
     (WtP : [Γ ,, tNat |- P])
@@ -78,7 +78,7 @@ Section NatElimRedEq.
       [Γ ||-<l> P[n..] ≅ Q[n'..]])
     (RPQz := RPQext _ _ zeroRed)
     (Rhz : [Γ ||-<l> hz ≅ hz' : _ | RPQz])
-    (RPQs : [Γ ||-<l> elimSuccHypTy P ≅ elimSuccHypTy Q])
+    (RPQs : [Γ ||-<l> elimSuccHypTy gp gq P ≅ elimSuccHypTy gp gq Q])
     (Rhs : [Γ ||-<l> hs ≅ hs' : _ | RPQs ]) .
 
   #[local]
@@ -90,9 +90,9 @@ Section NatElimRedEq.
 
   Lemma natElimRedEqAux :
     (forall n n' (Rnn' : [Γ ||-<l> n ≅ n' : _ | RN]),
-      [Γ ||-<l> tNatElim P hz hs n ≅ tNatElim Q hz' hs' n' : _ | RPQext _ _ Rnn' ]) ×
+      [Γ ||-<l> tNatElim gp gq P hz hs n ≅ tNatElim gp gq Q hz' hs' n' : _ | RPQext _ _ Rnn' ]) ×
     (forall n n' (Rnn' : NatPropEq Γ n n') (RP : [Γ ||-<l> P[n..] ≅ Q[n'..]]),
-      [Γ ||-<l> tNatElim P hz hs n ≅ tNatElim Q hz' hs' n' : _ | RP ]).
+      [Γ ||-<l> tNatElim gp gq P hz hs n ≅ tNatElim gp gq Q hz' hs' n' : _ | RP ]).
   Proof.
     apply NatRedEqInduction.
     - intros t u  nfL nfR redL redR ? prop ih.
@@ -113,7 +113,7 @@ Section NatElimRedEq.
       + escape; eapply redtm_natElimSucc; tea.
       + escape; eapply redtm_natElimSucc; tea.
         1,2: now eapply ty_conv.
-      + assert [Γ ||-<l> arr P[n..] P[(tSucc n)..] ≅ arr Q[n'..] Q[(tSucc n')..]].
+      + assert [Γ ||-<l> arr gq P[n..] P[(tSucc n)..] ≅ arr gq Q[n'..] Q[(tSucc n')..]].
         1: now eapply ArrRedTy; eapply RPQext;[|eapply succRed].
         unshelve eapply simple_appcongTerm; [..| eauto]; tea.
         unshelve (eapply irrLREq, appcongTerm; tea; now rewrite subst_arr, liftSubst_singleSubst_eq).
@@ -130,7 +130,7 @@ Section NatElimRedEq.
 
   Lemma natElimRedEq :
     (forall n n' (Rnn' : [Γ ||-<l> n ≅ n' : _ | RN]),
-      [Γ ||-<l> tNatElim P hz hs n ≅ tNatElim Q hz' hs' n' : _ | RPQext _ _ Rnn' ]).
+      [Γ ||-<l> tNatElim gp gq P hz hs n ≅ tNatElim gp gq Q hz' hs' n' : _ | RPQext _ _ Rnn' ]).
   Proof. intros; now apply (fst natElimRedEqAux). Qed.
 End NatElimRedEq.
 
