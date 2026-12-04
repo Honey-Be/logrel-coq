@@ -2,7 +2,7 @@
 From LogRel Require Import Utils Syntax.All GenericTyping DeclarativeTyping LogicalRelation.
 From LogRel.LogicalRelation Require Import Properties.
 From LogRel.Validity Require Import Validity Irrelevance Properties ValidityTactics.
-From LogRel.Validity.Introductions Require Import Application Universe Pi Lambda Var Nat Empty SimpleArr Sigma Id.
+From LogRel.Validity.Introductions Require Import Application Universe Pi Lambda Var Nat Empty SimpleArr Sigma Id SigmaW.
 
 Set Primitive Projections.
 Set Universe Polymorphism.
@@ -716,6 +716,147 @@ Section Fundamental.
   Qed.
 
 
+  (** Weak Σ types (graded fork, stage R2) *)
+
+  Lemma FundTySigW : forall (Γ : context) (gr : grade) (A B : term),
+  FundTy Γ A -> FundTy (Γ,, A) B -> FundTy Γ (tSigW gr A B).
+  Proof.
+    intros * [] []; unshelve econstructor; tea.
+    unshelve eapply SigWValid; tea; irrValid.
+  Qed.
+
+  Lemma FundTmSigW : forall (Γ : context) (gr : grade) (A B : term),
+    FundTm Γ U A ->
+    FundTm (Γ,, A) U B -> FundTm Γ U (tSigW gr A B).
+  Proof.
+    intros * [] []; unshelve econstructor.
+    3:eapply SigWValidU; irrValid.
+    tea.
+    Unshelve. 1: now eapply univValid. irrValid.
+  Qed.
+
+  Lemma FundTmPairW : forall (Γ : context) (gr : grade) (A B a b : term),
+    FundTy Γ A ->
+    FundTy (Γ,, A) B ->
+    FundTm Γ A a ->
+    FundTm Γ B[a..] b -> FundTm Γ (tSigW gr A B) (tPairW gr A B a b).
+  Proof.
+    intros * [VΓ VA] [? VB] [?? Va] [?? Vb].
+    assert (VB' : [Γ,, A ||-v<one> B | validSnoc VΓ VA]) by irrValid.
+    assert (Va' : [Γ ||-v<one> a : A | VΓ | VA]) by irrValid.
+    assert (Vb' : [Γ ||-v<one> b : B[a..] | VΓ | substS VB' Va']) by irrValid.
+    pose (VΣ := SigWValid (gr:=gr) VΓ VA VB').
+    econstructor; exact (pairWCongValid VΓ VA VB' VΣ VΣ Va' Vb').
+  Qed.
+
+  Lemma FundTmProdRec : forall (Γ : context) (r gr : grade) (A B C t u : term),
+    FundTy Γ A ->
+    FundTy (Γ,, A) B ->
+    FundTy (Γ,, tSigW gr A B) C ->
+    FundTm Γ (tSigW gr A B) t ->
+    FundTm (Γ,, A,, B) (prodRecMotive gr A B C) u ->
+    FundTm Γ C[t..] (tProdRec r gr C t u).
+  Proof.
+    intros * [VΓ VA] [? VB] [? VC] [?? Vt] [?? Vu].
+    assert (VB' : [Γ,, A ||-v<one> B | validSnoc VΓ VA]) by irrValid.
+    pose (VΣ := SigWValid (gr:=gr) VΓ VA VB').
+    assert (VC' : [Γ,, tSigW gr A B ||-v<one> C | validSnoc VΓ VΣ]) by irrValid.
+    assert (Vt' : [Γ ||-v<one> t : _ | VΓ | VΣ]) by irrValid.
+    assert (Vu' : [_ ||-v<one> u : _ | _ | prodRecMotiveValid VΓ VA VB' VC']) by irrValid.
+    econstructor; exact (prodRecCongValid (r:=r) VΓ VA VB' VC' Vt' Vu').
+  Qed.
+
+  Lemma FundTyEqSigWCong : forall (Γ : context) (gr : grade) (A B C D : term),
+    FundTy Γ A ->
+    FundTyEq Γ A B ->
+    FundTyEq (Γ,, A) C D -> FundTyEq Γ (tSigW gr A C) (tSigW gr B D).
+  Proof.
+    intros * [] [] [].
+    unshelve econstructor.
+    2: eapply SigWValid; tea; try irrValid.
+    tea. Unshelve. tea.
+  Qed.
+
+  Lemma FundTmEqSigWCong :forall (Γ : context) (gr : grade) (A A' B B' : term),
+    FundTm Γ U A ->
+    FundTmEq Γ U A A' ->
+    FundTmEq (Γ,, A) U B B' -> FundTmEq Γ U (tSigW gr A B) (tSigW gr A' B').
+  Proof.
+    intros * [] [] []; unshelve econstructor.
+    3: eapply SigWValidU ; tea; try irrValid.
+    tea.
+    Unshelve.
+    + unshelve (eapply univValid; irrValid); irrValid.
+    + irrValid.
+  Qed.
+
+  Lemma FundTmEqPairWCong : forall (Γ : context) (gr : grade) (A A' A'' B B' B'' a a' b b' : term),
+    FundTy Γ A ->
+    FundTy (Γ,, A) B ->
+    FundTy Γ A' ->
+    FundTy (Γ,, A') B' ->
+    FundTy Γ A'' ->
+    FundTy (Γ,, A'') B'' ->
+    FundTyEq Γ (tSigW gr A B) (tSigW gr A' B') ->
+    FundTyEq Γ (tSigW gr A B) (tSigW gr A'' B'') ->
+    FundTmEq Γ A a a' ->
+    FundTmEq Γ B[a..] b b' ->
+    FundTmEq Γ (tSigW gr A B) (tPairW gr A' B' a b) (tPairW gr A'' B'' a' b').
+  Proof.
+    intros * [VΓ VA] [? VB] _ _ _ _ [? VΣ1] [? VΣ2] [?? Va] [?? Vb].
+    assert (VB' : [Γ,, A ||-v<one> B | validSnoc VΓ VA]) by irrValid.
+    assert (VΣ1' : [Γ ||-v<one> tSigW gr A B ≅ tSigW gr A' B' | VΓ]) by irrValid.
+    assert (VΣ2' : [Γ ||-v<one> tSigW gr A B ≅ tSigW gr A'' B'' | VΓ]) by irrValid.
+    assert (Va' : [Γ ||-v<one> a ≅ a' : A | VΓ | VA]) by irrValid.
+    assert (Vb' : [Γ ||-v<one> b ≅ b' : B[a..] | VΓ | substS VB' Va']) by irrValid.
+    econstructor; exact (pairWCongValid VΓ VA VB' VΣ1' VΣ2' Va' Vb').
+  Qed.
+
+  Lemma FundTmEqProdRecCong : forall (Γ : context) (r gr : grade) (A B C C' t t' u u' : term),
+    FundTy Γ A ->
+    FundTy (Γ,, A) B ->
+    FundTyEq (Γ,, tSigW gr A B) C C' ->
+    FundTmEq Γ (tSigW gr A B) t t' ->
+    FundTmEq (Γ,, A,, B) (prodRecMotive gr A B C) u u' ->
+    FundTmEq Γ C[t..] (tProdRec r gr C t u) (tProdRec r gr C' t' u').
+  Proof.
+    intros * [VΓ VA] [? VB] [? VC] [?? Vt] [?? Vu].
+    assert (VB' : [Γ,, A ||-v<one> B | validSnoc VΓ VA]) by irrValid.
+    pose (VΣ := SigWValid (gr:=gr) VΓ VA VB').
+    assert (VC' : [Γ,, tSigW gr A B ||-v<one> C ≅ C' | validSnoc VΓ VΣ]) by irrValid.
+    assert (Vt' : [Γ ||-v<one> t ≅ t' : _ | VΓ | VΣ]) by irrValid.
+    assert (Vu' : [_ ||-v<one> u ≅ u' : _ | _ | prodRecMotiveValid VΓ VA VB' VC']) by irrValid.
+    pose proof (Velim := prodRecCongValid (r:=r) VΓ VA VB' VC' Vt' Vu').
+    unshelve econstructor; [exact VΓ| exact (lrefl (substS VC' Vt'))|].
+    irrValid.
+  Qed.
+
+  Lemma FundTmEqProdRecBeta : forall (Γ : context) (r gr : grade) (A B C A' B' a b u : term),
+    FundTy Γ A ->
+    FundTy (Γ,, A) B ->
+    FundTy (Γ,, tSigW gr A B) C ->
+    FundTy Γ A' ->
+    FundTy (Γ,, A') B' ->
+    FundTyEq Γ (tSigW gr A B) (tSigW gr A' B') ->
+    FundTm Γ A a ->
+    FundTm Γ B[a..] b ->
+    FundTm Γ A' a ->
+    FundTm Γ B'[a..] b ->
+    FundTm (Γ,, A,, B) (prodRecMotive gr A B C) u ->
+    FundTmEq Γ C[(tPairW gr A' B' a b)..] (tProdRec r gr C (tPairW gr A' B' a b) u) u[b .: a..].
+  Proof.
+    intros * [VΓ VA] [? VB] [? VC] _ _ [? VΣ0] [?? Va] [?? Vb] _ _ [?? Vu].
+    assert (VB' : [Γ,, A ||-v<one> B | validSnoc VΓ VA]) by irrValid.
+    pose (VΣ := SigWValid (gr:=gr) VΓ VA VB').
+    assert (VC' : [Γ,, tSigW gr A B ||-v<one> C | validSnoc VΓ VΣ]) by irrValid.
+    assert (VΣ0' : [Γ ||-v<one> tSigW gr A B ≅ tSigW gr A' B' | VΓ]) by irrValid.
+    assert (Va' : [Γ ||-v<one> a : A | VΓ | VA]) by irrValid.
+    assert (Vb' : [Γ ||-v<one> b : B[a..] | VΓ | substS VB' Va']) by irrValid.
+    assert (Vu' : [_ ||-v<one> u : _ | _ | prodRecMotiveValid VΓ VA VB' VC']) by irrValid.
+    econstructor; exact (prodRecBetaValid (r:=r) VΓ VA VB' VC' VΣ0' Va' Vb' Vu').
+  Qed.
+
+
 Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) Γ)
     × (forall (Γ : context) (A : term), [Γ |-[ de ] A] -> FundTy (ta := ta) Γ A)
     × (forall (Γ : context) (A t : term), [Γ |-[ de ] t : A] -> FundTm (ta := ta) Γ A t)
@@ -731,6 +872,7 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTyEmpty.
   + intros; now apply FundTySig.
   + intros; now apply FundTyId.
+  + intros; now apply FundTySigW.
   + intros; now apply FundTyUniv.
   + intros; now apply FundTmVar.
   + intros; now apply FundTmProd.
@@ -749,10 +891,14 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now eapply FundTmId.
   + intros; now eapply FundTmRefl.
   + intros; now eapply FundTmIdElim.
+  + intros; now apply FundTmSigW.
+  + intros; now apply FundTmPairW.
+  + intros; now eapply FundTmProdRec.
   + intros; now eapply FundTmConv.
   + intros; now apply FundTyEqPiCong.
   + intros; now apply FundTyEqSigCong.
   + intros; now eapply FundTyEqId.
+  + intros; now apply FundTyEqSigWCong.
   + intros; now apply FundTyEqRefl.
   + intros; now apply FundTyEqUniv.
   + intros; now apply FundTyEqSym.
@@ -778,6 +924,10 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTmEqReflCong.
   + intros; now apply FundTmEqIdElimCong.
   + intros; now apply FundTmEqIdElimRefl.
+  + intros; now apply FundTmEqSigWCong.
+  + intros; now apply FundTmEqPairWCong.
+  + intros; now eapply FundTmEqProdRecCong.
+  + intros Γ r gr A B C A' B' a b u **; eapply (FundTmEqProdRecBeta Γ r gr A B C A' B' a b u); tea.
   + intros; now apply FundTmEqRefl.
   + intros; now eapply FundTmEqConv.
   + intros; now apply FundTmEqSym.
