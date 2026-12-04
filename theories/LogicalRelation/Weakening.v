@@ -104,7 +104,7 @@ Section Weakenings.
     PiRedTm ΠA t -> PiRedTm ΠA' t⟨ρ⟩.
   Proof.
     intros [nf].
-    exists (nf⟨ρ⟩); cbn; try change (tProd _ _) with ((outTyL ΠA)⟨ρ⟩).
+    exists (nf⟨ρ⟩); cbn; try change (tProd _ _ _) with ((outTyL ΠA)⟨ρ⟩).
     + now eapply redtmwf_wk.
     + now apply wk_isLRFun.
   Defined.

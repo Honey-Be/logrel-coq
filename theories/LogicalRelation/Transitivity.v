@@ -384,7 +384,7 @@ Section Transitivity.
       + apply LREmpty_; destruct EAB, EBC; now econstructor.
       + intros ???; cbn; intros Rtu Ruv.
         pose proof (equ := whredtm_det (whredtmR Rtu) (whredtmL Ruv)); cbn in equ.
-        destruct Rtu as [???? []], Ruv as [???? []] ; econstructor; tea.
+        destruct Rtu as [????? []], Ruv as [????? []] ; econstructor; tea.
         constructor; tea; subst; now etransitivity.
     - intros ΣAB ? ihdom ihcod ??? [ΣBC []]; cbn in *; subst; eapply transLRΣ; eauto.
     - intros IAB ihty ???? [IBC []]; cbn in *; subst.

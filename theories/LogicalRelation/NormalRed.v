@@ -26,51 +26,51 @@ Next Obligation. now destruct h. Qed.
 Next Obligation. destruct h; cbn; now redSubst A. Qed.
 
 
-Program Definition normRedΠl {Γ F G B l} (h : [Γ ||-Π<l> tProd F G ≅ B])
-  : [Γ ||-Π<l> tProd F G ≅ B] :=
+Program Definition normRedΠl {Γ gr F G B l} (h : [Γ ||-Π<l> tProd gr F G ≅ B])
+  : [Γ ||-Π<l> tProd gr F G ≅ B] :=
   {| ParamRedTy.domL := F ;
      ParamRedTy.codL := G ;
      ParamRedTy.domR := h.(ParamRedTy.domR) ;
      ParamRedTy.codR := h.(ParamRedTy.codR) ; |}.
 Solve All Obligations with
-  (intros ; destruct h as [???? [] ?]; tea; cbn; redSubst (tProd F G); tea ;
+  (intros ; destruct h as [????? [] ?]; tea; cbn; redSubst (tProd gr F G); tea ;
     constructor; tea; eapply redtywf_refl; gtyping).
 
-Program Definition normRedΠr {Γ A F G l} (h : [Γ ||-Π<l> A ≅ tProd F G ])
-  : [Γ ||-Π<l> A ≅ tProd F G] :=
+Program Definition normRedΠr {Γ gr A F G l} (h : [Γ ||-Π<l> A ≅ tProd gr F G ])
+  : [Γ ||-Π<l> A ≅ tProd gr F G] :=
   {| ParamRedTy.domR := F ;
      ParamRedTy.codR := G ;
      ParamRedTy.domL := h.(ParamRedTy.domL) ;
      ParamRedTy.codL := h.(ParamRedTy.codL) ; |}.
 Solve All Obligations with
-  (intros ; destruct h as [???? ? []]; tea; cbn; redSubst (tProd F G); tea ;
+  (intros ; destruct h as [????? ? []]; tea; cbn; redSubst (tProd gr F G); tea ;
     constructor; tea; eapply redtywf_refl; gtyping).
 
-Program Definition normRedΣl {Γ F G B l} (h : [Γ ||-Σ<l> tSig F G ≅ B])
-  : [Γ ||-Σ<l> tSig F G ≅ B] :=
+Program Definition normRedΣl {Γ gr F G B l} (h : [Γ ||-Σ<l> tSig gr F G ≅ B])
+  : [Γ ||-Σ<l> tSig gr F G ≅ B] :=
   {| ParamRedTy.domL := F ;
      ParamRedTy.codL := G ;
      ParamRedTy.domR := h.(ParamRedTy.domR) ;
      ParamRedTy.codR := h.(ParamRedTy.codR) ; |}.
 Solve All Obligations with
-  (intros ; destruct h as [???? [] ?]; tea; cbn; redSubst (tSig F G); tea ;
+  (intros ; destruct h as [????? [] ?]; tea; cbn; redSubst (tSig gr F G); tea ;
     constructor; tea; eapply redtywf_refl; gtyping).
 
-Program Definition normRedΣr {Γ F G B l} (h : [Γ ||-Σ<l> B ≅ tSig F G])
-  : [Γ ||-Σ<l> B ≅ tSig F G ] :=
+Program Definition normRedΣr {Γ gr F G B l} (h : [Γ ||-Σ<l> B ≅ tSig gr F G])
+  : [Γ ||-Σ<l> B ≅ tSig gr F G ] :=
   {| ParamRedTy.domR := F ;
      ParamRedTy.codR := G ;
      ParamRedTy.domL := h.(ParamRedTy.domL) ;
      ParamRedTy.codL := h.(ParamRedTy.codL) ; |}.
 Solve All Obligations with
-  (intros ; destruct h as [???? ? []]; tea; cbn; redSubst (tSig F G); tea ;
+  (intros ; destruct h as [????? ? []]; tea; cbn; redSubst (tSig gr F G); tea ;
     constructor; tea; eapply redtywf_refl; gtyping).
 
 
-Definition normRedΠ {Γ F F' G G' l} (h : [Γ ||-<l> tProd F G ≅ tProd F' G']) : [Γ ||-Π<l> tProd F G ≅ tProd F' G'] :=
+Definition normRedΠ {Γ gr F F' G G' l} (h : [Γ ||-<l> tProd gr F G ≅ tProd gr F' G']) : [Γ ||-Π<l> tProd gr F G ≅ tProd gr F' G'] :=
   normRedΠr (normRedΠl (invLRΠ h)).
 
-Definition normRedΣ {Γ F F' G G' l} (h : [Γ ||-<l> tSig F G ≅ tSig F' G']) : [Γ ||-Σ<l> tSig F G ≅ tSig F' G'] :=
+Definition normRedΣ {Γ gr F F' G G' l} (h : [Γ ||-<l> tSig gr F G ≅ tSig gr F' G']) : [Γ ||-Σ<l> tSig gr F G ≅ tSig gr F' G'] :=
   normRedΣr (normRedΣl (invLRΣ h)).
 
 

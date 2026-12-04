@@ -28,13 +28,13 @@ Proof.
     econstructor; tea; now eapply red_redtywf_trans.
   - intros [] **; apply LRne_.
     econstructor; tea; now eapply red_redtywf_trans.
-  - intros [???? []] **; cbn in *; apply LRPi'.
+  - intros [????? []] **; cbn in *; apply LRPi'.
     econstructor; tea; constructor; tea; now eapply red_redtywf_trans.
   - intros [] **; apply LRNat_.
     constructor; tea; now eapply red_redtywf_trans.
   - intros [] **; apply LREmpty_.
     constructor; tea; now eapply red_redtywf_trans.
-  - intros [???? []] **; cbn in *; apply LRSig'.
+  - intros [????? []] **; cbn in *; apply LRSig'.
     econstructor; tea; constructor; tea; now eapply red_redtywf_trans.
   - intros [] **; cbn in *; apply LRId'.
     econstructor; tea; now eapply red_redtywf_trans.
@@ -154,12 +154,12 @@ Proof.
   - intros []; cbn in *; apply LRne_; econstructor.
     1,2: eapply redtywf_refl; gtyping.
     tea.
-  - intros [???? [] []] _ _; cbn in *; apply LRPi'; econstructor.
+  - intros [????? [] []] _ _; cbn in *; apply LRPi'; econstructor.
     1,2: econstructor; [eapply redtywf_refl|..]; tea; gtyping.
     all: tea.
   - intros []; cbn in *; apply LRNat_; econstructor; gtyping.
   - intros []; cbn in *; apply LREmpty_; econstructor; gtyping.
-  - intros [???? [] []] _ _; cbn in *; apply LRSig'; econstructor.
+  - intros [????? [] []] _ _; cbn in *; apply LRSig'; econstructor.
     1,2: econstructor; [eapply redtywf_refl|..]; tea; gtyping.
     all: tea.
   - intros [] _; cbn in *; apply LRId'; econstructor.

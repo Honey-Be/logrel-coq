@@ -356,7 +356,7 @@ Section NeutralConv.
     assert (Rt : [emptyRed (l:=one) wfΓ| _ ||- t ≅ t' : _]) by now eapply irrLR.
     pose proof (whredtm_whnf (whredtmL Rt) (whnf_whne wt)).
     pose proof (whredtm_whnf (whredtmR Rt) (whnf_whne wt')).
-    now destruct Rt as [???? []]; cbn in *; subst.
+    now destruct Rt as [????? []]; cbn in *; subst.
   Qed.
 
   Lemma _neu_conv_inj (Γ : context) (A t t' : term) :

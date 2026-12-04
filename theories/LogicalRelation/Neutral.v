@@ -108,7 +108,7 @@ Proof.
     1-4: first [now eapply ty_conv| constructor; now eapply convneu_conv].
     rewrite <-(@var0_wk1_id Γ RA.(ParamRedTy.domL) RA.(ParamRedTy.codL)).
     assert [Γ,, PiRedTy.domL RA |-[ ta ] tRel 0 : (PiRedTy.domL RA)⟨@wk1 Γ (PiRedTy.domL RA)⟩]
-    by (rewrite wk1_ren_on; eapply ty_var0; now destruct RA as [???? []]).
+    by (rewrite wk1_ren_on; eapply ty_var0; now destruct RA as [????? []]).
     unshelve eapply escapeTm, ihcod.
     2: gtyping.
     2: eapply reflect_var0; [eapply ihdom| | eassumption].
