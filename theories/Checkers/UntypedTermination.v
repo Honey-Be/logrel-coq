@@ -165,6 +165,42 @@ Section AlgoStr.
       }
       now bsimpl.
 
+    - intros ? [] ? [=] ->%eq_sym%List.map_eq_nil ; subst.
+      eexists ; split ; [unfold graph ; simp wh_red_stack ; now econstructor|..].
+      now bsimpl.
+
+    - split ; [easy|..].
+      intros * ? IH ? [] ? [=] ([]&?&[? [=]])%eq_sym%map_eq_cons ; subst.
+      edestruct IH as [? []].
+      1: reflexivity.
+      2:{
+        subst.
+        eexists ; split ; [..|reflexivity].
+        unfold graph ; simp wh_red_stack.
+        patch_rec_ret ; econstructor.
+        2: now constructor.
+        eassumption.
+      }
+      now bsimpl.
+
+    - intros ? [] ? [=] ->%eq_sym%List.map_eq_nil ; subst.
+      eexists ; split ; [unfold graph ; simp wh_red_stack ; now econstructor|..].
+      now bsimpl.
+
+    - split ; [easy|..].
+      intros * ? IH ? [] ? [=] ([]&?&[? [=]])%eq_sym%map_eq_cons ; subst.
+      edestruct IH as [? []].
+      1: reflexivity.
+      2:{
+        subst.
+        eexists ; split ; [..|reflexivity].
+        unfold graph ; simp wh_red_stack.
+        patch_rec_ret ; econstructor.
+        2: now constructor.
+        eassumption.
+      }
+      now bsimpl.
+
     - split ; [easy|..].
       destruct s.
       all: intros * ? IH ? [] ? [=] ? ; subst.
@@ -215,6 +251,7 @@ Section AlgoStr.
       | |- forall (_ : exn _ _), _ => intros [] ; cbn
       | H : grade_eqb ?a ?b = _ |- context [grade_eqb ?a ?b] => rewrite H ; cbn
       | H : andb (grade_eqb ?a ?b) (grade_eqb ?c ?d) = _ |- context [andb (grade_eqb ?a ?b) (grade_eqb ?c ?d)] => rewrite H ; cbn
+      | H : andb (grade_eqb ?a ?b) (andb ?x ?y) = _ |- context [andb (grade_eqb ?a ?b) (andb ?x ?y)] => rewrite H ; cbn
       | H : (_,_) = (_,_) |- _ => inversion H ; subst ; clear H
       | |- ?t = ?t'⟨_⟩ -> _ =>
             intros _eq ; subst t +
@@ -297,7 +334,7 @@ Section AlgoStr.
     | |- ¬ isCanonical ?t => remember t⟨ρ⟩ as t' in * ; eintros ?%isCanonical_ren
     end.
   all: solve [simp build_nf_view2 in Heq ;
-    destruct (build_nf_view1 t') as [? [] | | ? [] | | | | ] eqn:Heq' ; subst ; cbn in * ;
+    destruct (build_nf_view1 t') as [? [] | | ? [] | | | | | | ] eqn:Heq' ; subst ; cbn in * ;
       congruence + (now eapply tm_view1_neutral_can)].
 
   Qed.
@@ -701,6 +738,35 @@ Proof.
     intros [_ Hpost0]%implem_uconv_graph%uconv_sound_decl ; eauto.
     eapply termPairWCongAlg_prem1 in Hpost0 ; eauto.
 
+  - intros * ?? * wu' [Hconcl []]%dup.
+    apply compute_domain.
+    simp _uconv uconv_tm_red build_nf_view2.
+    eapply Uterm_isType in wu' ; tea.
+    destruct wu' ; cbn ; try exact I ; grade_case.
+    2: now unshelve erewrite whne_nf_view1 ; cbn.
+
+    eapply termListCongAlg_prem0 in Hconcl ; eauto.
+
+  - intros * wu' [Hconcl []]%dup.
+    apply compute_domain.
+    simp _uconv uconv_tm_red build_nf_view2.
+    eapply list_isList in wu' ; tea.
+    destruct wu' ; cbn ; try easy.
+    now unshelve erewrite whne_nf_view1 ; cbn.
+
+  - intros * ?? ?? * wu' [Hconcl []]%dup.
+    apply compute_domain.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    eapply list_isList in wu' ; tea.
+    destruct wu' ; cbn ; try exact I.
+    2: now unshelve erewrite whne_nf_view1 ; cbn.
+
+    eapply termConsCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+
+    intros [_ Hpost0]%implem_uconv_graph%uconv_sound_decl ; eauto.
+    eapply termConsCongAlg_prem1 in Hpost0 ; eauto.
+
   - intros * Hpos ?%dnf_whnf IH ? wu' [Hconcl [? Hty]]%dup.
     apply compute_domain.
     simp _uconv uconv_tm_red build_nf_view2.
@@ -723,7 +789,7 @@ Proof.
 
   - intros ? n ? ? * wu' [Hconcl]%dup.
     apply compute_domain.
-    destruct wu' as [n'| | | | | | |].
+    destruct wu' as [n'| | | | | | | |].
     all: simp _uconv uconv_ne ; cbn ; try easy ; grade_case.
     now destruct (Nat.eqb_spec n n') ; cbn.
 
@@ -842,6 +908,31 @@ Proof.
     intros [[Hpost2]%dup _]%implem_uconv_graph%uconv_sound_decl ; eauto.
     eapply neuProdRecCong_prem2 in Hpost2 ; eauto.
 
+  - intros * Hn ? ?? ?? ?? * wu' [Hconcl]%dup.
+    apply compute_domain.
+    destruct wu'.
+    all: simp _uconv uconv_ne ; cbn; try exact I ; grade_case.
+
+    eapply neuListElimCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+
+    inversion Hn as [???? Hn'] ; refold ; subst.
+    eintros [? Hpost1]%implem_uconv_graph%uconv_tconv ; eauto.
+    eapply dnf_det in Hn'.
+    2: now eapply algo_conv_dnorm in Hpost1.
+    subst.
+    eapply neuConvRed in Hpost1 ; refold ; tea.
+    eapply algo_conv_sound in Hpost1 as [? Hpost1]%dup ; eauto.
+    eapply neuListElimCong_prem1 in Hpost1 as [[]]%dup ; eauto.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+
+    intros [[Hpost2]%dup _]%implem_uconv_graph%uconv_sound_decl ; eauto.
+    eapply neuListElimCong_prem2 in Hpost2 as [[]]%dup ; eauto.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+
+    intros [_ [Hpost3]%dup]%implem_uconv_graph%uconv_sound_decl ; eauto.
+    eapply neuListElimCong_prem3 in Hpost3 ; eauto.
+
   - eauto.
 
   - intros * ? HA IHA * [? Hconcl]%dup.
@@ -939,11 +1030,20 @@ Proof.
     intros [Hpost0 _]%implem_uconv_graph%uconv_sound_decl ; eauto.
     eapply typeSigWCongAlg_prem1 in Hpost0 ; eauto.
 
+  - intros * ? ? * wB' [Hconcl]%dup.
+    apply compute_domain.
+    simp _uconv uconv_tm_red.
+    destruct wB'.
+    all: simp build_nf_view2 ; cbn ; try easy ; grade_case.
+    2: now unshelve erewrite whne_nf_view1 ; cbn.
+
+    eapply typeListCongAlg_prem0 in Hconcl ; eauto.
+
   - intros * ?%dnf_whnf ?? * wB' [Hconcl]%dup.
     apply compute_domain.
     simp _uconv uconv_tm_red build_nf_view2.
     destruct wB' ; cbn.
-    1-7: now unshelve erewrite whne_nf_view1 ; cbn.
+    1-8: now unshelve erewrite whne_nf_view1 ; cbn.
     do 2 (unshelve erewrite whne_nf_view1 ; tea ; cbn).
 
     eapply typeNeuConvAlg_prem2 in Hconcl as [Hpre0 []]%dup ; eauto.
