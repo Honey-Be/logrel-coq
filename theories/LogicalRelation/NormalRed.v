@@ -77,6 +77,30 @@ Definition normRedΠ {Γ gr F F' G G' l} (h : [Γ ||-<l> tProd gr F G ≅ tProd 
 Definition normRedΣ {Γ gr F F' G G' l} (h : [Γ ||-<l> tSig gr F G ≅ tSig gr F' G']) : [Γ ||-Σ<l> tSig gr F G ≅ tSig gr F' G'] :=
   normRedΣr (normRedΣl (invLRΣ h)).
 
+Program Definition normRedΣwl {Γ gr F G B l} (h : [Γ ||-Σw<l> tSigW gr F G ≅ B])
+  : [Γ ||-Σw<l> tSigW gr F G ≅ B] :=
+  {| ParamRedTy.grd := gr ;
+     ParamRedTy.domL := F ;
+     ParamRedTy.codL := G ;
+     ParamRedTy.domR := h.(ParamRedTy.domR) ;
+     ParamRedTy.codR := h.(ParamRedTy.codR) ; |}.
+Solve All Obligations with
+  (intros ; destruct h as [????? [] ?]; tea; cbn; redSubst (tSigW gr F G); tea ;
+    constructor; tea; eapply redtywf_refl; gtyping).
+
+Program Definition normRedΣwr {Γ gr F G B l} (h : [Γ ||-Σw<l> B ≅ tSigW gr F G])
+  : [Γ ||-Σw<l> B ≅ tSigW gr F G ] :=
+  {| ParamRedTy.grd := gr ;
+     ParamRedTy.domR := F ;
+     ParamRedTy.codR := G ;
+     ParamRedTy.domL := h.(ParamRedTy.domL) ;
+     ParamRedTy.codL := h.(ParamRedTy.codL) ; |}.
+Solve All Obligations with
+  (intros ; destruct h as [????? ? []]; tea; cbn; redSubst (tSigW gr F G); tea ;
+    constructor; tea; eapply redtywf_refl; gtyping).
+
+Definition normRedΣw {Γ gr F F' G G' l} (h : [Γ ||-<l> tSigW gr F G ≅ tSigW gr F' G']) : [Γ ||-Σw<l> tSigW gr F G ≅ tSigW gr F' G'] :=
+  normRedΣwr (normRedΣwl (invLRΣw h)).
 
 #[program]
 Definition normRedIdl {Γ A x y B l} (h : [Γ ||-Id<l> tId A x y ≅ B])
