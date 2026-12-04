@@ -31,6 +31,23 @@ Stage R3 (usage):
 - `Graded/UsageSR.v`: `usage_sr` (if `Γ ⊢ t : A`, `γ ▸ t` and `t ⤳* u` then `γ ▸ u`), closed under the
   global context.
 
+Stage R4 (erasure):
+
+- `Graded/Target.v`: an untyped call-by-name target calculus with natural numbers, pairs and `terased`;
+  weak-head evaluation and evaluation to numerals (`tevaln`).
+- `Graded/Erasure.v`: `ext` keeps computational content; arguments whose grade lies in E become
+  `terased`, as do types, `refl` and `emptyrec`; `J` becomes its `refl` case. `ext_subst` commutes with
+  substitution.
+- `Graded/ErasureRel.v`: a logical relation between source terms and target terms over a fixed context
+  (open terms), at two universe levels; determinism, invariance under conversion, closure under
+  expansion of the source and of the target. `Graded/ErasureTotal.v`: every well-formed type has a
+  relation (by induction on the reducibility relation).
+- `Graded/ErasureFund.v`: the fundamental lemma (`fundamental`) and `erasure_sound_closed` (a closed
+  term of type ℕ and its erasure evaluate to the same numeral) and `erasure_sound_open` (the same for an
+  open term whose variables all have erased grades, with `terased` for each free variable; no
+  consistency assumption, because eliminators count their scrutinee). Both are closed under the global
+  context.
+
 Build: Rocq 9.2.0, with Equations 1.3.2 for Rocq 9.2 (git `80195d4`), smpl (git `36b1446`, tag v9.0) and
 coq-partialfun (git `a75b3bd`) built from source; `coq-partialfun/` is a checkout used by `Makefile.rocq`
 (`-R coq-partialfun/theories PartialFun`). `make -f Makefile.rocq -j3`.
