@@ -47,6 +47,7 @@ Section TypingWk.
       econstructor.
       + now eauto.
       + now eapply IHB.
+    - intros * ? IHA Δ ρ; cbn; econstructor; now eapply IHA.
     - constructor.
       + now intros ?%isCanonical_ren.
       + eauto. 
@@ -132,6 +133,22 @@ Section TypingWk.
         1: now eapply (IHu _ (wk_up B (wk_up A ρ))).
         now rewrite wk_prodRecMotive.
       + now bsimpl.
+    - intros * ? IHA Δ ρ; cbn; econstructor; now eapply IHA.
+    - intros * ? IHA Δ ρ; cbn; econstructor; now eapply IHA.
+    - intros * ? IHA ? IHhd ? IHtl Δ ρ; cbn.
+      econstructor; [now eapply IHA|now eapply IHhd|now eapply (IHtl _ ρ)].
+    - intros * ? IHA ? IHP ? IHhn ? IHhc ? IHl Δ ρ.
+      erewrite (subst_ren_wk_up (A := tList A)); cbn.
+      econstructor.
+      + now eapply IHA.
+      + now eapply (IHP _ (wk_up (tList A) ρ)).
+      + eapply typing_meta_conv.
+        1: now eapply IHhn.
+        now bsimpl.
+      + eapply typing_meta_conv.
+        1: now eapply IHhc.
+        now rewrite wk_elimConsHypTy.
+      + now eapply IHl.
     - intros.
       econstructor.
       + eauto.
@@ -219,6 +236,10 @@ Proof.
   - intros * ????????? Hconv.
     now inversion Hconv.
   - intros * ?????? * Hconv; inversion Hconv; now subst.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
   - intros * ? IH ?? ? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
     eapply IH in H2 ; subst.
@@ -384,13 +405,31 @@ Section InferShape.
     destruct Hal; subst; now do 2 eexists.
   Qed.
 
+  Lemma infer_list Γ A f T : [Γ |-[de] f : tList A] -> [Γ |-[ta] f ▹h T] ->
+    ∑ A', T = tList A'.
+  Proof.
+    intros Hde [Hal Hal']%dup.
+    eapply algo_infer_unique in Hal ; tea.
+    2: boundary.
+    assert (isType T).
+    {
+      eapply type_isType.
+      1: boundary.
+      now inversion Hal'.
+    }
+    unshelve eapply ty_conv_inj in Hal ; tea.
+    1: constructor.
+    destruct H ; cbn in * ; try easy.
+    all: now eexists.
+  Qed.
+
   Lemma infer_U_ty Γ A T : [Γ |-[de] A] -> [Γ |-[ta] A ▹h T] -> T = U.
   Proof.
     intros Hde Hal.
     inversion Hde ; subst ; refold.
-    1-7: inversion Hal as [???? Hal'] ; subst ; refold.
-    1-7: inversion Hal' ; subst ; refold.
-    1-6: symmetry ; eapply red_whnf ; tea ; constructor.
+    1-8: inversion Hal as [???? Hal'] ; subst ; refold.
+    1-8: inversion Hal' ; subst ; refold.
+    1-7: symmetry ; eapply red_whnf ; tea ; constructor.
     now eapply infer_U.
   Qed.
 
@@ -437,6 +476,8 @@ Section AlgoTypingCtxConv.
     - intros * ? [IHA HA] ? [IHB HB] HΓ Γ' HΓ'.
       constructor; [now eapply IHA|].
       eapply IHB; ctxext.
+    - intros * ? [IHA HA] HΓ Γ' HΓ'.
+      constructor; now eapply IHA.
     - intros * ? ? [IH [HA _]] HΓ Γ' HΓ'.
       edestruct IH as [T [hT isT eT]]; tea.
       eapply conv_univ_r in eT as ->; tea.
@@ -582,6 +623,29 @@ Section AlgoTypingCtxConv.
         now eapply TypeRefl.
       + eapply TypeRefl; stab.
         now eapply typing_subst1.
+    - intros * ? [IHA [HA _]] HΓ Γ' HΓ'.
+      edestruct IHA as [T [hT isT eT]]; tea.
+      eapply conv_univ_r in eT as ->; tea.
+      eexists; split; [now constructor|].
+      eapply TypeRefl; constructor; boundary.
+    - intros * ? [IHA HA] HΓ Γ' HΓ'.
+      eexists; split; [constructor; now eapply IHA|].
+      eapply TypeRefl; stab.
+      now constructor.
+    - intros * ? [IHA HA] ? [IHhd Hhd] ? [IHtl Htl] HΓ Γ' HΓ'.
+      assert [Γ |-[de] tList A] by now constructor.
+      eexists; split.
+      1: econstructor; [now eapply IHA|eapply IHhd|eapply IHtl]; tea; trefl.
+      eapply TypeRefl; stab.
+      now constructor.
+    - intros * ? [IHA HA] ? [IHP HP] ? [IHhn Hhn] ? [IHhc Hhc] ? [IHl Hl] HΓ Γ' HΓ'.
+      assert [Γ |-[de] tList A] by now constructor.
+      assert [|-[de] Γ',, tList A ≅ Γ,, tList A] by ctxext.
+      eexists; split.
+      1: econstructor; [now eapply IHA|now eapply IHP|eapply IHhn|eapply IHhc|eapply IHl]; tea; trefl.
+      eapply TypeRefl; stab.
+      enough [Γ |-[de] tListElim gp gq gr A P hn hc l : P[l..]] by boundary.
+      now constructor.
     (* reduction and checking *)
     - intros * ? [IH [Ht _]] Hred Hwh HΓ Γ' HΓ'.
       edestruct IH as [A'' [hA'' eA'']]; tea.
@@ -647,6 +711,7 @@ Module AlgorithmicTypingProperties.
     1: intros_bn; eapply algo_typing_wk ; tea ; intros ; now eapply algo_conv_wk.
     1-3: intros_bn; now econstructor.
     1: intros_bn; econstructor; tea; econstructor ; tea; now eapply ty_conv_compl.
+    1: intros_bn; now econstructor.
     intros_bn; now econstructor.
   Qed.
 
@@ -803,6 +868,32 @@ Module AlgorithmicTypingProperties.
           eapply prodRecMotive_conv_annot; tea.
           1: now eapply TypeSym.
           now eapply TypeRefl.
+      + eapply TypeRefl; refold.
+        now eapply typing_subst1.
+    - intros_bn.
+      + econstructor.
+        econstructor; tea; [now eapply (redty_red (ta:=de)), red_compl_univ_r|constructor].
+      + now do 2 econstructor.
+    - intros_bn.
+      1: now econstructor.
+      eapply TypeRefl; constructor; now eapply algo_typing_sound.
+    - intros * tyA tyhd tytl.
+      pose proof tyA as ?%bn_alg_typing_sound.
+      destruct tyA, tyhd, tytl.
+      econstructor; [assumption| |].
+      + eapply infCons; tea.
+        all: econstructor; tea; now eapply ty_conv_compl.
+      + eapply TypeRefl; now econstructor.
+    - intros * tyA tyP tyhn tyhc tyl.
+      pose proof tyA as ?%bn_alg_typing_sound.
+      pose proof tyP as ?%bn_alg_typing_sound.
+      pose proof tyhn as ?%bn_typing_sound.
+      pose proof tyhc as ?%bn_typing_sound.
+      pose proof tyl as ?%bn_typing_sound.
+      destruct tyA, tyP, tyhn, tyhc, tyl.
+      econstructor; [assumption| |].
+      + eapply infListElim; tea.
+        all: econstructor; tea; now eapply ty_conv_compl.
       + eapply TypeRefl; refold.
         now eapply typing_subst1.
     - intros_bn.
@@ -997,6 +1088,29 @@ Module AlgorithmicTypingProperties.
       + now destruct tyA.
       + exact (ty_prodRec tyA tyB tyC tyt tyu).
       + now eapply redalg_prodRec.
+    - intros * tyA tyP tyhn tyhc tyA' convA.
+      assert [Γ |-[bn] tNil A' : tList A] as tyl.
+      { eapply ty_conv; [now eapply ty_nil|].
+        eapply convty_list; now symmetry. }
+      econstructor.
+      + now destruct tyA.
+      + exact (ty_listElim tyA tyP tyhn tyhc tyl).
+      + eapply redalg_one_step; constructor.
+    - intros * tyA tyP tyhn tyhc tyA' convA tyhd tytl.
+      assert [Γ |-[bn] hd : A'] as tyhd' by (eapply ty_conv; [exact tyhd|exact convA]).
+      assert [Γ |-[bn] tl : tList A'] as tytl' by (eapply ty_conv; [exact tytl|now eapply convty_list]).
+      assert [Γ |-[bn] tCons A' hd tl : tList A] as tyl.
+      { eapply ty_conv; [now eapply ty_cons|].
+        eapply convty_list; now symmetry. }
+      econstructor.
+      + now destruct tyA.
+      + exact (ty_listElim tyA tyP tyhn tyhc tyl).
+      + eapply redalg_one_step; constructor.
+    - intros * tyA tyP tyhn tyhc [? tyl redl].
+      econstructor.
+      + now destruct tyA.
+      + exact (ty_listElim tyA tyP tyhn tyhc tyl).
+      + now eapply redalg_listElim.
     - intros_bn.
       eapply algo_conv_sound in bun_conv_ty ; tea.
       econstructor ; tea.
