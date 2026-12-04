@@ -49,22 +49,6 @@ Section ConvSoundNeg.
 
   (** Grade mismatches (graded fork): convertible types, type codes and neutrals
       have equal grades on their head constructors. *)
-  Lemma prod_tm_inj_grade {gr gr'} Γ A B A' B' :
-    [Γ |-[de] tProd gr A B ≅ tProd gr' A' B' : U] -> gr' = gr.
-  Proof.
-    unshelve eintros ?%univ_conv_inj.
-    1-2: now econstructor.
-    cbn in *; prod_hyp_splitter; now subst.
-  Qed.
-
-  Lemma sig_tm_inj_grade {gr gr'} Γ A B A' B' :
-    [Γ |-[de] tSig gr A B ≅ tSig gr' A' B' : U] -> gr' = gr.
-  Proof.
-    unshelve eintros ?%univ_conv_inj.
-    1-2: now econstructor.
-    cbn in *; prod_hyp_splitter; now subst.
-  Qed.
-
   Ltac grade_mismatch :=
     cbn;
     repeat match goal with Hg : grade_eqb _ _ = false |- _ => apply grade_eqb_false in Hg end;

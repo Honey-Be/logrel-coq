@@ -37,8 +37,8 @@ Section Preliminaries.
     all: eapply subject_reduction ; tea ; boundary.
   Qed.
 
-  Lemma pair_conv_fst Γ A A' B B' t t' u u' T :
-    [Γ |-[ de ] tPair A B t u ≅ tPair A' B' t' u' : T] ->
+  Lemma pair_conv_fst {g g'} Γ A A' B B' t t' u u' T :
+    [Γ |-[ de ] tPair g A B t u ≅ tPair g' A' B' t' u' : T] ->
     [Γ |- t ≅ t' : A].
   Proof.
     intros Hty.
@@ -51,8 +51,8 @@ Section Preliminaries.
     now symmetry.
   Qed.
 
-  Lemma pair_conv_snd Γ A A' B B' t t' u u' T :
-    [Γ |-[ de ] tPair A B t u ≅ tPair A' B' t' u' : T] ->
+  Lemma pair_conv_snd {g g'} Γ A A' B B' t t' u u' T :
+    [Γ |-[ de ] tPair g A B t u ≅ tPair g' A' B' t' u' : T] ->
     [Γ |- u ≅ u' : B[t..]].
   Proof.
     intros Hty.
@@ -69,8 +69,8 @@ Section Preliminaries.
     constructor ; boundary.
   Qed.
 
-  Lemma pair_conv_fst_ne Γ A B t u n' T :
-    [Γ |-[ de ] tPair A B t u ≅ n' : T] ->
+  Lemma pair_conv_fst_ne {g} Γ A B t u n' T :
+    [Γ |-[ de ] tPair g A B t u ≅ n' : T] ->
     [Γ |- t ≅ tFst n' : A].
   Proof.
     intros Hty.
@@ -83,8 +83,8 @@ Section Preliminaries.
     now symmetry.
   Qed.
 
-  Lemma pair_conv_snd_ne Γ A B t u n' T :
-    [Γ |-[ de ] tPair A B t u ≅ n' : T] ->
+  Lemma pair_conv_snd_ne {g} Γ A B t u n' T :
+    [Γ |-[ de ] tPair g A B t u ≅ n' : T] ->
     [Γ |- u ≅ tSnd n' : B[t..]].
   Proof.
     intros Hty.
@@ -101,8 +101,8 @@ Section Preliminaries.
     constructor ; boundary.
   Qed.
 
-  Lemma pair_conv_ne_fst Γ n A' B' t' u' T :
-    [Γ |-[ de ] n ≅ tPair A' B' t' u' : T] ->
+  Lemma pair_conv_ne_fst {g'} Γ n A' B' t' u' T :
+    [Γ |-[ de ] n ≅ tPair g' A' B' t' u' : T] ->
     [Γ |- tFst n ≅ t' : A'].
   Proof.
     intros Hty.
@@ -115,8 +115,8 @@ Section Preliminaries.
     now symmetry.
   Qed.
 
-  Lemma pair_conv_ne_snd Γ n A' B' t' u' T :
-    [Γ |-[ de ] n ≅ tPair A' B' t' u' : T] ->
+  Lemma pair_conv_ne_snd {g'} Γ n A' B' t' u' T :
+    [Γ |-[ de ] n ≅ tPair g' A' B' t' u' : T] ->
     [Γ |- tSnd n ≅ u' : B'[t'..]].
   Proof.
     intros Hty.
@@ -163,6 +163,55 @@ Section ConvSoundNeg.
   | (_,_,_),_,_ => True
   end.
 
+  Ltac view_grade :=
+    match goal with
+    | e : _ = prods2 ?g _ _ _ _ _ |- _ => exact g
+    | e : _ = sigs2 ?g _ _ _ _ _ |- _ => exact g
+    | e : _ = lams2 ?g _ _ _ _ _ |- _ => exact g
+    | e : _ = pairs2 ?g _ _ _ _ _ _ _ _ _ |- _ => exact g
+    | e : _ = ne_apps ?g _ _ _ _ _ |- _ => exact g
+    | e : _ = lam_ne2 ?g _ _ _ |- _ => exact g
+    | e : _ = ne_lam2 _ ?g _ _ |- _ => exact g
+    | e : _ = pair_ne2 ?g _ _ _ _ _ |- _ => exact g
+    | e : _ = ne_pair2 _ ?g _ _ _ _ |- _ => exact g
+    end.
+
+  Ltac view_grade_p :=
+    match goal with e : _ = ne_nats ?gp _ _ _ _ _ _ _ _ _ _ _ |- _ => exact gp end.
+  Ltac view_grade_q :=
+    match goal with e : _ = ne_nats _ ?gq _ _ _ _ _ _ _ _ _ _ |- _ => exact gq end.
+
+  Ltac grade_mismatch :=
+    cbn;
+    repeat match goal with Hg : grade_eqb _ _ = false |- _ => apply grade_eqb_false in Hg end;
+    first
+    [ intros ?%prod_ty_inj_grade; congruence
+    | intros ?%sig_ty_inj_grade; congruence
+    | intros ?%code_conv_grade_prod; congruence
+    | intros ?%code_conv_grade_sig; congruence
+    | intros ?%lam_conv_grade; congruence
+    | intros ?%pair_conv_grade; congruence
+    | let H := fresh "H" in
+      intros [? H%neuConvGen]; cbn in H; prod_hyp_splitter; congruence
+    | exfalso; match goal with H : [_ |-[de] ?T] |- _ =>
+        let X := fresh "X" in pose proof H as X; eapply type_isType in X; [|tea];
+        solve [inversion X; subst;
+          repeat match goal with H' : isPosType _ |- _ => inversion H'; clear H'
+                            | H' : whne _ |- _ => inversion H'; clear H' end] end ].
+
+  Ltac grade_split :=
+    match goal with
+    | |- context [andb (grade_eqb ?a ?b) (grade_eqb ?c ?d)] =>
+      let Hg := fresh "Hg" in let Hg' := fresh "Hg" in
+      destruct (grade_eqb a b) eqn:Hg, (grade_eqb c d) eqn:Hg'; cbn;
+      [ apply grade_eqb_true in Hg, Hg'; subst | grade_mismatch .. ]
+    | |- context [grade_eqb ?a ?b] =>
+      let Hg := fresh "Hg" in
+      destruct (grade_eqb a b) eqn:Hg; cbn;
+      [ apply grade_eqb_true in Hg; subst | grade_mismatch ]
+    | _ => idtac
+    end.
+
   Lemma _implem_uconv_neg_sound :
     funrect _uconv uconv_sound_neg_pre uconv_sound_neg_type.
   Proof.
@@ -176,6 +225,7 @@ Section ConvSoundNeg.
     all:
       repeat (match goal with | H : ∑ _, _ |- _ => destruct H as [? pre] end) ;
       repeat (match goal with | A : class |- _ => destruct A ; cbn in * end) ; try easy.
+    all: grade_split.
 
     - intros T' []%red_sound V' []%red_sound.
       eapply typeConvRed_prem2 in pre ; tea.
@@ -206,13 +256,13 @@ Section ConvSoundNeg.
       all: eapply RedConvTeC, subject_reduction ; [..|eassumption].
       all: boundary.
 
-    - epose proof pre as [? ? [[]%typePiCongAlg_prem0]%dup].
+    - epose proof pre as [? ? [[]%(typePiCongAlg_prem0 (gr:=ltac:(view_grade)))]%dup].
       unshelve eexists.
       1: repeat eexists ; eauto using type_class_ty.
       intros [|] Hty ? ; cbn in *.
       2: now intros []%prod_ty_inj.
       eapply implem_uconv_graph, uconv_sound_decl in Hty as [Hty _] ; cbn in Hty.
-      edestruct typePiCongAlg_prem1 ; eauto.
+      edestruct (typePiCongAlg_prem1 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using type_class_ty.
       intros [|] _ Hty' ; [easy|..].
@@ -220,13 +270,13 @@ Section ConvSoundNeg.
       eapply Hty', stability1 ; eauto.
 
     - epose proof pre as [?? [[(?&[-> _ _]&?)%termGen' _]]%dup].
-      assert ([projT1 |-[ de ] tProd A B : U] × [projT1 |-[ de ] tProd A' B' : U]) as pre''.
+      assert ([projT1 |-[ de ] tProd g' A B : U] × [projT1 |-[ de ] tProd g' A' B' : U]) as pre''.
       {
         split.
         all: eapply ty_conv ; [eauto|..].
         all: now symmetry.
       }
-      edestruct termPiCongAlg_prem0 ; eauto.
+      edestruct (termPiCongAlg_prem0 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty ; cbn in *.
@@ -236,7 +286,7 @@ Section ConvSoundNeg.
         econstructor ; now symmetry.
       }
       eapply implem_uconv_graph, uconv_sound_decl in Hty as [_ ?]; tea.
-      edestruct termPiCongAlg_prem1 ; eauto.
+      edestruct (termPiCongAlg_prem1 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty' ; cbn in * ; [easy|..].
@@ -246,13 +296,13 @@ Section ConvSoundNeg.
       eapply prod_tm_inj.
       now eapply convtm_conv ; [..|symmetry].
 
-    - epose proof pre as [? ? [[]%typeSigCongAlg_prem0]%dup].
+    - epose proof pre as [? ? [[]%(typeSigCongAlg_prem0 (gr:=ltac:(view_grade)))]%dup].
       unshelve eexists.
       1: repeat eexists ; eauto using type_class_ty.
       intros [|] Hty ? ; cbn in *.
       2: now intros []%sig_ty_inj.
       eapply implem_uconv_graph, uconv_sound_decl in Hty as [Hty _] ; cbn in Hty.
-      edestruct typeSigCongAlg_prem1 ; eauto.
+      edestruct (typeSigCongAlg_prem1 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using type_class_ty.
       intros [|] _ Hty' ; [easy|..].
@@ -260,13 +310,13 @@ Section ConvSoundNeg.
       now eapply Hty'.
 
     - epose proof pre as [?? [pre' [(?&[-> _ _]&?)%termGen' _]]%dup].
-      assert ([projT1 |-[ de ] tSig A B : U] × [projT1 |-[ de ] tSig A' B' : U]) as pre''.
+      assert ([projT1 |-[ de ] tSig g' A B : U] × [projT1 |-[ de ] tSig g' A' B' : U]) as pre''.
       {
         split.
         all: eapply ty_conv ; [eauto|..].
         all: now symmetry.
       }
-      edestruct termSigCongAlg_prem0 ; eauto.
+      edestruct (termSigCongAlg_prem0 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty ; cbn in *.
@@ -276,7 +326,7 @@ Section ConvSoundNeg.
         now econstructor ; [..|symmetry].
       }
       eapply implem_uconv_graph, uconv_sound_decl in Hty as [_ ?]; tea.
-      edestruct termSigCongAlg_prem1 ; eauto.
+      edestruct (termSigCongAlg_prem1 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty' ; cbn in * ; [easy|..].
@@ -328,10 +378,10 @@ Section ConvSoundNeg.
       now eintros ?%convtm_conv%id_tm_inj ; [..|now symmetry] ; eauto.
 
     - destruct pre as [wt wu [Ht Hu]].
-      eapply type_isType in Ht ; tea.
-      inversion Ht ; inversion H.
+      eapply type_isType in Ht as HtT ; tea.
+      inversion HtT ; inversion H.
 
-    - edestruct LamCongUAlg_prem0 as (?&[]) ; eauto.
+    - edestruct (LamCongUAlg_prem0 (gr:=ltac:(view_grade))) as (?&[]) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty ; cbn in * ; [easy|..].
@@ -352,10 +402,10 @@ Section ConvSoundNeg.
       now bsimpl.
 
     - destruct pre as [wt wu [Ht Hu]].
-      eapply type_isType in Ht ; tea.
-      inversion Ht ; inversion H.
+      eapply type_isType in Ht as HtT ; tea.
+      inversion HtT ; inversion H.
 
-    - edestruct LamNeUAlg_prem0 as (?&[]) ; eauto.
+    - edestruct (LamNeUAlg_prem0 (gr:=ltac:(view_grade))) as (?&[]) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty ; cbn in * ; [easy|..].
@@ -377,10 +427,10 @@ Section ConvSoundNeg.
       now bsimpl.
 
     - destruct pre as [wt wu [Ht Hu]].
-      eapply type_isType in Hu ; tea.
-      inversion Hu ; inversion H.
+      eapply type_isType in Hu as HuT ; tea.
+      inversion HuT ; inversion H.
 
-    - edestruct NeLamUAlg_prem0 as (?&[]) ; eauto.
+    - edestruct (NeLamUAlg_prem0 (gr:=ltac:(view_grade))) as (?&[]) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty ; cbn in * ; [easy|..].
@@ -402,8 +452,8 @@ Section ConvSoundNeg.
       now bsimpl.
 
     - destruct pre as [wt wu [Ht Hu]].
-      eapply type_isType in Hu ; tea.
-      inversion Hu ; inversion H.
+      eapply type_isType in Hu as HuT ; tea.
+      inversion HuT ; inversion H.
 
     - epose proof pre as [?? [pre' [(?&[->]&?)%termGen']]%dup].
       edestruct termSuccCongAlg_prem0.
@@ -420,13 +470,13 @@ Section ConvSoundNeg.
       epose proof Ht as Ht'%type_isType ; tea.
       inversion Ht' ; inversion H.
 
-    - edestruct PairCongUAlg_prem0 as [] ; eauto.
+    - edestruct (PairCongUAlg_prem0 (gr:=ltac:(view_grade))) as [] ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty ; cbn in *.
       2: now eintros ?%pair_conv_fst.
       eapply implem_uconv_graph, uconv_sound_decl in Hty as [_ ?].
-      edestruct PairCongUAlg_prem1 ; eauto.
+      edestruct (PairCongUAlg_prem1 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty' ; cbn in * ; [easy|..].
@@ -436,13 +486,13 @@ Section ConvSoundNeg.
       epose proof Ht as Ht'%type_isType ; tea.
       inversion Ht' ; inversion H.
 
-    - edestruct PairNeUAlg_prem0 as [] ; eauto.
+    - edestruct (PairNeUAlg_prem0 (gr:=ltac:(view_grade))) as [] ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty ; cbn in *.
       2: now eintros ?%pair_conv_fst_ne.
       eapply implem_uconv_graph, uconv_sound_decl in Hty as [_ ?].
-      edestruct PairNeUAlg_prem1 ; eauto.
+      edestruct (PairNeUAlg_prem1 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty' ; cbn in * ; [easy|..].
@@ -452,13 +502,13 @@ Section ConvSoundNeg.
       epose proof Hu as Hu'%type_isType ; tea.
       inversion Hu' ; inversion H.
 
-    - edestruct NePairUAlg_prem0 as [] ; eauto.
+    - edestruct (NePairUAlg_prem0 (gr:=ltac:(view_grade))) as [] ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty ; cbn in *.
       2: now eintros ?%pair_conv_ne_fst.
       eapply implem_uconv_graph, uconv_sound_decl in Hty as [_ ?].
-      edestruct NePairUAlg_prem1 ; eauto.
+      edestruct (NePairUAlg_prem1 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros [|] Hty Hnty' ; cbn in * ; [easy|..].
@@ -543,7 +593,7 @@ Section ConvSoundNeg.
       intros [? (?&[[= ->]])%neuConvGen].
       eauto.
 
-    - edestruct neuAppCongAlg_prem0 ; eauto.
+    - edestruct (neuAppCongAlg_prem0 (gr:=ltac:(view_grade))) ; eauto.
       destruct pre as [wn wn' []].
       inversion wn ; inversion wn' ; subst.
       unshelve eexists.
@@ -552,7 +602,7 @@ Section ConvSoundNeg.
       2: now intros [? (?&?&?&?&[[=]])%neuConvGen] ; subst.
       eapply uconv_sound_decl in Hty as [? Hty] ; eauto.
       eapply AppCongUAlg_bridge in Hty as (?&?&[? Hty]) ; eauto.
-      edestruct neuAppCongAlg_prem1 ; eauto.
+      edestruct (neuAppCongAlg_prem1 (gr:=ltac:(view_grade))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros  [|] _ Hnty' ; [easy|..].
@@ -562,7 +612,7 @@ Section ConvSoundNeg.
       eapply prod_ty_inj, conv_neu_typing ; tea.
       boundary.
 
-    - edestruct neuNatElimCong_prem0 ; eauto.
+    - edestruct (neuNatElimCong_prem0 (gp:=ltac:(view_grade_p)) (gq:=ltac:(view_grade_q))) ; eauto.
       destruct pre as [wn wn' []].
       inversion wn ; inversion wn' ; subst.
       unshelve eexists.
@@ -571,19 +621,19 @@ Section ConvSoundNeg.
       2: now intros [? (?&?&?&?&[[=]])%neuConvGen] ; subst.
       eapply uconv_sound_decl in Hty as [? Hty] ; eauto.
       eapply NatElimCongUAlg_bridge in Hty as [? Hty] ; eauto.
-      edestruct neuNatElimCong_prem1 ; eauto.
+      edestruct (neuNatElimCong_prem1 (gp:=ltac:(view_grade_p)) (gq:=ltac:(view_grade_q))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using type_class_ty.
       intros  [|] HP%implem_uconv_graph Hnty' ; cbn.
       2: now intros [? (?&?&?&?&[[=]])%neuConvGen] ; subst.
       eapply uconv_sound_decl in HP as [? _].
-      edestruct neuNatElimCong_prem2 ; eauto.
+      edestruct (neuNatElimCong_prem2 (gp:=ltac:(view_grade_p)) (gq:=ltac:(view_grade_q))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros  [|] Hz%implem_uconv_graph ? ; cbn.
       2: now intros [? (?&?&?&?&[[=]])%neuConvGen] ; subst.
       eapply uconv_sound_decl in Hz as [_ ?].
-      edestruct neuNatElimCong_prem3 ; eauto.
+      edestruct (neuNatElimCong_prem3 (gp:=ltac:(view_grade_p)) (gq:=ltac:(view_grade_q))) ; eauto.
       unshelve eexists.
       1: repeat eexists ; eauto using term_class_ty.
       intros  [|] Hs%implem_uconv_graph ? ; cbn ; [easy|..].
@@ -610,7 +660,7 @@ Section ConvSoundNeg.
       unshelve eexists.
       1: eexists ; now split.
       intros [|] Hty%implem_uconv_graph Hnty ; cbn in * ; [easy|..].
-      now intros [? (?&?&?&[[=]])%neuConvGen] ; subst.
+      now intros [? (?&?&?&?&[[=]])%neuConvGen] ; subst.
 
     - edestruct neuSndCongAlg_prem0 ; eauto.
       destruct pre as [wn wn' []].
@@ -618,7 +668,7 @@ Section ConvSoundNeg.
       unshelve eexists.
       1: eexists ; now split.
       intros [|] Hty%implem_uconv_graph Hnty ; cbn in * ; [easy|..].
-      now intros [? (?&?&?&[[=]])%neuConvGen] ; subst.
+      now intros [? (?&?&?&?&[[=]])%neuConvGen] ; subst.
 
     - edestruct neuIdElimCong_prem0 ; eauto.
       destruct pre as [wn wn' []].

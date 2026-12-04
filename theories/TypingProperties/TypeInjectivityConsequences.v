@@ -365,6 +365,23 @@ Section TermConstructors.
     now cbn in *.
   Qed.
 
+  (** Graded fork: convertible type codes have equal grades. *)
+  Lemma prod_tm_inj_grade {gr gr'} Γ A B A' B' :
+    [Γ |-[de] tProd gr A B ≅ tProd gr' A' B' : U] -> gr' = gr.
+  Proof.
+    unshelve eintros ?%univ_conv_inj.
+    1-2: now econstructor.
+    cbn in *; prod_hyp_splitter; now subst.
+  Qed.
+
+  Lemma sig_tm_inj_grade {gr gr'} Γ A B A' B' :
+    [Γ |-[de] tSig gr A B ≅ tSig gr' A' B' : U] -> gr' = gr.
+  Proof.
+    unshelve eintros ?%univ_conv_inj.
+    1-2: now econstructor.
+    cbn in *; prod_hyp_splitter; now subst.
+  Qed.
+
 End TermConstructors.
 
 (** ** Subject reduction *)
@@ -610,6 +627,47 @@ Section WhClassification.
   Proof.
     intros (?&[-> ????]&Hconv)%termGen'.
     symmetry; now eapply sig_ty_inj_grade in Hconv.
+  Qed.
+
+  (** Graded fork: convertible canonical forms of a common type have equal grades. *)
+  Lemma lam_conv_grade {g g'} Γ A t A' t' T :
+    [Γ |-[de] tLambda g A t ≅ tLambda g' A' t' : T] -> g' = g.
+  Proof.
+    intros H.
+    pose proof H as (?&(?&[-> ??])&H1)%boundary_tm_conv_l%termGen'.
+    pose proof H as (?&(?&[-> ??])&H2)%boundary_tm_conv_r%termGen'.
+    assert (Hs : [Γ |-[de] tProd g _ _ ≅ tProd g' _ _]) by (etransitivity; [exact H1|symmetry; exact H2]).
+    eapply prod_ty_inj_grade in Hs.
+    now rewrite Hs.
+  Qed.
+
+  Lemma pair_conv_grade {g g'} Γ A B a b A' B' a' b' T :
+    [Γ |-[de] tPair g A B a b ≅ tPair g' A' B' a' b' : T] -> g' = g.
+  Proof.
+    intros H.
+    pose proof H as (?&[-> ????]&H1)%boundary_tm_conv_l%termGen'.
+    pose proof H as (?&[-> ????]&H2)%boundary_tm_conv_r%termGen'.
+    assert (Hs : [Γ |-[de] tSig g _ _ ≅ tSig g' _ _]) by (etransitivity; [exact H1|symmetry; exact H2]).
+    eapply sig_ty_inj_grade in Hs.
+    now rewrite Hs.
+  Qed.
+
+  Lemma code_conv_grade_prod `{!TermConstructorsInj de} {g g'} Γ A B A' B' T :
+    [Γ |-[de] tProd g A B ≅ tProd g' A' B' : T] -> g' = g.
+  Proof.
+    intros H.
+    pose proof H as (?&[-> ??]&H1)%boundary_tm_conv_l%termGen'.
+    eapply (prod_tm_inj_grade Γ).
+    eapply TermConv; [exact H|now apply TypeSym].
+  Qed.
+
+  Lemma code_conv_grade_sig `{!TermConstructorsInj de} {g g'} Γ A B A' B' T :
+    [Γ |-[de] tSig g A B ≅ tSig g' A' B' : T] -> g' = g.
+  Proof.
+    intros H.
+    pose proof H as (?&[-> ??]&H1)%boundary_tm_conv_l%termGen'.
+    eapply (sig_tm_inj_grade Γ).
+    eapply TermConv; [exact H|now apply TypeSym].
   Qed.
 
   Lemma nat_isNat Γ t:
