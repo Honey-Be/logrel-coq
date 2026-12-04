@@ -235,6 +235,17 @@ Section Weakenings.
     - apply perLRTm.
   Defined.
 
+  Lemma wkList@{i j k l} {Γ l A B} (LA : ListRedTy@{i j k l} Γ l A B)
+    (ih : kripke@{i j k l} LA.(ListRedTy.parRed)) {Δ} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) :
+    ListRedTy@{i j k l} Δ l A⟨ρ⟩ B⟨ρ⟩.
+  Proof.
+    unshelve refine {| ListRedTy.parL := (ListRedTy.parL LA)⟨ρ⟩ ; ListRedTy.parR := (ListRedTy.parR LA)⟨ρ⟩ ;
+      ListRedTy.parRed := ih.(wkRed) ρ wfΔ |}.
+    - erewrite wk_list; eapply redtywf_wk; tea; apply LA.(ListRedTy.redL).
+    - erewrite wk_list; eapply redtywf_wk; tea; apply LA.(ListRedTy.redR).
+    - rewrite 2!wk_list; eapply convty_wk; tea; eapply LA.(ListRedTy.eq).
+  Defined.
+
   Lemma wkLR_rec@{h i j k l} {l} (ih : forall l', l' << l -> wkStmt@{h i j k} l') :
     wkStmt@{i j k l} l.
   Proof.
@@ -276,6 +287,24 @@ Section Weakenings.
         5: now eapply wkNeNfEq.
         all: now eapply ihty.
     - intros; eapply wkLRΣw.
+    - intros LA ihpar ih; unshelve econstructor.
+      + intros ; eapply LRList', wkList; eauto.
+      + intros Δ ρ wfΔ; cbn.
+        set (G := _); enough (h : G × (forall t u, ListPropEq LA t u ->
+          ListPropEq (wkList LA (ihpar ih) ρ wfΔ) t⟨ρ⟩ u⟨ρ⟩)) by apply h.
+        subst G; apply ListRedEqInduction.
+        * intros; econstructor; tea; cbn; rewrite ?wk_list.
+          1,2: now eapply redtmwf_wk.
+          now eapply convtm_wk.
+        * intros; constructor; cbn.
+          1,2: now eapply wft_wk.
+          1,2: now eapply convty_wk.
+        * intros; constructor; cbn; tea.
+          1,2: now eapply wft_wk.
+          1,2: now eapply convty_wk.
+          now eapply (ihpar ih).
+        * intros; constructor; cbn; rewrite wk_list.
+          now eapply wkNeNfEq.
   Qed.
 
   Theorem wkLR0@{i j k l} : wkStmt@{i j k l} zero.
