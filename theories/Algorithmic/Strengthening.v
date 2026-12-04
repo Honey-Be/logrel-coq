@@ -68,6 +68,11 @@ Section ConvStr.
       + eapply IHA ; reflexivity.
       + eapply IHa ; reflexivity.
       + eapply IHa' ; reflexivity. 
+    - intros * ? IHA ? IHB ? **.
+      push_renaming.
+      econstructor.
+      + now eapply IHA.
+      + now eapply IHB with(ρ := wk_up _ ρ).
     - intros * ?? ? IH ** ; subst.
       edestruct IH as [? [->]].
       1-2 : reflexivity.
@@ -153,6 +158,19 @@ Section ConvStr.
         2-3: reflexivity.
         now bsimpl.
       + now bsimpl.
+    - intros * ? IHn ? IHC ? IHu **.
+      push_renaming.
+      edestruct IHn as [? []].
+      1-2: reflexivity.
+      push_renaming.
+      eexists ; split ; cycle -1.
+      1: econstructor ; tea.
+      + eapply IHC with (ρ := wk_up (tSigW _ _ _) ρ).
+        all: reflexivity.
+      + eapply IHu with (ρ := wk_up _ (wk_up _ ρ)).
+        2-3: reflexivity.
+        exact (eq_sym (wk_prodRecMotive ρ)).
+      + now bsimpl.
     - intros * ? IH red ** ; subst.
       edestruct IH as [? []].
       1-2: reflexivity.
@@ -212,6 +230,19 @@ Section ConvStr.
     - intros **.
       push_renaming.
       now econstructor.
+    - intros * ? IHA ? IHB **.
+      push_renaming.
+      econstructor.
+      + eapply IHA ; reflexivity.
+      + eapply IHB with (ρ := wk_up _ ρ).
+        all: reflexivity.
+    - intros * ? IHa ? IHb **.
+      push_renaming.
+      econstructor.
+      + eapply IHa ; reflexivity.
+      + eapply IHb.
+        2-3: reflexivity.
+        now bsimpl.
     - intros * ? IH **.
       subst.
       edestruct IH as [? [-> ]].
@@ -297,6 +328,14 @@ End ConvStr.
       + now eapply IHa.
       + now eapply IHa'.
     - solve [intros ; push_renaming ; now econstructor].
+    - intros * ? IHA ? IHB ** ; push_renaming ; econstructor.
+      + now eapply IHA.
+      + unshelve eapply IHB with (ρ := wk_up _ ρ).
+        1: assumption.
+        all: now bsimpl.
+    - intros * ? IHa ? IHb ** ; push_renaming ; econstructor.
+      + now eapply IHa.
+      + now eapply IHb.
     - intros * ? IH ** ; subst.
       econstructor.
       now eapply IH.
@@ -335,6 +374,15 @@ End ConvStr.
         1-2: assumption.
         all: now bsimpl.
       + now eapply IHr.
+    - intros * ? IHn ? IHC ? IHu ** ; push_renaming.
+      econstructor.
+      + now eapply IHn.
+      + unshelve eapply IHC with (ρ := wk_up _ ρ).
+        1: assumption.
+        all: now bsimpl.
+      + unshelve eapply IHu with (ρ := wk_up _ (wk_up _ ρ)).
+        1-2: assumption.
+        all: now bsimpl.
   Qed.
 
 End UConvStr.
