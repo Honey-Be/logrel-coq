@@ -47,6 +47,49 @@ Section ConvSoundNeg.
   end.
 
 
+  (** Grade mismatches (graded fork): convertible types, type codes and neutrals
+      have equal grades on their head constructors. *)
+  Lemma prod_tm_inj_grade {gr gr'} Γ A B A' B' :
+    [Γ |-[de] tProd gr A B ≅ tProd gr' A' B' : U] -> gr' = gr.
+  Proof.
+    unshelve eintros ?%univ_conv_inj.
+    1-2: now econstructor.
+    cbn in *; prod_hyp_splitter; now subst.
+  Qed.
+
+  Lemma sig_tm_inj_grade {gr gr'} Γ A B A' B' :
+    [Γ |-[de] tSig gr A B ≅ tSig gr' A' B' : U] -> gr' = gr.
+  Proof.
+    unshelve eintros ?%univ_conv_inj.
+    1-2: now econstructor.
+    cbn in *; prod_hyp_splitter; now subst.
+  Qed.
+
+  Ltac grade_mismatch :=
+    cbn;
+    repeat match goal with Hg : grade_eqb _ _ = false |- _ => apply grade_eqb_false in Hg end;
+    repeat match goal with s : sort |- _ => destruct s end;
+    first
+    [ intros ?%prod_ty_inj_grade; congruence
+    | intros ?%sig_ty_inj_grade; congruence
+    | intros ?%prod_tm_inj_grade; congruence
+    | intros ?%sig_tm_inj_grade; congruence
+    | let H := fresh "H" in
+      intros [? H%neuConvGen]; cbn in H; prod_hyp_splitter; congruence ].
+
+  Ltac grade_split :=
+    match goal with
+    | |- context [andb (grade_eqb ?a ?b) (grade_eqb ?c ?d)] =>
+      let Hg := fresh "Hg" in let Hg' := fresh "Hg" in
+      destruct (grade_eqb a b) eqn:Hg, (grade_eqb c d) eqn:Hg'; cbn;
+      [ apply grade_eqb_true in Hg, Hg'; subst | grade_mismatch .. ]
+    | |- context [grade_eqb ?a ?b] =>
+      let Hg := fresh "Hg" in
+      destruct (grade_eqb a b) eqn:Hg; cbn;
+      [ apply grade_eqb_true in Hg; subst | grade_mismatch ]
+    | _ => idtac
+    end.
+
   Lemma _implem_conv_neg_sound :
     funrec _conv conv_sound_pre conv_sound_type.
   Proof.
@@ -61,6 +104,7 @@ Section ConvSoundNeg.
     2: simp conv_ty_red ; cbn ; destruct (build_nf_ty_view2 _ _) eqn:e ; cbn.
     1: simp conv_ty ; cbn.
     all: try easy.
+    all: grade_split.
 
     - intros T' []%red_sound V' []%red_sound.
       eapply typeConvRed_prem2 in pre as [[] Hpost2]%dup ; tea.
@@ -284,7 +328,9 @@ Section ConvSoundNeg.
         eapply algo_conv_sound in Hpost as Hconv ; tea.
         eapply dup in pre as [pre [[? (?&[? [? [-> Hf]]]&?)%termGen'] _]].
         destruct T ; cbn ; try easy.
-        edestruct neuAppCongAlg_prem1 ; eauto.
+        destruct (grade_eqb _ _) eqn:Hg0 ; cbn ; try easy.
+        apply grade_eqb_true in Hg0 ; subst.
+        edestruct (neuAppCongAlg_prem1 (gr:=g')) ; eauto.
 
         cbn.
         split ; [eauto|..].
@@ -360,10 +406,10 @@ Section ConvSoundNeg.
 
       + intros [Hpost]%implem_tconv_graph ; tea.
         eapply algo_conv_sound in Hpost as Hconv ; tea.
-        eapply dup in pre as [pre [[? (?&(?&?&->&Hp)&?)%termGen'] _]].
+        eapply dup in pre as [pre [[? (?&(?&?&?&->&Hp)&?)%termGen'] _]].
         now destruct T.
 
-      + intros ? Hneg [? (?&?&?&[[= <-]])%neuConvGen].
+      + intros ? Hneg [? (?&?&?&?&[[= <-]])%neuConvGen].
         eapply Hneg.
         eexists ; split ; gen_typing.
 
@@ -374,10 +420,10 @@ Section ConvSoundNeg.
 
       + intros [Hpost]%implem_tconv_graph ; tea.
         eapply algo_conv_sound in Hpost as Hconv ; tea.
-        eapply dup in pre as [pre [[? (?&(?&?&->&Hp)&?)%termGen'] _]].
+        eapply dup in pre as [pre [[? (?&(?&?&?&->&Hp)&?)%termGen'] _]].
         now destruct T.
 
-      + intros ? Hneg [? (?&?&?&[[= <-]])%neuConvGen].
+      + intros ? Hneg [? (?&?&?&?&[[= <-]])%neuConvGen].
         eapply Hneg.
         eexists ; split ; gen_typing.
 
@@ -540,6 +586,14 @@ Section TypingSoundNeg.
       3: shelve.
       all: eintros ? (?&(?&?&[? (?&?&?)%infer_prod])&?)%termGen' ; tea ; congruence.
       Unshelve.
+      destruct (grade_eqb _ _) eqn:Hg ; cbn.
+      2:{
+        apply grade_eqb_false in Hg.
+        intros ? (?&(?&?&[? Hf'])&?)%termGen'.
+        eapply algo_infer_unique, prod_ty_inj_grade in Hf ; tea.
+        congruence.
+      }
+      apply grade_eqb_true in Hg ; subst.
       split.
       1: eapply prod_ty_inv ; eapply algo_typing_sound_generic in Hf ; boundary.
 
@@ -650,17 +704,17 @@ Section TypingSoundNeg.
 
     - split ; tea.
       intros [|] ; cbn.
-      2: intros _ IH ? (?&(?&?&[])&?)%termGen' ; now eapply IH.
+      2: intros _ IH ? (?&(?&?&?&[])&?)%termGen' ; now eapply IH.
       intros ?%implem_typing_sound _ ; tea ; cbn in *.
       destruct x ; cbn ; try easy.
-      all: eintros ? (?&(?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence.
+      all: eintros ? (?&(?&?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence.
 
     - split ; tea.
       intros [|] ; cbn.
-      2: intros _ IH ? (?&(?&?&[])&?)%termGen' ; now eapply IH.
+      2: intros _ IH ? (?&(?&?&?&[])&?)%termGen' ; now eapply IH.
       intros ?%implem_typing_sound _ ; tea ; cbn in *.
       destruct x ; cbn ; try easy.
-      all: eintros ? (?&(?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence.
+      all: eintros ? (?&(?&?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence.
 
     - split ; tea.
       intros [|] ; cbn.
