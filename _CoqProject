@@ -122,3 +122,6 @@ theories/Graded/Erasure.v
 theories/Graded/ErasureRel.v
 theories/Graded/ErasureTotal.v
 theories/Graded/ErasureFund.v
+theories/Graded/Count.v
+theories/Graded/CountRel.v
+theories/Graded/CountTotal.v
