@@ -482,6 +482,29 @@ Section PremisePreserve.
     now econstructor.
   Qed.
 
+  Lemma PairWCongUAlg_retype {gr} Γ T A B a b A' B' a' b' :
+    [Γ |-[ de ] tPairW gr A B a b : T] × [Γ |-[ de ] tPairW gr A' B' a' b' : T] ->
+    [Γ |-[de] tSigW gr A B ≅ T] ×
+    ([Γ |-[ de ] tPairW gr A B a b : tSigW gr A B] × [Γ |-[ de ] tPairW gr A' B' a' b' : tSigW gr A B]).
+  Proof.
+    intros [[? [[->] Hconv]]%termGen' [? [[->] Hconv']]%termGen'].
+    split; [tea|split].
+    - now econstructor.
+    - eapply wfTermConv; [now econstructor|].
+      eapply TypeTrans; [exact Hconv'|now eapply TypeSym].
+  Qed.
+
+  Lemma ProdRecCongUAlg_bridge {r gr} Γ T C n u C' n' u' :
+    [Γ |-[de] n ~ n' : T] ->
+    well_typed Γ (tProdRec r gr C n u) × well_typed Γ (tProdRec r gr C' n' u') ->
+    ∑ A B, [Γ |-[de] T ≅ tSigW gr A B] × [Γ |-[ de ] n ~ n' : tSigW gr A B].
+  Proof.
+    intros Hal [[? [? [(A&B&[-> ??? Hn ?])]]%termGen'] [? [? [(A'&B'&[->])]]%termGen']].
+    unshelve epose proof (conv_neu_typing _ _ _ _ _ _ _) ; cycle -3 ; tea.
+    do 2 eexists ; split ; tea.
+    now econstructor.
+  Qed.
+
 End PremisePreserve.
 
 (** ** Untyped algorithmic conversion implies declarative conversion *)
@@ -688,6 +711,35 @@ Section UConvSound.
         eapply termIdReflCong_concl.
         split ; now eapply ty_conv.
 
+    - intros * HA [IHA_ty IHA_tm] HB [IHB_ty IHB_tm].
+      split.
+      + intros ? [Hconcl]%dup.
+        eapply typeSigWCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
+        eapply IHA_ty, typeSigWCongAlg_prem1 in Hpre0 ; tea.
+        now econstructor.
+
+      + intros * [Hconcl [[Hty]%dup]]%dup.
+
+        eapply termGen' in Hty as (?&[->]&Hconv) ; tea.
+        econstructor ; tea.
+        eapply termSigWCongAlg_concl.
+        2: eapply IHB_tm, termSigWCongAlg_prem1.
+        1-2: eapply IHA_tm, termSigWCongAlg_prem0.
+        all: split ; now eapply ty_conv.
+
+    - intros * Ha [_ IHa] Hb [_ IHb].
+      split.
+
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+
+      + intros * [Hconv Hpair]%PairWCongUAlg_retype.
+        eapply TermConv; [|exact Hconv].
+        assert [Γ |-[de] a ≅ a' : A] by (eapply IHa, termPairWCongAlg_prem0; exact Hpair).
+        eapply termPairWCongAlg_concl; [tea| |exact Hpair].
+        eapply IHb, termPairWCongAlg_prem1; [tea|exact Hpair].
+
     - intros * Hconv IH.
       split.
       
@@ -768,6 +820,18 @@ Section UConvSound.
       eapply IHr in Hpre2 as [Hpos2]%dup ; eauto.
       eexists.
       now eapply neuIdElimCong_concl.
+
+    - intros * ? IH ? [IHC] ? [_ IHu] ? [Hconcl]%dup.
+
+      eapply neuProdRecCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
+      eapply IH in Hpre0 as [? [Hpost0]%dup].
+      eapply ProdRecCongUAlg_bridge in Hpost0 as (?&?&[? [Hpost0]%dup]); eauto.
+      eapply neuProdRecCong_prem1 in Hpost0 as [Hpre1 []]%dup ; eauto.
+      eapply IHC in Hpre1 as [Hpos1]%dup ; eauto.
+      eapply neuProdRecCong_prem2 in Hpos1 as [Hpre2 []]%dup ; eauto.
+      eapply IHu in Hpre2 as [Hpos2]%dup ; eauto.
+      eexists.
+      now eapply neuProdRecCong_concl.
   Qed.
 
 End UConvSound.
