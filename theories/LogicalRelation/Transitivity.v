@@ -111,14 +111,17 @@ Section Transitivity.
         (RBC : [Δ ||-< l2 > (ParamRedTy.codR ΠAB) [b .: ρ >> tRel] ≅ C]),
         trans (PolyRed.posRed ΠAB ρ h ha) RBC)
       (eqdom : ParamRedTy.domL ΠBC = ParamRedTy.domR ΠAB)
-      (eqcod : ParamRedTy.codL ΠBC = ParamRedTy.codR ΠAB).
+      (eqcod : ParamRedTy.codL ΠBC = ParamRedTy.codR ΠAB)
+      (eqgrd : ParamRedTy.grd ΠBC = ParamRedTy.grd ΠAB).
 
     Let eqΠ : outTyL ΠBC = outTyR ΠAB.
-    Proof. cbn; now rewrite eqdom, eqcod. Qed.
+    Proof. cbn; now rewrite eqdom, eqcod, eqgrd. Qed.
 
     Definition transΠ : [Γ ||-Π<l1> A ≅ C].
     Proof.
-      destruct ΠAB, ΠBC; econstructor; tea; cbn in *; subst.
+      destruct ΠAB as [?????? redR1], ΠBC as [????? redL2 redR2]; cbn in *.
+      rewrite eqgrd in redR2.
+      econstructor; tea; cbn in *; subst.
       1,2: now etransitivity.
       now eapply transPolyRed.
     Defined.
@@ -127,7 +130,7 @@ Section Transitivity.
     Definition piRedTmLeft {t} : PiRedTm ΠAB t -> PiRedTm transΠ t.
     Proof.
       intros [?? isfun]; cbn in *; econstructor; tea.
-      destruct isfun as [???? eqbody|]; constructor; tea.
+      destruct isfun as [???? eqbody|]; [lam_lrfun|constructor]; tea.
       intros; unshelve eapply irrLR, eqbody; tea.
       now eapply irrLR.
     Defined.
@@ -137,7 +140,7 @@ Section Transitivity.
     Proof.
       intros [?? isfun]; econstructor; cbn in *.
       1: eapply redtmwf_conv; tea; rewrite eqΠ; symmetry; eapply ParamRedTy.eq.
-      destruct isfun as [???? eqbody|]; constructor; tea.
+      destruct isfun as [???? eqbody|]; [lam_lrfun|constructor]; tea.
       - etransitivity; tea; cbn; rewrite eqdom; apply ParamRedTy.eqdom.
       - intros ??? ρ h hab.
         cbn in *; destruct ΠAB; cbn in *; subst; cbn.
@@ -185,14 +188,17 @@ Section Transitivity.
         (RBC : [Δ ||-< l2 > (ParamRedTy.codR ΣAB) [b .: ρ >> tRel] ≅ C]),
         trans (PolyRed.posRed ΣAB ρ h ha) RBC)
       (eqdom : ParamRedTy.domL ΣBC = ParamRedTy.domR ΣAB)
-      (eqcod : ParamRedTy.codL ΣBC = ParamRedTy.codR ΣAB).
+      (eqcod : ParamRedTy.codL ΣBC = ParamRedTy.codR ΣAB)
+      (eqgrd : ParamRedTy.grd ΣBC = ParamRedTy.grd ΣAB).
 
     Let eqΣ : outTyL ΣBC = outTyR ΣAB.
-    Proof. cbn; now rewrite eqdom, eqcod. Qed.
+    Proof. cbn; now rewrite eqdom, eqcod, eqgrd. Qed.
 
     Definition transΣ : [Γ ||-Σ<l1> A ≅ C].
     Proof.
-      destruct ΣAB, ΣBC; econstructor; tea; cbn in *; subst.
+      destruct ΣAB as [?????? redR1], ΣBC as [????? redL2 redR2]; cbn in *.
+      rewrite eqgrd in redR2.
+      econstructor; tea; cbn in *; subst.
       1,2: now etransitivity.
       now eapply transPolyRed.
     Defined.
@@ -203,7 +209,7 @@ Section Transitivity.
       intros [?? ispair]; cbn in *; econstructor; tea.
       destruct ispair as [???????? rfst rsnd|].
       2:now constructor.
-      unshelve eapply PairLRPair; tea.
+      pair_lrpair; tea.
       - intros ; now unshelve eapply irrLR, rfst.
       - intros ; now unshelve eapply irrLR, rsnd.
     Defined.
@@ -215,10 +221,10 @@ Section Transitivity.
       1: eapply redtmwf_conv; tea; rewrite eqΣ; symmetry; eapply ParamRedTy.eq.
       destruct ispair as [???????? rfst rsnd|].
       2: constructor; eapply convneu_conv; tea; cbn; rewrite eqΣ; symmetry; apply ParamRedTy.eq.
-      unshelve eapply PairLRPair; tea.
+      pair_lrpair; tea.
       1,4: intros; now unshelve now eapply (symLR _).(symRedTm), irrLR, (symLR _).(symRedTm).
       1: etransitivity; tea; cbn; rewrite eqdom; apply ParamRedTy.eqdom.
-      etransitivity; tea; cbn; destruct ΣAB as [???????? PAB]; cbn in *; subst.
+      etransitivity; tea; cbn; destruct ΣAB as [????????? PAB]; cbn in *; subst.
       erewrite 2!eq_subst_scons; eapply escapeEq.
       unshelve eapply PAB.(PolyRed.posRed).
       2: unshelve eapply (symLR _).(symRedTm), irrLR, rfst.
@@ -384,7 +390,7 @@ Section Transitivity.
       + apply LREmpty_; destruct EAB, EBC; now econstructor.
       + intros ???; cbn; intros Rtu Ruv.
         pose proof (equ := whredtm_det (whredtmR Rtu) (whredtmL Ruv)); cbn in equ.
-        destruct Rtu as [????? []], Ruv as [????? []] ; econstructor; tea.
+        destruct Rtu as [???? []], Ruv as [???? []] ; econstructor; tea.
         constructor; tea; subst; now etransitivity.
     - intros ΣAB ? ihdom ihcod ??? [ΣBC []]; cbn in *; subst; eapply transLRΣ; eauto.
     - intros IAB ihty ???? [IBC []]; cbn in *; subst.

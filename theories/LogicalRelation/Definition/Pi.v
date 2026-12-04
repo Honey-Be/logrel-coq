@@ -92,6 +92,17 @@ End PiRedTmEq.
 Export PiRedTmEq(PiRedTm,Build_PiRedTm,PiRedTmEq,Build_PiRedTmEq).
 
 (** Graded fork: the grade of a reducible λ is the projection [PiRedTyPack.grd];
-    unification does not always see through it, so we convert first. *)
-Ltac lam_lrfun := match goal with |- isLRFun ?P (tLambda ?g _ _) =>
-  change g with (PiRedTyPack.grd P); eapply LamLRFun end.
+    unification does not always see through it, so we state it as an equation. *)
+Lemma LamLRFun' `{ta : tag} `{WfContext ta}
+  `{WfType ta} `{ConvType ta} `{RedType ta} `{Typing ta} `{ConvTerm ta} `{ConvNeuConv ta}
+  {Γ : context} {A B : term} (ΠA : PiRedTyPack Γ A B) (g : grade) (A' t : term) :
+    g = ΠA.(PiRedTyPack.grd) ->
+    [Γ |- A'] ->
+    [Γ |-  ΠA.(PiRedTyPack.domL) ≅ A'] ->
+    (forall {Δ a b} (ρ : Δ ≤ Γ) (h : [ |- Δ ])
+      (ha : [ ΠA.(PolyRedPack.shpRed) ρ h | Δ ||- a ≅ b : ΠA.(PiRedTyPack.domL)⟨ρ⟩ ]),
+      [ΠA.(PolyRedPack.posRed) ρ h ha | Δ ||- t[a .: (ρ >> tRel)] ≅ t[b .: (ρ >> tRel)] : ΠA.(PiRedTyPack.codL)[a .: (ρ >> tRel)]]) ->
+  isLRFun ΠA (tLambda g A' t).
+Proof. intros ->; now constructor. Qed.
+
+Ltac lam_lrfun := eapply LamLRFun'; try (match goal with |- @eq grade _ _ => reflexivity end).

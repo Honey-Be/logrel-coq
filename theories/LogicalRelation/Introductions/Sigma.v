@@ -234,7 +234,7 @@ Lemma mkPair_isLRPair {Γ A A' A1 B B' B1 a1 b1 l}
 : isLRPair RΣ (tPair A1 B1 a1 b1).
 Proof.
   escape.
-  unshelve eapply PairLRPair; tea; intros.
+  pair_lrpair; tea; intros.
   - now unshelve now eapply irrLR, wkLR.
   - now unshelve now eapply irrLREq, wkLR; tea; rewrite subst_ren_subst_mixed.
 Qed.

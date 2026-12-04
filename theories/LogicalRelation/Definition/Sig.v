@@ -92,5 +92,19 @@ End SigRedTmEq.
 
 Export SigRedTmEq(SigRedTm,Build_SigRedTm, SigRedTmEq,Build_SigRedTmEq).
 (** Graded fork: see [lam_lrfun]. *)
-Ltac pair_lrpair := match goal with |- isLRPair ?P (tPair ?g _ _ _ _) =>
-  change g with (SigRedTyPack.grd P); unshelve eapply PairLRPair end.
+Lemma PairLRPair' `{ta : tag} `{WfContext ta}
+  `{WfType ta} `{ConvType ta} `{RedType ta} `{Typing ta} `{ConvTerm ta} `{ConvNeuConv ta}
+  {Γ : context} {A B : term} (ΣA : SigRedTyPack Γ A B) (g : grade) (A' B' a b : term)
+      (eqg : g = SigRedTyPack.grd ΣA)
+      (wtydom : [Γ |- A'])
+      (convtydom : [Γ |- SigRedTyPack.domL ΣA ≅ A'])
+      (wtycod : [Γ |- B'[a..]])
+      (convtycod : [Γ |- (SigRedTyPack.codL ΣA)[a..] ≅ B'[a..]])
+  (rfst : forall {Δ} (ρ : Δ ≤ Γ) (h : [ |- Δ ]),
+      [ΣA.(PolyRedPack.shpRed) ρ h | Δ ||- a⟨ρ⟩ ≅ a⟨ρ⟩ : (SigRedTyPack.domL ΣA)⟨ρ⟩])
+  (rsnd : forall {Δ} (ρ : Δ ≤ Γ) (h : [ |- Δ ]),
+      [ΣA.(PolyRedPack.posRed) ρ h (rfst ρ h) | Δ ||- b⟨ρ⟩ ≅ b⟨ρ⟩ : (SigRedTyPack.codL ΣA)[a⟨ρ⟩ .: (ρ >> tRel)] ]) :
+  isLRPair ΣA (tPair g A' B' a b).
+Proof. subst; now eapply PairLRPair. Qed.
+
+Ltac pair_lrpair := unshelve eapply PairLRPair'; try (match goal with |- @eq grade _ _ => reflexivity end).
