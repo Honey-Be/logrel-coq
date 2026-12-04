@@ -100,7 +100,7 @@ Section TypingWk.
       rewrite <- subst_ren_wk_up; eauto.
     - intros * ?? *.
       rewrite <- wk_fst; now econstructor.
-    - intros ? A ?? ? IH *.
+    - intros ?? A ?? ? IH *.
       rewrite <- wk_snd, (subst_ren_wk_up (A:=A)).
       econstructor.
       now eapply IH.
@@ -160,11 +160,11 @@ Proof.
     now inversion Hconv.
   - intros * ?? ? IHt ? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
-    eapply IHt in H7 ; subst.
+    match goal with H : [_,, _ |-[ta] _ ▹ _] |- _ => eapply IHt in H end; subst.
     now reflexivity.
   - intros * ? IHf ?? ? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
-    eapply IHf in H6.
+    match goal with H : [_ |-[ta] _ ▹h _] |- _ => eapply IHf in H end.
     congruence.
   - intros * Hconv.
     now inversion Hconv.
@@ -184,12 +184,10 @@ Proof.
     now inversion Hconv.
   - intros * ? IH ? Hconv.
     inversion Hconv; subst; refold.
-    apply IH in H3; try constructor.
-    now inversion H3.
+    match goal with H : [_ |-[ta] _ ▹h _] |- _ => apply IH in H; try constructor; now inversion H end.
   - intros * ? IH ? Hconv.
     inversion Hconv; subst; refold.
-    apply IH in H3; try constructor.
-    now inversion H3.
+    match goal with H : [_ |-[ta] _ ▹h _] |- _ => apply IH in H; try constructor; now inversion H end.
   - intros * ?????? * Hconv; inversion Hconv; now subst.
   - intros * ???? * Hconv; now inversion Hconv.
   - intros * ???????????? * Hconv; now inversion Hconv.
@@ -318,7 +316,8 @@ Section InferShape.
     }
     unshelve eapply ty_conv_inj in Hal ; tea.
     1: constructor.
-    destruct H ; cbn in * ; easy.
+    destruct H ; cbn in * ; try easy.
+    destruct Hal; subst; now do 2 eexists.
   Qed.
 
   Lemma infer_sig {gr} Γ A B f T : [Γ |-[de] f : tSig gr A B] -> [Γ |-[ta] f ▹h T] ->
@@ -335,7 +334,8 @@ Section InferShape.
     }
     unshelve eapply ty_conv_inj in Hal ; tea.
     1: constructor.
-    destruct H ; cbn in * ; easy.
+    destruct H ; cbn in * ; try easy.
+    destruct Hal; subst; now do 2 eexists.
   Qed.
 
   Lemma infer_U_ty Γ A T : [Γ |-[de] A] -> [Γ |-[ta] A ▹h T] -> T = U.
