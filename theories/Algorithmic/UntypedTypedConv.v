@@ -502,6 +502,43 @@ Section UntypedToTyped.
         assert [Γ |-[de] a ≅ a' : A''] as Hade by (destruct Hpre0; eapply algo_conv_sound in Ha'; eassumption).
         econstructor; [exact Ha'|].
         eapply IHb, termPairWCongAlg_prem1; [exact Hade|exact Hconcl].
+
+    - intros * HA [IHA_ty IHA_tm].
+      split.
+      + intros ? [Hconcl]%dup.
+        eapply typeListCongAlg_prem0, IHA_ty in Hconcl.
+        now econstructor.
+      + intros ? T ? [Hconcl [[Hty]%dup]]%dup.
+        eapply termGen' in Hty as (?&[->]&->%red_compl_univ_l%redty_sound%red_whnf) ; tea.
+        2: gen_typing.
+        eapply termListCongAlg_prem0, IHA_tm in Hconcl.
+        now econstructor.
+
+    - split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros ? T ? [[? [[->] Hconv]]%termGen' _].
+        eapply red_compl_list_l in Hconv as (?&[Hred]).
+        eapply redty_sound, red_whnf in Hred as ->.
+        2: gen_typing.
+        econstructor.
+
+    - intros * Hhd [_ IHhd] Htl [_ IHtl].
+      split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros ? T ? [Hconcl [[Hty]%dup]]%dup.
+        eapply termGen' in Hty as (?&[->]&Hconv) ; tea.
+        eapply red_compl_list_l in Hconv as (A''&[Hred]).
+        eapply redty_sound, red_whnf in Hred as ->.
+        2: gen_typing.
+        pose proof Hconcl as Hpre0%termConsCongAlg_prem0.
+        assert [Γ |-[al] hd ≅ hd' : A''] as Hhd' by now eapply IHhd.
+        assert [Γ |-[de] hd ≅ hd' : A''] as Hhde by (destruct Hpre0; eapply algo_conv_sound in Hhd'; eassumption).
+        econstructor; [exact Hhd'|].
+        eapply IHtl, termConsCongAlg_prem1; [exact Hhde|exact Hconcl].
       
     - intros * Hconv IH.
       split.
@@ -633,6 +670,34 @@ Section UntypedToTyped.
       econstructor ; tea.
       1: now eapply redty_sound.
       now econstructor.
+
+    - intros * ? IH ? [IHP] ? [_ IHhn] ? [_ IHhc] ? [Hconcl]%dup.
+
+      eapply neuListElimCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
+      eapply IH in Hpre0 as [? [Hpost0]%dup].
+      eapply algo_conv_sound, ListElimCongUAlg_bridge in Hpost0 as (A0&[Hconv Hne]); eauto.
+      eapply red_compl_list_r in Hconv as (A1&[Hred eA]).
+      assert [Γ |-[de] tList A0 ≅ tList A1] as eL.
+      { eapply TypeListCong. now eapply TypeSym. }
+      assert [Γ |-[de] n ~ n' : tList A1] as Hne1 by (eapply convneu_conv; [exact Hne|exact eL]).
+      clear Hne; rename Hne1 into Hne.
+      assert ([Γ,, tList A |-[de] P] × [Γ,, tList A |-[de] P']) as HPs
+        by (eapply neuListElimCong_prem1; eassumption).
+      assert [Γ,, tList A |-[al] P ≅ P'] as HPal by now eapply IHP.
+      assert [Γ,, tList A |-[de] P ≅ P'] as HPde
+        by (destruct HPs; now eapply algo_conv_sound_ty).
+      assert ([Γ |-[de] hn : P[(tNil A)..]] × [Γ |-[de] hn' : P[(tNil A)..]]) as Hhns
+        by (eapply neuListElimCong_prem2; eassumption).
+      assert [Γ |-[al] hn ≅ hn' : P[(tNil A)..]] as Hhnal by now eapply IHhn.
+      assert [Γ |-[de] hn ≅ hn' : P[(tNil A)..]] as Hhnde
+        by (destruct Hhns; eapply algo_conv_sound in Hhnal; eassumption).
+      assert ([Γ |-[de] hc : elimConsHypTy gp gq gr A P] × [Γ |-[de] hc' : elimConsHypTy gp gq gr A P]) as Hhcs
+        by (eapply neuListElimCong_prem3; eassumption).
+      assert [Γ |-[al] hc ≅ hc' : elimConsHypTy gp gq gr A P] as Hhcal by now eapply IHhc.
+      eexists ; eapply (neuListElimCong (A'' := A1)); [|exact HPal|exact Hhnal|exact Hhcal].
+      econstructor ; tea.
+      1: now eapply redty_sound.
+      now econstructor.
   Qed.
 
 End UntypedToTyped.
@@ -758,6 +823,25 @@ End UntypedToTyped.
         by (eapply neuProdRecCong_prem2; eassumption).
       eexists.
       eapply neuProdRecCong_concl; [exact Hne|exact HCde| now eapply Hu| eassumption].
+
+    - intros * ? IH HP _ Hhn _ Hhc _ ? [Hconcl]%dup.
+
+      eapply neuListElimCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
+      eapply IH in Hpre0 as [? [Hpost0]%dup].
+      eapply ListElimCongUAlg_bridge in Hpost0 as (A0&[? Hne]); eauto.
+      assert ([Γ,, tList A |-[de] P] × [Γ,, tList A |-[de] P']) as HPs
+        by (eapply neuListElimCong_prem1; eassumption).
+      eapply uconv_sound_decl in HP as [HP _].
+      assert [Γ,, tList A |-[de] P ≅ P'] as HPde by now eapply HP.
+      eapply uconv_sound_decl in Hhn as [_ Hhn].
+      assert ([Γ |-[de] hn : P[(tNil A)..]] × [Γ |-[de] hn' : P[(tNil A)..]]) as Hhns
+        by (eapply neuListElimCong_prem2; eassumption).
+      assert [Γ |-[de] hn ≅ hn' : P[(tNil A)..]] as Hhnde by now eapply Hhn.
+      eapply uconv_sound_decl in Hhc as [_ Hhc].
+      assert ([Γ |-[de] hc : elimConsHypTy gp gq gr A P] × [Γ |-[de] hc' : elimConsHypTy gp gq gr A P]) as Hhcs
+        by (eapply neuListElimCong_prem3; eassumption).
+      eexists.
+      eapply neuListElimCong_concl; [exact Hne|exact HPde|exact Hhnde| now eapply Hhc| eassumption].
   Qed.
 
   Lemma conv_pos_all : ConvNeutralConv de.
