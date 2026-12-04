@@ -125,3 +125,4 @@ theories/Graded/ErasureFund.v
 theories/Graded/Count.v
 theories/Graded/CountRel.v
 theories/Graded/CountTotal.v
+theories/Graded/CountFund.v
