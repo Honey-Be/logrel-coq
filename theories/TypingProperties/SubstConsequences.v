@@ -306,6 +306,68 @@ Section ElimSuccHyp.
 
 End ElimSuccHyp.
 
+(** ** The motive of [prodrec] *)
+Section ProdRecMotive.
+
+  Context `{!TypingSubst de}.
+
+  Lemma prodRecMotive_well_subst {gr Γ A B} :
+    [Γ |- A] ->
+    [Γ,, A |- B] ->
+    [Γ,, A,, B |-s (pairWVars gr A B .: (↑ >> (↑ >> tRel))) : Γ,, tSigW gr A B].
+  Proof.
+    intros HA HB.
+    assert [|- Γ] by boundary.
+    assert [|- Γ,, A] by now econstructor.
+    assert [|- Γ,, A,, B] by now econstructor.
+    pose (ρ := wk_step B (@wk1 Γ A)).
+    assert (HA' : [Γ,, A,, B |- A⟨ρ⟩]) by now eapply wft_wk.
+    assert [|- Γ,, A,, B,, A⟨ρ⟩] by now econstructor.
+    assert (HB' : [Γ,, A,, B,, A⟨ρ⟩ |- B⟨wk_up A ρ⟩]) by now eapply wft_wk.
+    assert (eA : A⟨ρ⟩ = A⟨↑⟩⟨↑⟩) by (unfold ρ; now bsimpl).
+    assert (eB : B⟨wk_up A ρ⟩ = B⟨upRen_term_term ↑⟩⟨upRen_term_term ↑⟩) by (unfold ρ; now bsimpl).
+    econstructor.
+    - eapply well_subst_ext.
+      2: eapply well_subst_up; [tea|].
+      2: eapply well_subst_up; [tea|].
+      2: now eapply id_subst.
+      now bsimpl.
+    - cbn; unfold pairWVars; rewrite <- eA, <- eB.
+      eapply typing_meta_conv.
+      1: eapply wfTermPairW; tea.
+      + eapply typing_meta_conv.
+        1: econstructor; tea; do 2 econstructor.
+        now rewrite eA.
+      + eapply typing_meta_conv.
+        1: econstructor; tea; econstructor.
+        rewrite eB; asimpl; rewrite rinstInst'_term; apply ext_term; now intros [|].
+      + rewrite eB, eA; cbn; f_equal; asimpl; rewrite ?rinstInst'_term; apply ext_term; now intros [|].
+    Unshelve. all: exact de.
+  Qed.
+
+  Lemma prodRecMotive_ty {gr Γ A B C} :
+    [Γ |- A] ->
+    [Γ,, A |- B] ->
+    [Γ,, tSigW gr A B |- C] ->
+    [Γ,, A,, B |- prodRecMotive gr A B C].
+  Proof.
+    intros; assert [|- Γ] by boundary.
+    eapply ty_subst; [econstructor; tea; now econstructor| now eapply prodRecMotive_well_subst | tea].
+  Qed.
+
+  Lemma prodRecMotive_conv {gr Γ A B C C'} :
+    [Γ |- A] ->
+    [Γ,, A |- B] ->
+    [Γ,, tSigW gr A B |- C ≅ C'] ->
+    [Γ,, A,, B |- prodRecMotive gr A B C ≅ prodRecMotive gr A B C'].
+  Proof.
+    intros; assert [|- Γ] by boundary.
+    eapply ty_conv_subst; [econstructor; tea; now econstructor| | tea].
+    eapply subst_refl; now eapply prodRecMotive_well_subst.
+  Qed.
+
+End ProdRecMotive.
+
 
 (** *** Typing lemmas *)
 (** Weak versions necessary to prove the boundary lemmas. Stronger versions follow. *)
@@ -396,6 +458,8 @@ Section Boundary.
     - intros; eapply typing_subst2; tea.
       1: gen_typing.
       cbn; now rewrite 2!wk1_ren_on, 2!shift_one_eq.
+    - intros; now constructor.
+    - intros; now eapply typing_subst1.
     - intros * ? _ ? [] ? [].
       split.
       all: constructor ; tea.
@@ -409,6 +473,12 @@ Section Boundary.
       3: now symmetry.
       all: tea.
     - intros; prod_hyp_splitter; split; econstructor; tea; now eapply wfTermConv.
+    - intros * ? _ ? [] ? [].
+      split.
+      all: constructor ; tea.
+      eapply _stability1.
+      3: now symmetry.
+      all: eassumption.
     - intros * ? [].
       split.
       all: now econstructor.
@@ -581,6 +651,40 @@ Section Boundary.
         2: now econstructor.
         cbn; rewrite 2!wk1_ren_on, 2!shift_one_eq.
         now econstructor.
+    - intros * ??? [] ? [] ; split; tea.
+      1: gen_typing.
+      constructor; tea.
+      eapply _stability1.
+      3: symmetry; gen_typing.
+      all: gen_typing.
+    - intros * hA _ hB _ hA1 _ hB1 _ hA2 _ hB2 _ h1 _ h2 _ _ _ _ _ ha1 _ hb1 _ ha2 _ hb2 _.
+      split.
+      + now constructor.
+      + eapply wfTermConv; [now econstructor| now eapply TypeSym].
+      + eapply wfTermConv; [now econstructor| now eapply TypeSym].
+    - intros * hA _ hB _ hCC' [hC hC'] htt' [? ht ht'] huu' [? hu hu'].
+      split.
+      + now eapply typing_subst1.
+      + now eapply (wfTermProdRec (A := A) (B := B)).
+      + eapply wfTermConv.
+        * eapply (wfTermProdRec (A := A) (B := B)); tea.
+          eapply wfTermConv; [exact hu'| now eapply prodRecMotive_conv].
+        * eapply TypeSym; now eapply typing_subst1.
+    - intros * hA _ hB _ hC _ hA' _ hB' _ hΣ _ ha _ hb _ ha' _ hb' _ hu _.
+      assert [|- Γ] by boundary.
+      assert (hp : [Γ |- tPairW gr A' B' a b : tSigW gr A B])
+        by (eapply wfTermConv; [now econstructor| now eapply TypeSym]).
+      split.
+      + now eapply typing_subst1.
+      + now eapply (wfTermProdRec (A := A) (B := B)).
+      + eapply (wfTermConv (A := C[(tPairW gr A B a b)..])).
+        * rewrite <- prodRecMotive_beta.
+          eapply tm_subst; tea.
+          now eapply (fst scons2_well_subst).
+        * eapply typing_subst1; [|eapply TypeRefl; exact hC].
+          eapply TermPairWCong; tea.
+          1: eapply TypeRefl; now constructor.
+          all: now eapply TermRefl.
     - intros * ? [] ? [].
       split ; gen_typing.
     - intros * ? [].
