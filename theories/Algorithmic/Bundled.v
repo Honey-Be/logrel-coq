@@ -186,7 +186,7 @@ Record RedTermBunI Γ A t u :=
 is algorithmic, but typing is not. This is needed because we cannot show right away that
 (bundled) algorithmic typing has all the properties to be an instance of the generic interface.
 The issue is that the logical relation does not give enough properties of neutrals, in particular
-we cannot derive that neutral application is injective, ie if [tApp n u] and [tApp n' u'] are
+we cannot derive that neutral application is injective, ie if [tApp gr n u] and [tApp gr n' u'] are
 convertible then [n] and [n'] are and so are [u] and [u']. Thus, we use the mixed instance, which
 we can readily show, to gather more properties of conversion, enough to show the fully 
 algorithmic one. *)
@@ -314,16 +314,16 @@ Section Invariants.
     all: now econstructor.
   Qed.
 
-  Lemma typePiCongAlg_prem0 (Γ : context) (A B A' B' : term) :
-    [Γ |-[ de ] tProd A B] × [Γ |-[ de ] tProd A' B'] ->
+  Lemma typePiCongAlg_prem0 {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] tProd gr A B] × [Γ |-[ de ] tProd gr A' B'] ->
     [Γ |-[ de ] A] × [Γ |-[ de ] A'].
   Proof.
     now intros * [[]%prod_ty_inv []%prod_ty_inv].
   Qed.
 
-  Lemma typePiCongAlg_prem1 (Γ : context) (A B A' B' : term) :
+  Lemma typePiCongAlg_prem1 {gr} (Γ : context) (A B A' B' : term) :
     [Γ |-[ de ] A ≅ A'] ->
-    [Γ |-[ de ] tProd A B] × [Γ |-[ de ] tProd A' B'] ->
+    [Γ |-[ de ] tProd gr A B] × [Γ |-[ de ] tProd gr A' B'] ->
     [Γ,, A |-[ de ] B] × [Γ,, A |-[ de ] B'].
   Proof.
     intros * ? [[]%prod_ty_inv []%prod_ty_inv].
@@ -331,27 +331,27 @@ Section Invariants.
     now eapply stability1.
   Qed.
   
-  Lemma typePiCongAlg_concl (Γ : context) (A B A' B' : term) :
+  Lemma typePiCongAlg_concl {gr} (Γ : context) (A B A' B' : term) :
     [Γ |-[ de ] A ≅ A'] ->
     [Γ,, A |-[ de ] B ≅ B'] ->
-    [Γ |-[ de ] tProd A B] × [Γ |-[ de ] tProd A' B'] ->
-    [Γ |-[ de ] tProd A B ≅ tProd A' B'].
+    [Γ |-[ de ] tProd gr A B] × [Γ |-[ de ] tProd gr A' B'] ->
+    [Γ |-[ de ] tProd gr A B ≅ tProd gr A' B'].
   Proof.
     intros * ?? _.
     econstructor ; tea.
     boundary.
   Qed.
 
-  Lemma typeSigCongAlg_prem0 (Γ : context) (A B A' B' : term) :
-    [Γ |-[ de ] tSig A B] × [Γ |-[ de ] tSig A' B'] ->
+  Lemma typeSigCongAlg_prem0 {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] tSig gr A B] × [Γ |-[ de ] tSig gr A' B'] ->
     [Γ |-[ de ] A] × [Γ |-[ de ] A'].
   Proof.
     now intros * [[]%sig_ty_inv []%sig_ty_inv].
   Qed.
 
-  Lemma typeSigCongAlg_prem1 (Γ : context) (A B A' B' : term) :
+  Lemma typeSigCongAlg_prem1 {gr} (Γ : context) (A B A' B' : term) :
     [Γ |-[ de ] A ≅ A'] ->
-    [Γ |-[ de ] tSig A B] × [Γ |-[ de ] tSig A' B'] ->
+    [Γ |-[ de ] tSig gr A B] × [Γ |-[ de ] tSig gr A' B'] ->
     [Γ,, A |-[ de ] B] × [Γ,, A |-[ de ] B'].
   Proof.
     intros * ? [[]%sig_ty_inv []%sig_ty_inv].
@@ -359,11 +359,11 @@ Section Invariants.
     now eapply stability1.
   Qed.
   
-  Lemma typeSigCongAlg_concl (Γ : context) (A B A' B' : term) :
+  Lemma typeSigCongAlg_concl {gr} (Γ : context) (A B A' B' : term) :
     [Γ |-[ de ] A ≅ A'] ->
     [Γ,, A |-[ de ] B ≅ B'] ->
-    [Γ |-[ de ] tSig A B] × [Γ |-[ de ] tSig A' B'] ->
-    [Γ |-[ de ] tSig A B ≅ tSig A' B'].
+    [Γ |-[ de ] tSig gr A B] × [Γ |-[ de ] tSig gr A' B'] ->
+    [Γ |-[ de ] tSig gr A B ≅ tSig gr A' B'].
   Proof.
     intros * ?? _.
     econstructor ; tea.
@@ -439,17 +439,17 @@ Section Invariants.
     boundary.
   Qed.
 
-  Lemma neuAppCongAlg_prem0 (Γ : context) (m n t u : term) :
-    well_typed (ta := de) Γ (tApp m t) × well_typed (ta := de) Γ (tApp n u) ->
+  Lemma neuAppCongAlg_prem0 {gr} (Γ : context) (m n t u : term) :
+    well_typed (ta := de) Γ (tApp gr m t) × well_typed (ta := de) Γ (tApp gr n u) ->
     well_typed (ta := de) Γ m × well_typed (ta := de) Γ n.
   Proof.
     intros * [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
     split ; now eexists.
   Qed.
 
-  Lemma neuAppCongAlg_prem1 (Γ : context) (m n t u A B : term) :
-    [Γ |-[ de ] m ~ n : tProd A B] ->
-    well_typed (ta := de) Γ (tApp m t) × well_typed (ta := de) Γ (tApp n u) ->
+  Lemma neuAppCongAlg_prem1 {gr} (Γ : context) (m n t u A B : term) :
+    [Γ |-[ de ] m ~ n : tProd gr A B] ->
+    well_typed (ta := de) Γ (tApp gr m t) × well_typed (ta := de) Γ (tApp gr n u) ->
     [Γ |-[ de ] t : A] × [Γ |-[ de ] u : A].
   Proof.
     intros * [? Hm Hn]%conv_neu_typing_unique [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
@@ -458,40 +458,40 @@ Section Invariants.
     split ; now econstructor.
   Qed.
 
-  Lemma neuAppCongAlg_concl (Γ : context) (m n t u A B : term) :
-    [Γ |-[ de ] m ~ n : tProd A B] ->
+  Lemma neuAppCongAlg_concl {gr} (Γ : context) (m n t u A B : term) :
+    [Γ |-[ de ] m ~ n : tProd gr A B] ->
     [Γ |-[ de ] t ≅ u : A] ->
-    well_typed (ta := de) Γ (tApp m t) × well_typed (ta := de) Γ (tApp n u) ->
-    [Γ |-[ de ] tApp m t ~ tApp n u : B[t..]].
+    well_typed (ta := de) Γ (tApp gr m t) × well_typed (ta := de) Γ (tApp gr n u) ->
+    [Γ |-[ de ] tApp gr m t ~ tApp gr n u : B[t..]].
   Proof.
     intros * Hne ? [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
     now econstructor.
   Qed.
 
-  Lemma neuNatElimCong_prem0  (Γ : context) (n n' P P' hz hz' hs hs' : term) :
-    well_typed (ta := de) Γ (tNatElim P hz hs n) ×
-      well_typed (ta := de) Γ (tNatElim P' hz' hs' n') ->
+  Lemma neuNatElimCong_prem0 {gp gq}  (Γ : context) (n n' P P' hz hz' hs hs' : term) :
+    well_typed (ta := de) Γ (tNatElim gp gq P hz hs n) ×
+      well_typed (ta := de) Γ (tNatElim gp gq P' hz' hs' n') ->
     well_typed (ta := de) Γ n × well_typed (ta := de) Γ n'.
   Proof.
     intros * [[? (?&[->]&?)%termGen'] [? (?&[->]&?)%termGen']].
     split ; now eexists.
   Qed.
 
-  Lemma neuNatElimCong_prem1 (Γ : context) (n n' P P' hz hz' hs hs' : term) :
+  Lemma neuNatElimCong_prem1 {gp gq} (Γ : context) (n n' P P' hz hz' hs hs' : term) :
     [Γ |-[ de ] n ~ n' : tNat] ->
-    well_typed (ta := de) Γ (tNatElim P hz hs n) ×
-      well_typed (ta := de) Γ (tNatElim P' hz' hs' n') ->
+    well_typed (ta := de) Γ (tNatElim gp gq P hz hs n) ×
+      well_typed (ta := de) Γ (tNatElim gp gq P' hz' hs' n') ->
     [Γ,, tNat |-[ de ] P] × [Γ,, tNat |-[ de ] P'].
   Proof.
     intros * ? [[? (?&[->]&?)%termGen'] [? (?&[->]&?)%termGen']].
     now split.
   Qed.
 
-  Lemma neuNatElimCong_prem2 (Γ : context) (n n' P P' hz hz' hs hs' : term) :
+  Lemma neuNatElimCong_prem2 {gp gq} (Γ : context) (n n' P P' hz hz' hs hs' : term) :
     [Γ |-[ de ] n ~ n' : tNat] ->
     [Γ,, tNat |-[ de ] P ≅ P'] ->
-    well_typed (ta := de) Γ (tNatElim P hz hs n) ×
-      well_typed (ta := de) Γ (tNatElim P' hz' hs' n') ->
+    well_typed (ta := de) Γ (tNatElim gp gq P hz hs n) ×
+      well_typed (ta := de) Γ (tNatElim gp gq P' hz' hs' n') ->
     [Γ |-[ de ] hz : P[tZero..]] × [Γ |-[ de ] hz' : P[tZero..]].
   Proof.
     intros * ? HP [[? (?&[->]&?)%termGen'] [? (?&[->]&?)%termGen']].
@@ -503,13 +503,13 @@ Section Invariants.
     gen_typing.
   Qed.
 
-  Lemma neuNatElimCong_prem3 (Γ : context) (n n' P P' hz hz' hs hs' : term) :
+  Lemma neuNatElimCong_prem3 {gp gq} (Γ : context) (n n' P P' hz hz' hs hs' : term) :
     [Γ |-[ de ] n ~ n' : tNat] ->
     [Γ,, tNat |-[ de ] P ≅ P'] ->
     [Γ |-[ de ] hz ≅ hz' : P[tZero..]] ->
-    well_typed (ta := de) Γ (tNatElim P hz hs n) ×
-      well_typed (ta := de) Γ (tNatElim P' hz' hs' n') ->
-    [Γ |-[ de ] hs : elimSuccHypTy P] × [Γ |-[ de ] hs' : elimSuccHypTy P].
+    well_typed (ta := de) Γ (tNatElim gp gq P hz hs n) ×
+      well_typed (ta := de) Γ (tNatElim gp gq P' hz' hs' n') ->
+    [Γ |-[ de ] hs : elimSuccHypTy gp gq P] × [Γ |-[ de ] hs' : elimSuccHypTy gp gq P].
   Proof.
     intros * ? HP _ [[? (?&[->]&?)%termGen'] [? (?&[->]&?)%termGen']].
     split.
@@ -520,14 +520,14 @@ Section Invariants.
     all: gen_typing.
   Qed.
 
-  Lemma neuNatElimCong_concl (Γ : context) (n n' P P' hz hz' hs hs' : term) :
+  Lemma neuNatElimCong_concl {gp gq} (Γ : context) (n n' P P' hz hz' hs hs' : term) :
     [Γ |-[ de ] n ~ n' : tNat] ->
     [Γ,, tNat |-[ de ] P ≅ P'] ->
     [Γ |-[ de ] hz ≅ hz' : P[tZero..]] ->
-    [Γ |-[ de ] hs ≅ hs' : elimSuccHypTy P] ->
-    well_typed (ta := de) Γ (tNatElim P hz hs n) ×
-      well_typed (ta := de) Γ (tNatElim P' hz' hs' n') ->
-    [Γ |-[ de ] tNatElim P hz hs n ~ tNatElim P' hz' hs' n' : P[n..]].
+    [Γ |-[ de ] hs ≅ hs' : elimSuccHypTy gp gq P] ->
+    well_typed (ta := de) Γ (tNatElim gp gq P hz hs n) ×
+      well_typed (ta := de) Γ (tNatElim gp gq P' hz' hs' n') ->
+    [Γ |-[ de ] tNatElim gp gq P hz hs n ~ tNatElim gp gq P' hz' hs' n' : P[n..]].
   Proof.
     intros * ? HP ? ? [[? (?&[->]&?)%termGen'] [? (?&[->]&?)%termGen']].
     now econstructor.
@@ -564,16 +564,16 @@ Section Invariants.
     well_typed (ta := de) Γ (tFst m) × well_typed (ta := de) Γ (tFst n) ->
     well_typed (ta := de) Γ m × well_typed (ta := de) Γ n.
   Proof.
-    intros * [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
+    intros * [[? (?&(?&?&?&[->])&?)%termGen'] [? (?&(?&?&?&[->])&?)%termGen']].
     split ; now eexists.
   Qed.
 
-  Lemma neuFstCongAlg_concl (Γ : context) (m n A B : term) :
-    [Γ |-[ de ] m ~ n : tSig A B] ->
+  Lemma neuFstCongAlg_concl {gr} (Γ : context) (m n A B : term) :
+    [Γ |-[ de ] m ~ n : tSig gr A B] ->
     well_typed (ta := de) Γ (tFst m) × well_typed (ta := de) Γ (tFst n) ->
     [Γ |-[ de ] tFst m ~ tFst n : A].
   Proof.
-    intros * ? [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
+    intros * ? [[? (?&(?&?&?&[->])&?)%termGen'] [? (?&(?&?&?&[->])&?)%termGen']].
     now econstructor.
   Qed.
 
@@ -581,16 +581,16 @@ Section Invariants.
     well_typed (ta := de) Γ (tSnd m) × well_typed (ta := de) Γ (tSnd n) ->
     well_typed (ta := de) Γ m × well_typed (ta := de) Γ n.
   Proof.
-    intros * [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
+    intros * [[? (?&(?&?&?&[->])&?)%termGen'] [? (?&(?&?&?&[->])&?)%termGen']].
     split ; now eexists.
   Qed.
 
-  Lemma neuSndCongAlg_concl  (Γ : context) (m n A B : term) :
-    [Γ |-[ de ] m ~ n : tSig A B] ->
+  Lemma neuSndCongAlg_concl {gr}  (Γ : context) (m n A B : term) :
+    [Γ |-[ de ] m ~ n : tSig gr A B] ->
     well_typed (ta := de) Γ (tSnd m) × well_typed (ta := de) Γ (tSnd n) ->
     [Γ |-[ de ] tSnd m ~ tSnd n : B[(tFst m)..]].
   Proof.
-    intros * ? [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
+    intros * ? [[? (?&(?&?&?&[->])&?)%termGen'] [? (?&(?&?&?&[->])&?)%termGen']].
     now econstructor.
   Qed.
 
@@ -714,17 +714,17 @@ Section Invariants.
     now symmetry.
   Qed.
 
-  Lemma termPiCongAlg_prem0 (Γ : context) (A B A' B' : term) :
-    [Γ |-[ de ] tProd A B : U] × [Γ |-[ de ] tProd A' B' : U] ->
+  Lemma termPiCongAlg_prem0 {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] tProd gr A B : U] × [Γ |-[ de ] tProd gr A' B' : U] ->
     [Γ |-[ de ] A : U] × [Γ |-[ de ] A' : U].
   Proof.
     intros * [[? [[->] _]]%termGen' [? [[->] _]]%termGen'].
     now split.
   Qed.
 
-  Lemma termPiCongAlg_prem1 (Γ : context) (A B A' B' : term) :
+  Lemma termPiCongAlg_prem1 {gr} (Γ : context) (A B A' B' : term) :
     [Γ |-[ de ] A ≅ A' : U] ->
-    [Γ |-[ de ] tProd A B : U] × [Γ |-[ de ] tProd A' B' : U] ->
+    [Γ |-[ de ] tProd gr A B : U] × [Γ |-[ de ] tProd gr A' B' : U] ->
     [Γ,, A |-[ de ] B : U] × [Γ,, A |-[ de ] B' : U].
   Proof.
     intros * ? [[? [[->] _]]%termGen' [? [[->] _]]%termGen'].
@@ -734,11 +734,11 @@ Section Invariants.
     now constructor.
   Qed.
 
-  Lemma termPiCongAlg_concl (Γ : context) (A B A' B' : term) :
+  Lemma termPiCongAlg_concl {gr} (Γ : context) (A B A' B' : term) :
     [Γ |-[ de ] A ≅ A' : U] ->
     [Γ,, A |-[ de ] B ≅ B' : U] ->
-    [Γ |-[ de ] tProd A B : U] × [Γ |-[ de ] tProd A' B' : U] ->
-    [Γ |-[ de ] tProd A B ≅ tProd A' B' : U].
+    [Γ |-[ de ] tProd gr A B : U] × [Γ |-[ de ] tProd gr A' B' : U] ->
+    [Γ |-[ de ] tProd gr A B ≅ tProd gr A' B' : U].
   Proof.
     intros.
     constructor ; tea.
@@ -760,21 +760,21 @@ Section Invariants.
     now constructor.
   Qed.
 
-  Lemma termFunConvAlg_prem2 (Γ : context) (f g A B : term) :
+  Lemma termFunConvAlg_prem2 {gr} (Γ : context) (f g A B : term) :
     whnf f ->
     whnf g ->
-    [Γ |-[ de ] f : tProd A B] × [Γ |-[ de ] g : tProd A B] ->
-    [Γ,, A |-[ de ] tApp f⟨↑⟩ (tRel 0) : B] × [Γ,, A |-[ de ] tApp g⟨↑⟩ (tRel 0) : B].
+    [Γ |-[ de ] f : tProd gr A B] × [Γ |-[ de ] g : tProd gr A B] ->
+    [Γ,, A |-[ de ] tApp gr f⟨↑⟩ (tRel 0) : B] × [Γ,, A |-[ de ] tApp gr g⟨↑⟩ (tRel 0) : B].
   Proof.
     intros * ?? [?%typing_eta' ?%typing_eta'].
     now split.
   Qed.
 
-  Lemma termFunConvAlg_concl (Γ : context) (f g A B : term) :
+  Lemma termFunConvAlg_concl {gr} (Γ : context) (f g A B : term) :
     whnf f ->
     whnf g ->
-    [Γ,, A |-[ de ] tApp f⟨↑⟩ (tRel 0) ≅ tApp g⟨↑⟩ (tRel 0) : B] ->
-    [Γ |-[ de ] f : tProd A B] × [Γ |-[ de ] g : tProd A B] -> [Γ |-[ de ] f ≅ g : tProd A B].
+    [Γ,, A |-[ de ] tApp gr f⟨↑⟩ (tRel 0) ≅ tApp gr g⟨↑⟩ (tRel 0) : B] ->
+    [Γ |-[ de ] f : tProd gr A B] × [Γ |-[ de ] g : tProd gr A B] -> [Γ |-[ de ] f ≅ g : tProd gr A B].
   Proof.
     intros * ?? ? [].
     etransitivity; [|now eapply TermFunEta].
@@ -784,17 +784,17 @@ Section Invariants.
     all: boundary.
   Qed.
 
-  Lemma termSigCongAlg_prem0 (Γ : context) (A B A' B' : term) :
-    [Γ |-[ de ] tSig A B : U] × [Γ |-[ de ] tSig A' B' : U] ->
+  Lemma termSigCongAlg_prem0 {gr} (Γ : context) (A B A' B' : term) :
+    [Γ |-[ de ] tSig gr A B : U] × [Γ |-[ de ] tSig gr A' B' : U] ->
     [Γ |-[ de ] A : U] × [Γ |-[ de ] A' : U].
   Proof.
     intros * [[? [[->] _]]%termGen' [? [[->] _]]%termGen'].
     now split.
   Qed.
 
-  Lemma termSigCongAlg_prem1 (Γ : context) (A B A' B' : term) :
+  Lemma termSigCongAlg_prem1 {gr} (Γ : context) (A B A' B' : term) :
     [Γ |-[ de ] A ≅ A' : U] ->
-    [Γ |-[ de ] tSig A B : U] × [Γ |-[ de ] tSig A' B' : U] ->
+    [Γ |-[ de ] tSig gr A B : U] × [Γ |-[ de ] tSig gr A' B' : U] ->
     [Γ,, A |-[ de ] B : U] × [Γ,, A |-[ de ] B' : U].
   Proof.
     intros * ? [[? [[->] _]]%termGen' [? [[->] _]]%termGen'].
@@ -804,21 +804,21 @@ Section Invariants.
     now constructor.
   Qed.
 
-  Lemma termSigCongAlg_concl (Γ : context) (A B A' B' : term) :
+  Lemma termSigCongAlg_concl {gr} (Γ : context) (A B A' B' : term) :
     [Γ |-[ de ] A ≅ A' : U] ->
     [Γ,, A |-[ de ] B ≅ B' : U] ->
-    [Γ |-[ de ] tSig A B : U] × [Γ |-[ de ] tSig A' B' : U] ->
-    [Γ |-[ de ] tSig A B ≅ tSig A' B' : U].
+    [Γ |-[ de ] tSig gr A B : U] × [Γ |-[ de ] tSig gr A' B' : U] ->
+    [Γ |-[ de ] tSig gr A B ≅ tSig gr A' B' : U].
   Proof.
     intros.
     constructor ; tea.
     boundary.
   Qed.
 
-  Lemma termPairConvAlg_prem2 (Γ : context) (p q A B : term) :
+  Lemma termPairConvAlg_prem2 {gr} (Γ : context) (p q A B : term) :
     whnf p ->
     whnf q ->
-    [Γ |-[ de ] p : tSig A B] × [Γ |-[ de ] q : tSig A B] ->
+    [Γ |-[ de ] p : tSig gr A B] × [Γ |-[ de ] q : tSig gr A B] ->
     [Γ |-[ de ] tFst p : A] × [Γ |-[ de ] tFst q : A].
   Proof.
     intros * ?? [].
@@ -826,11 +826,11 @@ Section Invariants.
     all: now econstructor.
   Qed.
 
-  Lemma termPairConvAlg_prem3 (Γ : context) (p q A B : term) :
+  Lemma termPairConvAlg_prem3 {gr} (Γ : context) (p q A B : term) :
     whnf p ->
     whnf q ->
     [Γ |-[ de ] tFst p ≅ tFst q : A] ->
-    [Γ |-[ de ] p : tSig A B] × [Γ |-[ de ] q : tSig A B] ->
+    [Γ |-[ de ] p : tSig gr A B] × [Γ |-[ de ] q : tSig gr A B] ->
     [Γ |-[ de ] tSnd p : B[(tFst p)..]] × [Γ |-[ de ] tSnd q : B[(tFst p)..]].
   Proof.
     intros * ?? ? [Hp ].
@@ -844,12 +844,12 @@ Section Invariants.
     now eapply boundary, sig_ty_inv in Hp as [].
   Qed.
 
-  Lemma termPairConvAlg_concl (Γ : context) (p q A B : term) :
+  Lemma termPairConvAlg_concl {gr} (Γ : context) (p q A B : term) :
     whnf p ->
     whnf q ->
     [Γ |-[ de ] tFst p ≅ tFst q : A] ->
     [Γ |-[ de ] tSnd p ≅ tSnd q : B[(tFst p)..]] ->
-    [Γ |-[ de ] p : tSig A B] × [Γ |-[ de ] q : tSig A B] -> [Γ |-[ de ] p ≅ q : tSig A B].
+    [Γ |-[ de ] p : tSig gr A B] × [Γ |-[ de ] q : tSig gr A B] -> [Γ |-[ de ] p ≅ q : tSig gr A B].
   Proof.
     intros * ?? ? ? [Hp].
     etransitivity; [|now eapply TermPairEta].
@@ -1388,7 +1388,7 @@ Section BundledTyping.
       split ; [now econstructor|].
       now intros ? (?&[->]&?)%termGen'.
     
-    - intros * ? IHn ? IHP ? IHz ? IHs ?.
+    - intros Γ gp gq * ? IHn ? IHP ? IHz ? IHs ?.
       assert [|-[de] Γ,, tNat]
         by (econstructor ; tea ; now econstructor).
       assert [Γ |-[ de ] P[tZero..]].
@@ -1397,7 +1397,7 @@ Section BundledTyping.
         1: now econstructor.
         now eapply IHP.
       }
-      assert [Γ |-[de] elimSuccHypTy P]
+      assert [Γ |-[de] elimSuccHypTy gp gq P]
         by now eapply elimSuccHypTy_ty.
       split ; [eauto 10 |..].
       split ; [econstructor|].
@@ -1439,14 +1439,14 @@ Section BundledTyping.
       edestruct ih as (?&?&?); tea.
       split;[eauto|..].
       split ; [econstructor|..] ; eauto.
-      intros ? (?&(?&?&[->])&?)%termGen'.
+      intros ? (?&(?&?&?&[->])&?)%termGen'.
       etransitivity ; tea.
       now eapply sig_ty_inj.
     - intros * ? ih ?.
       edestruct ih as (?&?&?); tea.
       split;[eauto|..].
       split ; [econstructor|..] ; eauto.
-      intros ? (?&(?&?&[->])&?)%termGen'.
+      intros ? (?&(?&?&?&[->])&?)%termGen'.
       etransitivity ; tea.
       eapply typing_subst1.
       1: now eapply TermRefl ; econstructor.

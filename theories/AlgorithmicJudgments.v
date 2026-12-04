@@ -19,20 +19,20 @@ Section Definitions.
       [Γ |- A ≅ B]
   (** **** Conversion of types reduced to weak-head normal forms *)
   with ConvTypeRedAlg : context -> term -> term -> Type :=
-    | typePiCongAlg {Γ A B A' B'} :
+    | typePiCongAlg {Γ gr A B A' B'} :
       [ Γ |- A ≅ A'] ->
       [ Γ ,, A |- B ≅ B'] ->
-      [ Γ |- tProd A B ≅h tProd A' B']
+      [ Γ |- tProd gr A B ≅h tProd gr A' B']
     | typeUnivConvAlg {Γ} :
       [Γ |- U ≅h U]
     | typeNatConvAlg {Γ} :
       [Γ |- tNat ≅h tNat]
     | typeEmptyConvAlg {Γ} :
       [Γ |- tEmpty ≅h tEmpty]
-    | typeSigCongAlg {Γ A B A' B'} :
+    | typeSigCongAlg {Γ gr A B A' B'} :
       [ Γ |- A ≅ A'] ->
       [ Γ ,, A |- B ≅ B'] ->
-      [ Γ |- tSig A B ≅h tSig A' B']
+      [ Γ |- tSig gr A B ≅h tSig gr A' B']
     | typeIdCongAlg {Γ A A' x x' y y'} :
       [ Γ |- A ≅ A'] ->
       [ Γ |- x ≅ x' : A] ->
@@ -48,11 +48,11 @@ Section Definitions.
     | neuVarConvAlg {Γ n decl} :
       in_ctx Γ n decl ->
       [Γ |- tRel n ~ tRel n ▹ decl]
-    | neuAppCongAlg {Γ m n t u A B} :
-      [ Γ |- m ~h n ▹ tProd A B ] ->
+    | neuAppCongAlg {Γ gr m n t u A B} :
+      [ Γ |- m ~h n ▹ tProd gr A B ] ->
       [ Γ |- t ≅ u : A ] ->
-      [ Γ |- tApp m t ~ tApp n u ▹ B[t..] ]
-    | neuNatElimCong {Γ n n' P P' hz hz' hs hs'} :
+      [ Γ |- tApp gr m t ~ tApp gr n u ▹ B[t..] ]
+    | neuNatElimCong {Γ gp gq n n' P P' hz hz' hs hs'} :
     (** Here, we know by invariant that the inferred type has to be tNat,
     so there should be no need to check that, but with parameterized/indexed
     inductive we need to recover informations from the neutrals to construct
@@ -60,17 +60,17 @@ Section Definitions.
       [Γ |- n ~h n' ▹ tNat] ->
       [Γ,, tNat |- P ≅ P'] ->
       [Γ |- hz ≅ hz' : P[tZero..]] ->
-      [Γ |- hs ≅ hs' : elimSuccHypTy P] ->
-      [Γ |- tNatElim P hz hs n ~ tNatElim P' hz' hs' n' ▹ P[n..]]
+      [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P] ->
+      [Γ |- tNatElim gp gq P hz hs n ~ tNatElim gp gq P' hz' hs' n' ▹ P[n..]]
     | neuEmptyElimCong {Γ P P' e e'} :
       [Γ |- e ~h e' ▹ tEmpty] ->
       [Γ ,, tEmpty |- P ≅ P'] ->
       [Γ |- tEmptyElim P e ~ tEmptyElim P' e' ▹ P[e..]]
-    | neuFstCongAlg {Γ m n A B} :
-      [ Γ |- m ~h n ▹ tSig A B ] ->
+    | neuFstCongAlg {Γ gr m n A B} :
+      [ Γ |- m ~h n ▹ tSig gr A B ] ->
       [ Γ |- tFst m ~ tFst n ▹ A ]
-    | neuSndCongAlg {Γ m n A B} :
-      [ Γ |- m ~h n ▹ tSig A B ] ->
+    | neuSndCongAlg {Γ gr m n A B} :
+      [ Γ |- m ~h n ▹ tSig gr A B ] ->
       [ Γ |- tSnd m ~ tSnd n ▹ B[(tFst m)..] ]
     | neuIdElimCong {Γ A A' A'' x x' x'' P P' hr hr' y y' y'' e e'} :
       [Γ |- e ~h e' ▹ tId A'' x'' y''] ->
@@ -94,10 +94,10 @@ Section Definitions.
       [Γ |- t ≅ u : A]
   (** **** Conversion of terms reduced to a weak-head normal form at a reduced type *)
   with ConvTermRedAlg : context -> term -> term -> term -> Type :=
-    | termPiCongAlg {Γ A B A' B'} :
+    | termPiCongAlg {Γ gr A B A' B'} :
       [ Γ |- A ≅ A' : U] ->
       [ Γ ,, A |- B ≅ B' : U] ->
-      [ Γ |- tProd A B ≅h tProd A' B' : U]
+      [ Γ |- tProd gr A B ≅h tProd gr A' B' : U]
     | termNatReflAlg {Γ} :
       [Γ |- tNat ≅h tNat : U]
     | termZeroReflAlg {Γ} :
@@ -107,21 +107,21 @@ Section Definitions.
       [Γ |- tSucc t ≅h tSucc t' : tNat]
     | termEmptyReflAlg {Γ} :
       [Γ |- tEmpty ≅h tEmpty : U]
-    | termFunConvAlg {Γ : context} {f g A B} :
+    | termFunConvAlg {Γ : context} {gr f g A B} :
       whnf f ->
       whnf g ->
-      [ Γ,, A |- eta_expand f ≅ eta_expand g : B] ->
-      [ Γ |- f ≅h g : tProd A B]
-    | termSigCongAlg {Γ A B A' B'} :
+      [ Γ,, A |- eta_expand gr f ≅ eta_expand gr g : B] ->
+      [ Γ |- f ≅h g : tProd gr A B]
+    | termSigCongAlg {Γ gr A B A' B'} :
       [ Γ |- A ≅ A' : U] ->
       [ Γ ,, A |- B ≅ B' : U] ->
-      [ Γ |- tSig A B ≅h tSig A' B' : U]
-    | termPairConvAlg {Γ : context} {p q A B} :
+      [ Γ |- tSig gr A B ≅h tSig gr A' B' : U]
+    | termPairConvAlg {Γ : context} {gr p q A B} :
       whnf p ->
       whnf q ->
       [ Γ |- tFst p ≅ tFst q : A] ->
       [ Γ |- tSnd p ≅ tSnd q : B[(tFst p)..]] ->
-      [ Γ |- p ≅h q : tSig A B]
+      [ Γ |- p ≅h q : tSig gr A B]
     | termIdCongAlg {Γ A A' x x' y y'} :
       [Γ |- A ≅ A' : U] ->
       [Γ |- x ≅ x' : A] ->
@@ -152,18 +152,18 @@ Section Definitions.
   (** **** Type well-formation *)
   Inductive WfTypeAlg : context -> term -> Type :=
     | wfTypeU Γ : [ Γ |- U ]
-    | wfTypeProd {Γ A B} :
+    | wfTypeProd {Γ gr A B} :
       [Γ |- A ] ->
       [Γ,, A |- B] ->
-      [Γ |- tProd A B]
+      [Γ |- tProd gr A B]
     | wfTypeNat {Γ} :
       [Γ |- tNat]
     | wfTypeEmpty {Γ} :
         [Γ |- tEmpty]
-    | wfTypeSig {Γ A B} :
+    | wfTypeSig {Γ gr A B} :
       [Γ |- A ] ->
       [Γ,, A |- B] ->
-      [Γ |- tSig A B]
+      [Γ |- tSig gr A B]
     | wfTypeId {Γ A x y} :
       [Γ |- A] ->
       [Γ |- x ◃ A] ->
@@ -178,18 +178,18 @@ Section Definitions.
     | infVar {Γ n decl} :
       in_ctx Γ n decl ->
       [Γ |- tRel n ▹ decl]
-    | infProd {Γ} {A B} :
+    | infProd {Γ} {gr A B} :
       [ Γ |- A ▹h U] ->
       [Γ ,, A |- B ▹h U ] ->
-      [ Γ |- tProd A B ▹ U ]
-    | infLam {Γ} {A B t} :
+      [ Γ |- tProd gr A B ▹ U ]
+    | infLam {Γ} {gr A B t} :
       [ Γ |- A] ->
       [ Γ ,, A |- t ▹ B ] ->
-      [ Γ |- tLambda A t ▹ tProd A B]
-    | infApp {Γ} {f a A B} :
-      [ Γ |- f ▹h tProd A B ] ->
+      [ Γ |- tLambda gr A t ▹ tProd gr A B]
+    | infApp {Γ} {gr f a A B} :
+      [ Γ |- f ▹h tProd gr A B ] ->
       [ Γ |- a ◃ A ] ->
-      [ Γ |- tApp f a ▹ B[a..] ]
+      [ Γ |- tApp gr f a ▹ B[a..] ]
     | infNat {Γ} :
       [Γ |- tNat ▹ U]
     | infZero {Γ} :
@@ -197,33 +197,33 @@ Section Definitions.
     | infSucc {Γ t} :
       [Γ |- t ▹h tNat] ->
       [Γ |- tSucc t ▹ tNat]
-    | infNatElim {Γ P hz hs n} :
+    | infNatElim {Γ gp gq P hz hs n} :
       [Γ |- n ▹h tNat] ->
       [Γ,, tNat |- P] ->
       [Γ |- hz ◃ P[tZero..]] ->
-      [Γ |- hs ◃ elimSuccHypTy P] ->
-      [Γ |- tNatElim P hz hs n ▹ P[n..]]
+      [Γ |- hs ◃ elimSuccHypTy gp gq P] ->
+      [Γ |- tNatElim gp gq P hz hs n ▹ P[n..]]
     | infEmpty {Γ} :
       [Γ |- tEmpty ▹ U]
     | infEmptyElim {Γ P e} :
       [Γ |- e ▹h tEmpty] ->
       [Γ ,, tEmpty |- P ] ->
       [Γ |- tEmptyElim P e ▹ P[e..]]
-    | infSig {Γ} {A B} :
+    | infSig {Γ} {gr A B} :
       [ Γ |- A ▹h U] ->
       [Γ ,, A |- B ▹h U ] ->
-      [ Γ |- tSig A B ▹ U ]
-    | infPair {Γ A B a b} :
+      [ Γ |- tSig gr A B ▹ U ]
+    | infPair {Γ gr A B a b} :
       [ Γ |- A] ->
       [Γ ,, A |- B] ->
       [Γ |- a ◃ A] ->
       [Γ |- b ◃ B[a..]] ->
-      [Γ |- tPair A B a b ▹ tSig A B]
-    | infFst {Γ A B p} :
-      [Γ |- p ▹h tSig A B] ->
+      [Γ |- tPair gr A B a b ▹ tSig gr A B]
+    | infFst {Γ gr A B p} :
+      [Γ |- p ▹h tSig gr A B] ->
       [Γ |- tFst p ▹ A]
-    | infSnd {Γ A B p} :
-      [Γ |- p ▹h tSig A B] ->
+    | infSnd {Γ gr A B p} :
+      [Γ |- p ▹h tSig gr A B] ->
       [Γ |- tSnd p ▹ B[(tFst p)..]]
     | infId {Γ A x y} :
       [Γ |- A ▹h U] ->
@@ -285,10 +285,10 @@ Inductive UConvAlg : term -> term  -> Type :=
 with UConvRedAlg : term -> term -> Type :=
   | UnivReflUAlg :
       [U ≅h U]
-  | PiCongUAlg {A B A' B'} :
+  | PiCongUAlg {gr A B A' B'} :
     [A ≅ A'] ->
     [B ≅ B'] ->
-    [tProd A B ≅h tProd A' B']
+    [tProd gr A B ≅h tProd gr A' B']
   | NatReflUAlg :
     [tNat ≅h tNat]
   | ZeroReflUAlg :
@@ -298,35 +298,35 @@ with UConvRedAlg : term -> term -> Type :=
     [tSucc t ≅h tSucc t']
   | EmptyReflUAlg :
     [tEmpty ≅h tEmpty]
-  | LamCongUAlg {A t A' t'} :
+  | LamCongUAlg {gr A t A' t'} :
     [t ≅ t'] ->
-    [tLambda A t ≅h tLambda A' t']
-  | LambNeUAlg {A t n'} :
+    [tLambda gr A t ≅h tLambda gr A' t']
+  | LambNeUAlg {gr A t n'} :
     whne n' ->
-    [t ≅ eta_expand n'] ->
-    [tLambda A t ≅h n']
-  | NeLamUAlg {n A' t'} :
+    [t ≅ eta_expand gr n'] ->
+    [tLambda gr A t ≅h n']
+  | NeLamUAlg {gr n A' t'} :
     whne n ->
-    [eta_expand n ≅ t'] ->
-    [n ≅h tLambda A' t']
-  | SigCongUAlg {A B A' B'} :
+    [eta_expand gr n ≅ t'] ->
+    [n ≅h tLambda gr A' t']
+  | SigCongUAlg {gr A B A' B'} :
     [A ≅ A'] ->
     [ B ≅ B'] ->
-    [tSig A B ≅h tSig A' B']
-  | PairCongUAlg {A B p q A' B' p' q'} :
+    [tSig gr A B ≅h tSig gr A' B']
+  | PairCongUAlg {gr A B p q A' B' p' q'} :
     [p ≅ p'] ->
     [q ≅ q'] ->
-    [tPair A B p q ≅h tPair A' B' p' q']
-  | PairNeUAlg {A B p q n'} :
+    [tPair gr A B p q ≅h tPair gr A' B' p' q']
+  | PairNeUAlg {gr A B p q n'} :
     whne n' ->
     [p ≅ tFst n'] ->
     [q ≅ tSnd n'] ->
-    [tPair A B p q ≅h n']
-  | NePairUAlg {n A' B' p' q'} :
+    [tPair gr A B p q ≅h n']
+  | NePairUAlg {gr n A' B' p' q'} :
     whne n ->
     [tFst n ≅ p'] ->
     [tSnd n ≅ q'] ->
-    [n ≅h tPair A' B' p' q']
+    [n ≅h tPair gr A' B' p' q']
   | IdCongUAlg {A A' x x' y y'} :
     [A ≅ A'] ->
     [x ≅ x'] ->
@@ -342,16 +342,16 @@ with UConvRedAlg : term -> term -> Type :=
 with UConvNeuAlg : term  -> term -> Type :=
   | VarConvUAlg {n} :
     [tRel n ~ tRel n]
-  | AppCongUAlg {m n t u} :
+  | AppCongUAlg {gr m n t u} :
     [m ~ n] ->
     [t ≅ u] ->
-    [tApp m t ~ tApp n u]
-  | NatElimCongUAlg {n n' P P' hz hz' hs hs'} :
+    [tApp gr m t ~ tApp gr n u]
+  | NatElimCongUAlg {gp gq n n' P P' hz hz' hs hs'} :
     [n ~ n'] ->
     [P ≅ P'] ->
     [hz ≅ hz'] ->
     [hs ≅ hs'] ->
-    [tNatElim P hz hs n ~ tNatElim P' hz' hs' n']
+    [tNatElim gp gq P hz hs n ~ tNatElim gp gq P' hz' hs' n']
   | EmptyElimCongUAlg {P P' e e'} :
     [e ~ e'] ->
     [P ≅ P'] ->
