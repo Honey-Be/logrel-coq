@@ -26,6 +26,7 @@ Definition dest_entry_rename (ρ : nat -> nat) (d : dest_entry) : dest_entry :=
   | eFst g => eFst g
   | eSnd g => eSnd g
   | eIdElim A x P hr y => eIdElim A⟨ρ⟩ x⟨ρ⟩ P⟨upRen_term_term (upRen_term_term ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩
+  | eProdRec r g C u => eProdRec r g C⟨upRen_term_term ρ⟩ u⟨upRen_term_term (upRen_term_term ρ)⟩
   end.
 
 Lemma zip_rename ρ t π : (zip t π)⟨ρ⟩ = zip t⟨ρ⟩ (list_map (dest_entry_rename ρ) π).
@@ -126,6 +127,7 @@ Definition whne_ne_view1 {N} (w : whne N) : ne_view1 N :=
   | whne_tFst _ => ne_view1_dest _ (eFst _)
   | whne_tSnd _ => ne_view1_dest _ (eSnd _)
   | whne_tIdElim _ => ne_view1_dest _ (eIdElim _ _ _ _ _)
+  | whne_tProdRec _ => ne_view1_dest _ (eProdRec _ _ _ _)
   end.
 
 Lemma whne_ty_view1 {N} (w : whne N) : build_ty_view1 N = ty_view1_small (whne_ne_view1 w).
@@ -154,7 +156,7 @@ Lemma whne_nf_view3 P m n (wP : isPosType P) (wm : whne m) (wn : whne n) :
 Proof.
   simp build_nf_view3.
   destruct wP ; cbn.
-  2-4: unshelve erewrite whne_nf_view1 ; tea; cbn; now rewrite (whne_nf_view1 wn).
+  2-5: unshelve erewrite whne_nf_view1 ; tea; cbn; now rewrite (whne_nf_view1 wn).
   - rewrite whne_ty_view2 ; cbn ; tea.
     reflexivity.
   - unshelve erewrite whne_ty_view1 ; tea.
@@ -171,7 +173,7 @@ Lemma ty_mismatch_hd_view Γ T V (tT : isType T) (tV : isType V) :
 Proof.
   destruct tT, tV ; cbn ; try reflexivity.
   all: simp build_nf_ty_view2 ; cbn.
-  1-6: congruence.
+  1-7: congruence.
   do 2 (unshelve erewrite whne_ty_view1 ; tea) ; cbn.
   congruence.
 Qed.
@@ -182,7 +184,7 @@ Lemma univ_mismatch_hd_view Γ s T V (tT : isType T) (tV : isType V) :
 Proof.
   destruct tT, tV ; cbn ; try reflexivity.
   all: simp build_nf_view3 build_nf_ty_view2 ; cbn.
-  1-5: intros [=].
+  1-6: intros [=].
   do 2 (unshelve erewrite whne_ty_view1 ; tea) ; cbn.
   discriminate.
 Qed.
@@ -191,7 +193,8 @@ Lemma mismatch_hd_view Γ A t u (tA : isType A) :
   whnf t -> whnf u ->
   build_nf_view3 A t u = mismatch A t u ->
   (∑ (nft : isNat t) (nfu : isNat u), A = tNat × nat_hd_view Γ nft nfu = False) +
-  (∑ (nft : isId t) (nfu : isId u) A' x y, A = tId A' x y × id_hd_view Γ A' x y nft nfu = False).
+  ((∑ (nft : isId t) (nfu : isId u) A' x y, A = tId A' x y × id_hd_view Γ A' x y nft nfu = False) +
+  (∑ (nft : isPairW t) (nfu : isPairW u) g A' B', A = tSigW g A' B' × pairW_hd_view Γ g A' B' nft nfu = False)).
 Proof.
   intros wt wu.
   destruct tA ; cbn.
@@ -212,11 +215,21 @@ Proof.
   - destruct (build_nf_view1 t), (build_nf_view1 u) ; cbn.
     all: try solve [intros [=]].
     all: destruct n ; cbn ; try solve [intros [=]].
-    all: (intros _ ; right ; do 5 eexists).
+    all: (intros _ ; right ; left ; do 5 eexists).
     all: split ; [reflexivity|..].
     Unshelve.
     all: try solve [constructor].
     5-8: econstructor ; eapply not_can_whne ; tea ; solve [now apply zip_can | intros c ; inversion c].
+    all: now cbn.
+
+  - destruct (build_nf_view1 t), (build_nf_view1 u) ; cbn.
+    all: try solve [intros [=]].
+    all: destruct n ; cbn ; try solve [intros [=]].
+    all: (intros _ ; right ; right ; do 5 eexists).
+    all: split ; [reflexivity|..].
+    Unshelve.
+    all: try solve [constructor].
+    all: try solve [econstructor ; eapply not_can_whne ; tea ; solve [now apply zip_can | intros c ; inversion c]].
     all: now cbn.
 
   - unshelve erewrite whne_ty_view1 ; tea ; cbn.
@@ -236,6 +249,7 @@ Proof.
   - eapply (ne_view1_dest _ (eFst _)).
   - eapply (ne_view1_dest _ (eSnd _)).
   - eapply (ne_view1_dest _ (eIdElim _ _ _ _ _)).
+  - eapply (ne_view1_dest _ (eProdRec _ _ _ _)).
 Defined.
 
 
@@ -252,8 +266,8 @@ Lemma nf_view2_neutral_can t t' :
 Proof.
   intros Heq.
   simp build_nf_view2 in Heq.
-  destruct (build_nf_view1 t) as [? [] | | ? [] | | | ] eqn:Heqt ; cbn in Heq.
-  all: destruct (build_nf_view1 t') as [? [] | | ? [] | | | ] eqn:Heqt' ; cbn in Heq.
+  destruct (build_nf_view1 t) as [? [] | | ? [] | | | | ] eqn:Heqt ; cbn in Heq.
+  all: destruct (build_nf_view1 t') as [? [] | | ? [] | | | | ] eqn:Heqt' ; cbn in Heq.
   all: try solve [congruence].
   split.
   all: now eapply tm_view1_neutral_can.
@@ -266,7 +280,7 @@ Lemma mismatch2_hd_view_ty Γ T V (tT : isType T) (tV : isType V) :
 Proof.
   destruct tT, tV ; cbn ; try reflexivity.
   all: simp build_nf_view2 ; cbn.
-  1-6: congruence.
+  1-7: congruence.
   do 2 (unshelve erewrite whne_nf_view1 ; tea ; cbn).
   congruence.
 Qed.
@@ -277,7 +291,8 @@ Lemma mismatch2_hd_view_tm Γ A t u :
   build_nf_view2 t u = mismatch2 t u ->
   (∑ (nft : isType t) (nfu : isType u), type_hd_view Γ nft nfu = False) +
   ((∑ (nft : isNat t) (nfu : isNat u), nat_hd_view Γ nft nfu = False) +
-  (∑ (nft : isId t) (nfu : isId u) , forall Γ A' x y, id_hd_view Γ A' x y nft nfu = False)).
+  ((∑ (nft : isId t) (nfu : isId u) , forall Γ A' x y, id_hd_view Γ A' x y nft nfu = False) +
+  (∑ (nft : isPairW t) (nfu : isPairW u) , forall Γ g A' B', pairW_hd_view Γ g A' B' nft nfu = False))).
 Proof.
   intros Ht Hu wt wu.
   funelim (build_nf_view2 t u).
@@ -289,22 +304,32 @@ Proof.
     left ; unshelve (do 2 eexists) ; try constructor ; cbn ;
     now apply not_can_whne ; [..|eapply tm_view1_neutral_can] |
     right ; left ; unshelve (do 2 eexists) ; try constructor ; cbn ;
-    now apply not_can_whne ; [..|eapply tm_view1_neutral_can]].
-
-    1,4: unshelve (right ; right ; unshelve (do 2 eexists) ; econstructor ;
+    now apply not_can_whne ; [..|eapply tm_view1_neutral_can] |
+    unshelve (right ; right ; left ; unshelve (do 2 eexists) ; econstructor ;
       [now apply not_can_whne ; [..|eapply tm_view1_neutral_can]|..] ;
-      do 2 eexists ; reflexivity) ; easy.
-
-    - destruct t1 ; try solve [congruence |
-      left ; unshelve (do 2 eexists) ; try constructor ; cbn ;
-      now apply not_can_whne ; [..|eapply tm_view1_neutral_can]].
-
-    - destruct n ;
-      try solve [
-      congruence |
-      right ; left ; unshelve (do 2 eexists) ; try constructor ; cbn ;
-      now apply not_can_whne ; [..|eapply tm_view1_neutral_can]].
-
+      do 2 eexists ; reflexivity) ; easy |
+    unshelve (right ; right ; right ; unshelve (do 2 eexists) ; econstructor ;
+      [now apply not_can_whne ; [..|eapply tm_view1_neutral_can]|..] ;
+      do 2 eexists ; reflexivity) ; easy ].
+  all: lazymatch goal with
+    | e : ty_entry _ |- _ => destruct e
+    | e : nat_entry _ |- _ => destruct e
+    end.
+  all: try solve [
+    congruence |
+    match goal with
+      | H : [_ |-[de] (tSort _) : _] |- _ => eapply termGen' in H as (?&[]&?)
+    end |
+    left ; unshelve (do 2 eexists) ; try constructor ; cbn ;
+    now apply not_can_whne ; [..|eapply tm_view1_neutral_can] |
+    right ; left ; unshelve (do 2 eexists) ; try constructor ; cbn ;
+    now apply not_can_whne ; [..|eapply tm_view1_neutral_can] |
+    unshelve (right ; right ; left ; unshelve (do 2 eexists) ; econstructor ;
+      [now apply not_can_whne ; [..|eapply tm_view1_neutral_can]|..] ;
+      do 2 eexists ; reflexivity) ; easy |
+    unshelve (right ; right ; right ; unshelve (do 2 eexists) ; econstructor ;
+      [now apply not_can_whne ; [..|eapply tm_view1_neutral_can]|..] ;
+      do 2 eexists ; reflexivity) ; easy ].
 Qed.
 
 Lemma mismatch2_hd_view_ne t u :
@@ -335,6 +360,9 @@ Definition nf_view2_rename (ρ : nat -> nat) {t t' : term} (v : nf_view2 t t') :
   | pair_ne2 g A B t u n' => pair_ne2 g A⟨ρ⟩ B⟨upRen_term_term ρ⟩ t⟨ρ⟩ u⟨ρ⟩ n'⟨ρ⟩
   | ne_pair2 n g' A' B' t' u' => ne_pair2 n⟨ρ⟩ g' A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ t'⟨ρ⟩ u'⟨ρ⟩
   | refls2 A A' x x' => refls2 A⟨ρ⟩ A'⟨ρ⟩ x⟨ρ⟩ x'⟨ρ⟩
+  | sigWs2 g g' A A' B B' => sigWs2 g g' A⟨ρ⟩ A'⟨ρ⟩ B⟨upRen_term_term ρ⟩ B'⟨upRen_term_term ρ⟩
+  | pairWs2 g g' A A' B B' a a' b b' =>
+      pairWs2 g g' A⟨ρ⟩ A'⟨ρ⟩ B⟨upRen_term_term ρ⟩ B'⟨upRen_term_term ρ⟩ a⟨ρ⟩ a'⟨ρ⟩ b⟨ρ⟩ b'⟨ρ⟩
   | neutrals2 n n' => neutrals2 n⟨ρ⟩ n'⟨ρ⟩
   | mismatch2 t u => mismatch2 t⟨ρ⟩ u⟨ρ⟩
   | anomaly2 t u => anomaly2 t⟨ρ⟩ u⟨ρ⟩
@@ -358,6 +386,9 @@ Definition ne_view2_rename (ρ : nat -> nat) {t t' : term} (v : ne_view2 t t') :
   | ne_ids A x P hr y e A' x' P' hr' y' e' => ne_ids
     A⟨ρ⟩ x⟨ρ⟩ P⟨upRen_term_term (upRen_term_term ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩ e⟨ρ⟩
     A'⟨ρ⟩ x'⟨ρ⟩ P'⟨upRen_term_term (upRen_term_term ρ)⟩ hr'⟨ρ⟩ y'⟨ρ⟩ e'⟨ρ⟩
+  | ne_prodRecs r g C n u r' g' C' n' u' => ne_prodRecs
+    r g C⟨upRen_term_term ρ⟩ n⟨ρ⟩ u⟨upRen_term_term (upRen_term_term ρ)⟩
+    r' g' C'⟨upRen_term_term ρ⟩ n'⟨ρ⟩ u'⟨upRen_term_term (upRen_term_term ρ)⟩
   | ne_mismatch t u => ne_mismatch t⟨ρ⟩ u⟨ρ⟩
   | ne_anomaly t u => ne_anomaly t⟨ρ⟩ u⟨ρ⟩
   end.
