@@ -21,8 +21,8 @@ Qed.
 Definition dest_entry_rename (ρ : nat -> nat) (d : dest_entry) : dest_entry :=
   match d with
   | eEmptyElim P => eEmptyElim P⟨upRen_term_term ρ⟩
-  | eNatElim P hs hz => eNatElim P⟨upRen_term_term ρ⟩ hs⟨ρ⟩ hz⟨ρ⟩
-  | eApp u => eApp u⟨ρ⟩
+  | eNatElim gp gq P hs hz => eNatElim gp gq P⟨upRen_term_term ρ⟩ hs⟨ρ⟩ hz⟨ρ⟩
+  | eApp g u => eApp g u⟨ρ⟩
   | eFst => eFst
   | eSnd => eSnd
   | eIdElim A x P hr y => eIdElim A⟨ρ⟩ x⟨ρ⟩ P⟨upRen_term_term (upRen_term_term ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩
@@ -120,8 +120,8 @@ Qed.
 Definition whne_ne_view1 {N} (w : whne N) : ne_view1 N :=
   match w with
   | whne_tRel => ne_view1_rel _
-  | whne_tApp _ => ne_view1_dest _ (eApp _)
-  | whne_tNatElim _ => ne_view1_dest _ (eNatElim _ _ _)
+  | whne_tApp _ => ne_view1_dest _ (eApp _ _)
+  | whne_tNatElim _ => ne_view1_dest _ (eNatElim _ _ _ _ _)
   | whne_tEmptyElim _ => ne_view1_dest _ (eEmptyElim _)
   | whne_tFst _ => ne_view1_dest _ eFst
   | whne_tSnd _ => ne_view1_dest _ eSnd
@@ -230,8 +230,8 @@ Proof.
   destruct N.
   all: try solve [destruct w ; econstructor].
   - now constructor.
-  - eapply (ne_view1_dest _ (eApp _)).
-  - eapply (ne_view1_dest _ (eNatElim _ _ _)).
+  - eapply (ne_view1_dest _ (eApp _ _)).
+  - eapply (ne_view1_dest _ (eNatElim _ _ _ _ _)).
   - eapply (ne_view1_dest _ (eEmptyElim _)).
   - eapply (ne_view1_dest _ eFst).
   - eapply (ne_view1_dest _ eSnd).
@@ -320,20 +320,20 @@ Qed.
 Definition nf_view2_rename (ρ : nat -> nat) {t t' : term} (v : nf_view2 t t') : nf_view2 t⟨ρ⟩ t'⟨ρ⟩ :=
   match v in nf_view2 x x' return nf_view2 x⟨ρ⟩ x'⟨ρ⟩ with
   | sorts2 s s' => sorts2 s s'
-  | prods2 A A' B B' => prods2 A⟨ρ⟩ A'⟨ρ⟩ B⟨upRen_term_term ρ⟩ B'⟨upRen_term_term ρ⟩
+  | prods2 g g' A A' B B' => prods2 g g' A⟨ρ⟩ A'⟨ρ⟩ B⟨upRen_term_term ρ⟩ B'⟨upRen_term_term ρ⟩
   | nats2 => nats2
   | emptys2 => emptys2
-  | sigs2 A A' B B' => sigs2 A⟨ρ⟩ A'⟨ρ⟩ B⟨upRen_term_term ρ⟩ B'⟨upRen_term_term ρ⟩
+  | sigs2 g g' A A' B B' => sigs2 g g' A⟨ρ⟩ A'⟨ρ⟩ B⟨upRen_term_term ρ⟩ B'⟨upRen_term_term ρ⟩
   | ids2 A A' x x' y y' => ids2 A⟨ρ⟩ A'⟨ρ⟩ x⟨ρ⟩ x'⟨ρ⟩ y⟨ρ⟩ y'⟨ρ⟩
-  | lams2 A A' t t' => lams2 A⟨ρ⟩ A'⟨ρ⟩ t⟨upRen_term_term ρ⟩ t'⟨upRen_term_term ρ⟩
-  | lam_ne2 A t n' => lam_ne2 A⟨ρ⟩ t⟨upRen_term_term ρ⟩ n'⟨ρ⟩
-  | ne_lam2 n A' t' => ne_lam2 n⟨ρ⟩ A'⟨ρ⟩ t'⟨upRen_term_term ρ⟩
+  | lams2 g g' A A' t t' => lams2 g g' A⟨ρ⟩ A'⟨ρ⟩ t⟨upRen_term_term ρ⟩ t'⟨upRen_term_term ρ⟩
+  | lam_ne2 g A t n' => lam_ne2 g A⟨ρ⟩ t⟨upRen_term_term ρ⟩ n'⟨ρ⟩
+  | ne_lam2 n g' A' t' => ne_lam2 n⟨ρ⟩ g' A'⟨ρ⟩ t'⟨upRen_term_term ρ⟩
   | zeros2 => zeros2
   | succs2 t t' => succs2 t⟨ρ⟩ t'⟨ρ⟩
-  | pairs2 A A' B B' t t' u u' =>
-      pairs2 A⟨ρ⟩ A'⟨ρ⟩ B⟨upRen_term_term ρ⟩ B'⟨upRen_term_term ρ⟩ t⟨ρ⟩ t'⟨ρ⟩ u⟨ρ⟩ u'⟨ρ⟩
-  | pair_ne2 A B t u n' => pair_ne2 A⟨ρ⟩ B⟨upRen_term_term ρ⟩ t⟨ρ⟩ u⟨ρ⟩ n'⟨ρ⟩
-  | ne_pair2 n A' B' t' u' => ne_pair2 n⟨ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ t'⟨ρ⟩ u'⟨ρ⟩
+  | pairs2 g g' A A' B B' t t' u u' =>
+      pairs2 g g' A⟨ρ⟩ A'⟨ρ⟩ B⟨upRen_term_term ρ⟩ B'⟨upRen_term_term ρ⟩ t⟨ρ⟩ t'⟨ρ⟩ u⟨ρ⟩ u'⟨ρ⟩
+  | pair_ne2 g A B t u n' => pair_ne2 g A⟨ρ⟩ B⟨upRen_term_term ρ⟩ t⟨ρ⟩ u⟨ρ⟩ n'⟨ρ⟩
+  | ne_pair2 n g' A' B' t' u' => ne_pair2 n⟨ρ⟩ g' A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ t'⟨ρ⟩ u'⟨ρ⟩
   | refls2 A A' x x' => refls2 A⟨ρ⟩ A'⟨ρ⟩ x⟨ρ⟩ x'⟨ρ⟩
   | neutrals2 n n' => neutrals2 n⟨ρ⟩ n'⟨ρ⟩
   | mismatch2 t u => mismatch2 t⟨ρ⟩ u⟨ρ⟩
@@ -348,10 +348,10 @@ Qed.
 Definition ne_view2_rename (ρ : nat -> nat) {t t' : term} (v : ne_view2 t t') : ne_view2 t⟨ρ⟩ t'⟨ρ⟩ :=
   match v in ne_view2 x x' return ne_view2 x⟨ρ⟩ x'⟨ρ⟩ with
   | ne_rels n n' => ne_rels (ρ n) (ρ n')
-  | ne_apps f u f' u' => ne_apps f⟨ρ⟩ u⟨ρ⟩ f'⟨ρ⟩ u'⟨ρ⟩
-  | ne_nats n P hz hs n' P' hz' hs' => ne_nats
-      n⟨ρ⟩ P⟨upRen_term_term ρ⟩ hz⟨ρ⟩ hs⟨ρ⟩
-      n'⟨ρ⟩ P'⟨upRen_term_term ρ⟩ hz'⟨ρ⟩ hs'⟨ρ⟩
+  | ne_apps g f u g' f' u' => ne_apps g f⟨ρ⟩ u⟨ρ⟩ g' f'⟨ρ⟩ u'⟨ρ⟩
+  | ne_nats gp gq n P hz hs gp' gq' n' P' hz' hs' => ne_nats
+      gp gq n⟨ρ⟩ P⟨upRen_term_term ρ⟩ hz⟨ρ⟩ hs⟨ρ⟩
+      gp' gq' n'⟨ρ⟩ P'⟨upRen_term_term ρ⟩ hz'⟨ρ⟩ hs'⟨ρ⟩
   | ne_emptys n P n' P' => ne_emptys n⟨ρ⟩ P⟨upRen_term_term ρ⟩ n'⟨ρ⟩ P'⟨upRen_term_term ρ⟩
   | ne_fsts p p' => ne_fsts p⟨ρ⟩ p'⟨ρ⟩
   | ne_snds p p' => ne_snds p⟨ρ⟩ p'⟨ρ⟩
