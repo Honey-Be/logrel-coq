@@ -45,7 +45,7 @@ Proof.
   apply BundledConvInduction.
   - intros * ?? Hconv [IH] [] **.
     unfold graph.
-    simp _conv conv_ty ; cbn.
+    simp _conv conv_ty ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     repeat (match goal with |- orec_graph _ _ _ => econstructor end) ; cbn.
     + eapply wh_red_complete_whnf_ty ; tea.
       eapply algo_conv_wh in Hconv as [].
@@ -57,26 +57,26 @@ Proof.
     + cbn; econstructor.
   - intros * HA [IHA] HB [IHB] ** ; cbn in *.
     unfold graph.
-    simp _conv conv_ty_red ; cbn.
+    simp _conv conv_ty_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.  1: exact (IHA tt).
     cbn; patch_rec_ret; econstructor.
     1: exact (IHB tt).
     now econstructor.
   - intros ; cbn in *.
     unfold graph.
-    simp _conv conv_ty_red ; cbn.
+    simp _conv conv_ty_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
   - intros.
     unfold graph.
-    simp _conv conv_ty_red ; cbn.
+    simp _conv conv_ty_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
   - intros.
     unfold graph.
-    simp _conv conv_ty_red ; cbn.
+    simp _conv conv_ty_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
   - intros * HA [IHA] HB [IHB] **; cbn in *.
     unfold graph.
-    simp _conv conv_ty_red ; cbn.
+    simp _conv conv_ty_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (IHA tt).
     cbn; patch_rec_ret; econstructor.
@@ -84,7 +84,7 @@ Proof.
     now econstructor.
   - intros * hA [ihA] hx [ihx] hy [ihy] **; cbn in *.
     unfold graph.
-    simp _conv conv_ty_red.
+    simp _conv conv_ty_red ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (ihA tt).
     econstructor.
@@ -94,7 +94,7 @@ Proof.
     now econstructor.
   - intros * ?? HM [IHM ?] **.
     unfold graph.
-    simp _conv conv_ty_red ; cbn.
+    simp _conv conv_ty_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     rewrite whne_ty_view2.
     2-3: now eapply algo_conv_wh in HM as [].
     cbn.
@@ -103,22 +103,22 @@ Proof.
     now constructor.
   - intros **.
     unfold graph.
-    simp _conv conv_ne.
-    rewrite Nat.eqb_refl ; cbn.
+    simp _conv conv_ne ; rewrite ?grade_eqb_refl ; cbn.
+    rewrite ?Nat.eqb_refl ; cbn.
     erewrite ctx_access_complete ; tea ; cbn.
     now econstructor.
   - intros * Hm [IHm ?] Ht [IHt] **.
     unfold graph.
-    simp _conv conv_ne ; cbn.
+    simp _conv conv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (IHm tt).
-    cbn.
+    cbn ; rewrite grade_eqb_refl ; cbn.
     econstructor.
     1: exact IHt.
     now constructor.
   - intros * ? [IHn ?] ? [IHP] ? [IHz] ? [IHs] **.
     unfold graph.
-    simp _conv conv_ne ; cbn.
+    simp _conv conv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (IHn tt).
     econstructor.
@@ -130,7 +130,7 @@ Proof.
     now econstructor.
   - intros * ? [IHe ?] ? [IHP] **.
     unfold graph.
-    simp _conv conv_ne ; cbn.
+    simp _conv conv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (IHe tt).
     econstructor.
@@ -138,19 +138,19 @@ Proof.
     now econstructor.
   - intros * ? [IH ?] **.
     unfold graph.
-    simp _conv conv_ne; cbn.
+    simp _conv conv_ne; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (IH tt).
     econstructor.
   - intros * ? [IH ?] **.
     unfold graph.
-    simp _conv conv_ne; cbn.
+    simp _conv conv_ne; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (IH tt).
     econstructor.
   - intros * ? [ihe ?] ? [ihP] ? [ihhr] **.
     unfold graph.
-    simp _conv conv_ne; cbn.
+    simp _conv conv_ne; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (ihe tt).
     econstructor.
@@ -160,7 +160,7 @@ Proof.
     cbn; patch_rec_ret; econstructor.
   - intros * ? [IHm ?] **.
     unfold graph.
-    simp _conv conv_ne_red ; cbn.
+    simp _conv conv_ne_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (IHm tt).
     econstructor.
@@ -169,7 +169,7 @@ Proof.
     boundary.
   - intros * ??? []%algo_conv_wh [IHt'] [] **.
     unfold graph.
-    simp _conv conv_tm ; cbn -[PFun_instance_1].
+    simp _conv conv_tm ; cbn -[PFun_instance_1] ; rewrite ?grade_eqb_refl ; cbn.
     repeat (match goal with |- orec_graph _ _ _ => econstructor end) ; cbn -[PFun_instance_1].
     + eapply wh_red_complete_whnf_ty ; tea.
       1: boundary.
@@ -180,7 +180,7 @@ Proof.
     + cbn; econstructor.
   - intros * ? [IHA] ? [IHB] **.
     unfold graph.
-    simp _conv conv_tm_red ; cbn.
+    simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact IHA.
     cbn; patch_rec_ret; econstructor.
@@ -188,31 +188,31 @@ Proof.
     now constructor.
   - intros.
     unfold graph.
-    simp _conv conv_tm_red.
+    simp _conv conv_tm_red ; rewrite ?grade_eqb_refl ; cbn.
     constructor.
   - intros.
     unfold graph.
-    simp _conv conv_tm_red.
+    simp _conv conv_tm_red ; rewrite ?grade_eqb_refl ; cbn.
     constructor.
   - intros * ? [IHt] **.
     unfold graph.
-    simp _conv conv_tm_red; cbn.
+    simp _conv conv_tm_red; cbn ; rewrite ?grade_eqb_refl ; cbn.
     patch_rec_ret; econstructor.
     1: exact IHt.
     now constructor.
   - intros.
     unfold graph.
-    simp _conv conv_tm_red.
+    simp _conv conv_tm_red ; rewrite ?grade_eqb_refl ; cbn.
     now constructor.
   - intros * ?? ? [IHf] **.
     unfold graph.
-    simp _conv conv_tm_red ; cbn.
+    simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     patch_rec_ret; econstructor.
     1: exact IHf.
     now constructor.
   - intros * ? [IHA] ? [IHB] **.
     unfold graph.
-    simp _conv conv_tm_red ; cbn.
+    simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact IHA.
     cbn; patch_rec_ret; econstructor.
@@ -220,7 +220,7 @@ Proof.
     now constructor.
   - intros * ??? [ihFst] ? [ihSnd] **.
     unfold graph.
-    simp _conv conv_tm_red ; cbn.
+    simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact ihFst.
     cbn; patch_rec_ret; econstructor.
@@ -228,7 +228,7 @@ Proof.
     now constructor.
   - intros * ? [ihA] ? [ihx] ? [ihy] **.
     unfold graph.
-    simp _conv conv_tm_red ; cbn.
+    simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact ihA.
     econstructor.
@@ -238,11 +238,11 @@ Proof.
     now econstructor.
   - intros **.
     unfold graph.
-    simp _conv conv_tm_red ; cbn.
+    simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     now econstructor.
   - intros * ? [IHm ?] wP **.
     unfold graph.
-    simp _conv conv_tm_red ; cbn.
+    simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     unshelve erewrite whne_nf_view3 ; tea.
     2-3: now eapply algo_conv_wh in H as [].
     destruct wP ; cbn.
@@ -284,8 +284,8 @@ revert c.
 case t ; intros.
 all: try solve [case c ; constructor].
 - constructor.
-- eapply (ne_view1_dest _ (eApp _)).
-- eapply (ne_view1_dest _ (eNatElim _ _ _)).
+- eapply (ne_view1_dest _ (eApp _ _)).
+- eapply (ne_view1_dest _ (eNatElim _ _ _ _ _)).
 - eapply (ne_view1_dest _ (eEmptyElim _)).
 - eapply (ne_view1_dest _ eFst).
 - eapply (ne_view1_dest _ eSnd).
@@ -348,7 +348,7 @@ Proof.
     now constructor.
   - econstructor.
     1: exact (g0 tt whnf_tProd).
-    cbn.
+    cbn ; rewrite grade_eqb_refl ; cbn.
     econstructor.
     1: exact g.
     now constructor.
