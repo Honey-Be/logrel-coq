@@ -19,10 +19,10 @@ Inductive dnorm_tm : context -> term -> term -> Type :=
   dnorm_tm Γ A t
 (** Deep normal forms (whnf, recursively containing normalising subterms) *)
 with dnf_tm : context -> term -> term -> Type :=
-| termDeepPi {Γ A B} :
+| termDeepPi {Γ gr A B} :
     dnorm_tm Γ U A ->
     dnorm_tm (Γ,,A) U B ->
-    dnf_tm Γ U (tProd A B)
+    dnf_tm Γ U (tProd gr A B)
 | termDeepNat {Γ} :
     dnf_tm Γ U tNat
 | termDeepZero {Γ} :
@@ -32,19 +32,19 @@ with dnf_tm : context -> term -> term -> Type :=
     dnf_tm Γ tNat (tSucc t)
 | termDeepEmpty {Γ} :
     dnf_tm Γ U tEmpty
-| termDeepFun {Γ f A B} :
+| termDeepFun {Γ gr f A B} :
     whnf f ->
-    dnorm_tm (Γ,,A) B (eta_expand f) ->
-    dnf_tm Γ (tProd A B) f
-| termDeepSig {Γ A B} :
+    dnorm_tm (Γ,,A) B (eta_expand gr f) ->
+    dnf_tm Γ (tProd gr A B) f
+| termDeepSig {Γ gr A B} :
     dnorm_tm Γ U A ->
     dnorm_tm (Γ,,A) U B ->
-    dnf_tm Γ U (tSig A B)
-| termDeepPair {Γ p A B} :
+    dnf_tm Γ U (tSig gr A B)
+| termDeepPair {Γ gr p A B} :
   whnf p ->
   dnorm_tm Γ A (tFst p) ->
   dnorm_tm Γ B[(tFst p)..] (tSnd p) ->
-  dnf_tm Γ (tSig A B) p
+  dnf_tm Γ (tSig gr A B) p
 | termDeepId {Γ A x y} :
   dnorm_tm Γ U A ->
   dnorm_tm Γ A x ->
@@ -62,25 +62,25 @@ with dneu : context -> term -> term -> Type :=
 | neuDeepVar {Γ n decl} :
   in_ctx Γ n decl ->
   dneu Γ decl (tRel n)
-| neuDeepApp {Γ n t A B} :
-  dneu_red Γ (tProd A B) n ->
+| neuDeepApp {Γ gr n t A B} :
+  dneu_red Γ (tProd gr A B) n ->
   dnorm_tm Γ A t ->
-  dneu Γ B[t..] (tApp n t)
-| neuDeepNatElim {Γ n P hz hs} :
+  dneu Γ B[t..] (tApp gr n t)
+| neuDeepNatElim {Γ gp gq n P hz hs} :
   dneu_red Γ tNat n ->
   dnorm_ty (Γ,,tNat) P ->
   dnorm_tm Γ P[tZero..] hz ->
-  dnorm_tm Γ (elimSuccHypTy P) hs ->
-  dneu Γ P[n..] (tNatElim P hz hs n)
+  dnorm_tm Γ (elimSuccHypTy gp gq P) hs ->
+  dneu Γ P[n..] (tNatElim gp gq P hz hs n)
 | neuDeepEmptyElim {Γ P n} :
   dneu_red Γ tEmpty n ->
   dnorm_ty (Γ,,tEmpty) P ->
   dneu Γ P[n..] (tEmptyElim P n)
-| neuDeepFst {Γ n A B} :
-  dneu_red Γ (tSig A B) n ->
+| neuDeepFst {Γ gr n A B} :
+  dneu_red Γ (tSig gr A B) n ->
   dneu Γ A (tFst n)
-| neuDeepSnd {Γ n A B} :
-  dneu_red Γ (tSig A B) n ->
+| neuDeepSnd {Γ gr n A B} :
+  dneu_red Γ (tSig gr A B) n ->
   dneu Γ B[(tFst n)..] (tSnd n)
 | neuDeepIdElim {Γ A A' x x' P hr y y' n} :
   dneu_red Γ (tId A' x' y') n ->
@@ -105,18 +105,18 @@ with dnorm_ty : context -> term -> Type :=
 with dnf_ty : context -> term -> Type :=
 | typeDeepU {Γ} :
   dnf_ty Γ U
-| typeDeepPi {Γ A B} :
+| typeDeepPi {Γ gr A B} :
   dnorm_ty Γ A ->
   dnorm_ty (Γ,,A) B ->
-  dnf_ty Γ (tProd A B)
+  dnf_ty Γ (tProd gr A B)
 | typeDeepNat {Γ} :
   dnf_ty Γ tNat
 | typeDeepEmpty {Γ} :
   dnf_ty Γ tEmpty
-| typeDeepSig {Γ A B} :
+| typeDeepSig {Γ gr A B} :
   dnorm_ty Γ A ->
   dnorm_ty (Γ,,A) B ->
-  dnf_ty Γ (tSig A B)
+  dnf_ty Γ (tSig gr A B)
 | typeDeepId {Γ A x y} :
   dnorm_ty Γ A ->
   dnorm_tm Γ A x ->
