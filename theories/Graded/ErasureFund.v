@@ -57,6 +57,7 @@ Section Fund.
   Local Notation ext := (ext R decode).
   Local Notation arg := (arg R decode).
   Local Notation natrec_body := (natrec_body R decode).
+  Local Notation listrec_body := (listrec_body R decode).
 
   (** ** Wrappers around the properties of the relation, at level 1 *)
   Lemma I_det A P Q t v : I A P -> I A Q -> [Δ |-[de] t : A] -> P t v -> Q t v.
@@ -186,6 +187,81 @@ Section Fund.
       pose proof (Hfam2 _ PB2 (Hne m1 Hm1) HPB2) as HB2.
       replace (_[_][_]) with P[(tSucc m1)..] in HB2 by (now bsimpl).
       eapply I_det; [exact HB2|exact HQ'|exact Happ|exact H2].
+  Qed.
+
+  (** [listrec] on a related list: by induction on [RList]. *)
+  Lemma listrec_rel gp gq gr A P hn hc n c PA :
+    [Δ |-[de] A] -> [Δ,, tList A |-[de] P] -> [Δ |-[de] hn : P[(tNil A)..]] ->
+    [Δ |-[de] hc : elimConsHypTy gp gq gr A P] -> I A PA ->
+    (forall Q, I P[(tNil A)..] Q -> Q hn n) ->
+    (forall PH, I (elimConsHypTy gp gq gr A P) PH -> PH hc c) ->
+    forall l vl, RList PA l vl -> [Δ |-[de] l : tList A] ->
+    forall Q, I P[l..] Q ->
+      Q (tListElim gp gq gr A P hn hc l) (tlistrec n (listrec_body gp gq gr c) vl).
+  Proof.
+    intros HA HP Hn Hc HPA Hnrel Hcrel.
+    assert (Hne : forall l, [Δ |-[de] l : tList A] -> [Δ |-[de] tListElim gp gq gr A P hn hc l : P[l..]])
+      by (intros; now econstructor).
+    induction 1 as [l vl A' Hr Hv|l vl A' h tl vh vtl Hr Hv Hh Htlrel IH]; intros Hl Q HQ.
+    - assert (Hnil : [Δ |-[de] tNil A' : tList A]) by (eapply subject_reduction_raw; eassumption).
+      assert (Hc0 : [Δ |-[de] P[l..] ≅ P[(tNil A)..]]).
+      { eapply ty_conv_subst1; [|now eapply TypeRefl].
+        eapply TermTrans; [now eapply tm_conv_red|].
+        apply termGen' in Hnil as (? & [-> HA'] & Hconv).
+        pose proof (list_ty_inj Hconv) as HAA.
+        eapply TermNilCong; [exact HA|now eapply TypeSym|now eapply TypeRefl]. }
+      eapply I_exp with (t' := hn); [exact HQ|now apply Hne|..].
+      { etransitivity; [exact (redalg_listElim Hr)|]. apply redalg_one_step. constructor. }
+      eapply I_texp; [eapply I_conv; [exact HQ|exact Hc0]|exact Hn|..].
+      { eapply treds_trans; [exact (treds_listrec _ _ _ _ Hv)|]. apply treds_one, ts_lr_nil. }
+      apply Hnrel. eapply I_conv; [exact HQ|exact Hc0].
+    - assert (Hcons : [Δ |-[de] tCons A' h tl : tList A]) by (eapply subject_reduction_raw; eassumption).
+      destruct (cons_tm_inv _ _ _ _ _ Hcons) as [Hh' Htl].
+      assert (HAA : [Δ |-[de] A' ≅ A]).
+      { apply termGen' in Hcons as (? & [-> ? ? ?] & Hconv). exact (list_ty_inj Hconv). }
+      assert (Hc0 : [Δ |-[de] P[l..] ≅ P[(tCons A h tl)..]]).
+      { eapply ty_conv_subst1; [|now eapply TypeRefl].
+        eapply TermTrans; [now eapply tm_conv_red|].
+        eapply TermConsCong; [exact HA|now eapply TypeSym|now eapply TypeRefl|now eapply TermRefl|now eapply TermRefl]. }
+      pose proof (I_conv _ _ _ HQ Hc0) as HQ'.
+      assert (Hred : [tListElim gp gq gr A P hn hc l ⤳*
+                      tApp gr (tApp gq (tApp gp hc h) tl) (tListElim gp gq gr A P hn hc tl)]).
+      { etransitivity; [exact (redalg_listElim Hr)|]. apply redalg_one_step. constructor. }
+      assert (Happ : [Δ |-[de] tApp gr (tApp gq (tApp gp hc h) tl) (tListElim gp gq gr A P hn hc tl)
+                        : P[(tCons A h tl)..]]).
+      { eapply wfTermConv; [|exact Hc0]. eapply subject_reduction_raw; [exact Hred|exact (Hne l Hl)]. }
+      eapply I_exp; [exact HQ|now apply Hne|exact Hred|].
+      eapply I_texp; [exact HQ'|exact Happ|..].
+      { eapply treds_trans; [exact (treds_listrec _ _ _ _ Hv)|]. eapply tr_step; [apply ts_lr_cons|].
+        rewrite listrec_body_step. apply tr_refl. }
+      destruct (I_total (elimConsHypTy gp gq gr A P)) as [PH HPH]; [boundary|].
+      pose proof (Hcrel PH HPH) as H0.
+      unfold elimConsHypTy in HPH.
+      apply interp_pi_inv in HPH as (PA1 & PF1 & HA1 & Htot1 & Hfam1 & Hiff1).
+      apply Hiff1 in H0.
+      destruct (Htot1 h Hh') as [PB1 HPB1].
+      specialize (H0 h vh PB1 Hh' HPB1).
+      assert (H1 : PB1 (tApp gp hc h) (tapp c (arg gp vh))).
+      { apply H0. intros _. eapply I_det; [exact HPA|exact HA1|exact Hh'|exact Hh]. }
+      pose proof (Hfam1 h PB1 Hh' HPB1) as HB1. rewrite consHyp_inst1 in HB1.
+      apply interp_pi_inv in HB1 as (PA2 & PF2 & HA2 & Htot2 & Hfam2 & Hiff2).
+      apply Hiff2 in H1.
+      destruct (Htot2 tl Htl) as [PB2 HPB2].
+      specialize (H1 tl vtl PB2 Htl HPB2).
+      assert (H2 : PB2 (tApp gq (tApp gp hc h) tl) (tapp (tapp c (arg gp vh)) (arg gq vtl))).
+      { apply H1. intros _. eapply I_det; [constructor; exact HPA|exact HA2|exact Htl|exact Htlrel]. }
+      pose proof (Hfam2 tl PB2 Htl HPB2) as HB2. rewrite consHyp_inst2 in HB2.
+      apply interp_pi_inv in HB2 as (PA3 & PF3 & HA3 & Htot3 & Hfam3 & Hiff3).
+      apply Hiff3 in H2.
+      destruct (Htot3 _ (Hne tl Htl)) as [PB3 HPB3].
+      specialize (H2 _ (tlistrec n (listrec_body gp gq gr c) vtl) PB3 (Hne tl Htl) HPB3).
+      assert (H3 : PB3 (tApp gr (tApp gq (tApp gp hc h) tl) (tListElim gp gq gr A P hn hc tl))
+                       (tapp (tapp (tapp c (arg gp vh)) (arg gq vtl))
+                          (arg gr (tlistrec n (listrec_body gp gq gr c) vtl)))).
+      { apply H2. intros _. apply IH; [exact Htl|exact HA3]. }
+      pose proof (Hfam3 _ PB3 (Hne tl Htl) HPB3) as HB3.
+      rewrite shift_scons, instId'_term in HB3.
+      eapply I_det; [exact HB3|exact HQ'|exact Happ|exact H3].
   Qed.
 
   (** The motive of [J] at a scrutinee that reduces to [refl] is convertible to the
@@ -457,6 +533,45 @@ Section Fund.
         * exact HB.
         * intros _. exact Hb.
       + rewrite prodRecMotive_scons2'. eapply I_conv; [exact HP|now eapply TypeSym].
+    - (* List code *)
+      apply I_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* nil *)
+      cbn in HP |- *. apply interp_list_inv in HP as (PA & HA & HP). apply HP.
+      eapply rl_nil; [reflexivity|apply tr_refl].
+    - (* cons: the head is used once, so it is always related *)
+      apply gen_cons in Hu as (g & d & Hle & Hh & Htl).
+      cbn in HP |- *. apply interp_list_inv in HP as (PA & HA & HP). apply HP.
+      eapply rl_cons; [reflexivity|apply tr_refl| |].
+      + eapply IHTypingDecl1; [exact Hh|exact Hσ| |exact HA].
+        eapply good_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_l.
+      + eapply IHTypingDecl2; [exact Htl|exact Hσ| |cbn; constructor; exact HA].
+        eapply good_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_r.
+    - (* listrec: the scrutinee's grade [x] is at most [1], so it is not erased *)
+      apply gen_listelim in Hu as (g & d & e & c & x & Hle & HX & [Hcg Hcd] & Hn & Hc & Hl).
+      assert (HxE : inE R x = false) by (eapply nE_le; [apply (proj1 HX)|apply inE_one]).
+      assert (Hall : [Δ |-[de] (tListElim gp gq gr A P hn hc l)[σ] : P[l..][σ]])
+        by (tysubst ltac:(now econstructor)).
+      cbn in Hall. apply termGen' in Hall as (? & [_ HA' HP' Hn' Hc' Hl'] & _).
+      rewrite ext_listrec_subst.
+      change ((tListElim gp gq gr A P hn hc l)[σ]) with
+        (tListElim gp gq gr A[σ] P[up_term_term σ] hn[σ] hc[σ] l[σ]).
+      replace (P[l..][σ]) with (P[up_term_term σ][l[σ]..]) in HP by (now bsimpl).
+      destruct (I_total (tList A[σ])) as [PL HPL]; [boundary|].
+      pose proof (IHTypingDecl3 e Hl σ σ' Hσ) as IHl.
+      specialize (IHl ltac:(eapply good_mono; [|exact Hg]; intros z Hz;
+        eapply nE_le; [apply Hle|]; apply nE_add_l; now apply nE_mul) PL HPL).
+      apply interp_list_inv in HPL as (PA & HA & Hiff). apply Hiff in IHl.
+      eapply listrec_rel; [exact HA'|exact HP'|exact Hn'|exact Hc'|exact HA|..|exact IHl|exact Hl'|exact HP].
+      + intros Q HQ. eapply IHTypingDecl1; [exact Hn|exact Hσ| |].
+        * eapply good_mono; [|exact Hg]. intros z Hz.
+          eapply nE_le; [apply Hle|]. apply nE_add_r. eapply nE_le; [apply Hcg|exact Hz].
+        * replace (P[(tNil A)..][σ]) with (P[up_term_term σ][(tNil A[σ])..]) by (now bsimpl). exact HQ.
+      + intros PH HPH. eapply IHTypingDecl2; [exact Hc|exact Hσ| |].
+        * eapply good_mono; [|exact Hg]. intros z Hz.
+          eapply nE_le; [apply Hle|]. apply nE_add_r. eapply nE_le; [apply Hcd|]. now apply nE_add_l.
+        * rewrite elimConsHypTy_subst. exact HPH.
     - (* conversion *)
       eapply IHTypingDecl; [exact Hu|exact Hσ|exact Hg|].
       eapply I_conv; [exact HP|]. eapply TypeSym.
