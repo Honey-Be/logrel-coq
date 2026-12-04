@@ -455,7 +455,7 @@ Section Transitivity.
         now subst.
     - intros * ? IHm ? IHt ? ? ? * ? Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
-      eapply IHm in H7 as [? []%prod_ty_inj] ; tea.
+      match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => eapply IHm in H as [? []%prod_ty_inj] end; tea.
       split.
       + econstructor ; tea.
         now eapply IHt.
@@ -465,7 +465,7 @@ Section Transitivity.
         now symmetry.
     - intros * ? IHn ? IHP ? IHz ? IHs ? ? ? * ? Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
-      eapply IHn in H11 as [? _] ; tea.
+      match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => eapply IHn in H as [? _] end; tea.
       split.
       + econstructor ; tea.
         * eapply IHP ; tea.
@@ -488,7 +488,7 @@ Section Transitivity.
         eapply IHP.
     - intros * ? IHe ? IHP ? ? ? ? * ? Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
-      eapply IHe in H7 as [? _] ; tea.
+      match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => eapply IHe in H as [? _] end; tea.
       split.
       + econstructor ; tea.
         eapply IHP ; tea.
@@ -625,6 +625,7 @@ Section Transitivity.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try match goal with H : isPosType _ |- _ => destruct H end.
       all: try solve [now unshelve eapply ty_conv_inj in h ; [econstructor | econstructor | cbn in *]].
+      pose proof (prod_ty_inj_grade _ _ _ _ _ h); subst.
       eapply prod_ty_inj in h as [].
       econstructor ; tea.
       eapply IH ; tea.
@@ -653,6 +654,7 @@ Section Transitivity.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try match goal with H : isPosType _ |- _ => destruct H end.
       all: try solve [now unshelve eapply ty_conv_inj in h ; [econstructor | econstructor | cbn in *]].
+      pose proof (sig_ty_inj_grade _ _ _ _ _ h); subst.
       eapply sig_ty_inj in h as [].
       econstructor ; tea.
       1: eapply ihFst ; tea; now econstructor.
