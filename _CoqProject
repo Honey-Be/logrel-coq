@@ -87,6 +87,7 @@ theories/Validity/Introductions/SimpleArr.v
 theories/Validity/Introductions/Nat.v
 theories/Validity/Introductions/Empty.v
 theories/Validity/Introductions/Sigma.v
+theories/Validity/Introductions/SigmaW.v
 theories/Validity/Introductions/Id.v
 
 theories/Fundamental.v

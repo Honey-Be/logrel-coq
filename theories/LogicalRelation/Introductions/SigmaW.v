@@ -101,6 +101,32 @@ Proof.
   - eapply ty_conv; [tea| exact (escapeEq RBa)].
 Qed.
 
+(** The same, with the conversions of the annotations given by reducibility. *)
+Lemma pairWCongRedSem {Γ gr A A' B B' A1 B1 A2 B2 a a' b b' l}
+  (RΣ0 : [Γ ||-<l> tSigW gr A B ≅ tSigW gr A' B'])
+  (RΣ1 : [Γ ||-<l> tSigW gr A B ≅ tSigW gr A1 B1])
+  (RΣ2 : [Γ ||-<l> tSigW gr A B ≅ tSigW gr A2 B2])
+  (RA : [Γ ||-<l> A ≅ A'])
+  (RBa : [Γ ||-<l> B[a..] ≅ B'[a'..] ])
+  (Ra : [Γ ||-<l> a ≅ a' : A | RA])
+  (Rb : [Γ ||-<l> b ≅ b' : _ | RBa ]) :
+  [Γ ||-<l> tPairW gr A1 B1 a b ≅ tPairW gr A2 B2 a' b' : _ | LRSigW' (normRedΣw RΣ0)].
+Proof.
+  assert (wfΓ : [|-Γ]) by (escape; gtyping).
+  pose proof (RA1 := redΣwdom RΣ1); pose proof (RA2 := redΣwdom RΣ2).
+  pose proof (wtB1 := escape (symmetry (instKripkeFamConv wfΓ (normRedΣw RΣ1).(PolyRed.posRed)))).
+  pose proof (wtB2 := escape (symmetry (instKripkeFamConv wfΓ (normRedΣw RΣ2).(PolyRed.posRed)))).
+  assert (Ra1 : [RA1 | Γ ||- a ≅ a : _]) by (eapply irrLR, lrefl; exact Ra).
+  assert (Ra2 : [RA2 | Γ ||- a ≅ a' : _]) by (eapply irrLR; exact Ra).
+  pose proof (RB1 := redΣwcodfst RΣ1 Ra1); pose proof (RB2 := redΣwcodfst RΣ2 Ra2).
+  pose proof (eA1 := escapeEq RA1); pose proof (eA2 := escapeEq RA2).
+  pose proof (eB1 := escapeEq RB1); pose proof (eB2 := escapeEq RB2).
+  pose proof (e1 := escapeEq RΣ1); pose proof (e2 := escapeEq RΣ2).
+  pose proof (Rb' := Rb); pose proof (Ra' := Ra); escape.
+  unshelve eapply (pairWCongRed' RΣ0 _ _ _ _ e1 e2 _ _ _ _ RA RBa Ra Rb); tea.
+  all: eapply ty_conv; tea.
+Qed.
+
 (** [prodrec] on related whnfs of a weak Σ type. *)
 Section ProdRec.
   Context {Γ l} {r gr : grade} {A A' B B' C C' u u'}
