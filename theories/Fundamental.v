@@ -2,7 +2,7 @@
 From LogRel Require Import Utils Syntax.All GenericTyping DeclarativeTyping LogicalRelation.
 From LogRel.LogicalRelation Require Import Properties.
 From LogRel.Validity Require Import Validity Irrelevance Properties ValidityTactics.
-From LogRel.Validity.Introductions Require Import Application Universe Pi Lambda Var Nat Empty SimpleArr Sigma Id SigmaW.
+From LogRel.Validity.Introductions Require Import Application Universe Pi Lambda Var Nat Empty SimpleArr Sigma Id SigmaW List.
 
 Set Primitive Projections.
 Set Universe Polymorphism.
@@ -860,6 +860,153 @@ Section Fundamental.
     econstructor; exact (prodRecBetaValid (r:=r) VΓ VA VB' VC' VΣ0' Va' Vb' Vu').
   Qed.
 
+  (** Lists (graded fork, stage I4) *)
+
+  Lemma FundTyList : forall (Γ : context) (A : term), FundTy Γ A -> FundTy Γ (tList A).
+  Proof.
+    intros * [VΓ VA]; unshelve econstructor; [exact VΓ|]; exact (ListValid VΓ VA).
+  Qed.
+
+  Lemma FundTmList : forall (Γ : context) (A : term), FundTm Γ U A -> FundTm Γ U (tList A).
+  Proof.
+    intros * [VΓ ? VAU]; unshelve econstructor; [exact VΓ| exact (UValid VΓ)|].
+    eapply ListValidU; irrValid.
+  Qed.
+
+  Lemma FundTmNil : forall (Γ : context) (A : term), FundTy Γ A -> FundTm Γ (tList A) (tNil A).
+  Proof.
+    intros * [VΓ VA]; unshelve econstructor; [exact VΓ| exact (ListValid VΓ VA)|].
+    exact (nilValid VΓ VA VA VA).
+  Qed.
+
+  Lemma FundTmCons : forall (Γ : context) (A hd tl : term),
+    FundTy Γ A -> FundTm Γ A hd -> FundTm Γ (tList A) tl -> FundTm Γ (tList A) (tCons A hd tl).
+  Proof.
+    intros * [VΓ VA] [?? Vhd] [?? Vtl].
+    assert (Vhd' : [Γ ||-v<one> hd : A | VΓ | VA]) by irrValid.
+    assert (Vtl' : [Γ ||-v<one> tl : tList A | VΓ | ListValid VΓ VA]) by irrValid.
+    unshelve econstructor; [exact VΓ| exact (ListValid VΓ VA)|].
+    exact (consValid VΓ VA VA VA Vhd' Vtl').
+  Qed.
+
+  Lemma FundTmListElim : forall (Γ : context) (gp gq gr : grade) (A P hn hc l : term),
+    FundTy Γ A ->
+    FundTy (Γ,, tList A) P ->
+    FundTm Γ P[(tNil A)..] hn ->
+    FundTm Γ (elimConsHypTy gp gq gr A P) hc ->
+    FundTm Γ (tList A) l ->
+    FundTm Γ P[l..] (tListElim gp gq gr A P hn hc l).
+  Proof.
+    intros * [VΓ VA] [? VP0] [?? Vhn0] [?? Vhc0] [?? Vl0].
+    pose (VL := ListValid VΓ VA).
+    assert (VP : [Γ,, tList A ||-v<one> P | validSnoc VΓ VL]) by irrValid.
+    assert (Vl : [Γ ||-v<one> l : tList A | VΓ | VL]) by irrValid.
+    assert (Vhn : [Γ ||-v<one> hn : P[(tNil A)..] | VΓ | substS VP (nilValidL VΓ VA)]) by irrValid.
+    assert (Vhc : [Γ ||-v<one> hc : _ | VΓ | elimConsHypTyValid VΓ VA VP (gp:=gp) (gq:=gq) (gr:=gr)]) by irrValid.
+    unshelve econstructor; [exact VΓ| exact (substS VP Vl)|].
+    exact (listElimCongValid VΓ VA VP Vhn Vhc Vl).
+  Qed.
+
+  Lemma FundTyEqList : forall (Γ : context) (A A' : term),
+    FundTyEq Γ A A' -> FundTyEq Γ (tList A) (tList A').
+  Proof.
+    intros * [VΓ VA]; unshelve econstructor; [exact VΓ|]; exact (ListValid VΓ VA).
+  Qed.
+
+  Lemma FundTmEqListCong : forall (Γ : context) (A A' : term),
+    FundTmEq Γ U A A' -> FundTmEq Γ U (tList A) (tList A').
+  Proof.
+    intros * [VΓ ? VAU]; unshelve econstructor; [exact VΓ| exact (UValid VΓ)|].
+    eapply ListValidU; irrValid.
+  Qed.
+
+  Lemma FundTmEqNilCong : forall (Γ : context) (A A' A'' : term),
+    FundTy Γ A -> FundTyEq Γ A A' -> FundTyEq Γ A A'' ->
+    FundTmEq Γ (tList A) (tNil A') (tNil A'').
+  Proof.
+    intros * [VΓ VA] [? VA'] [? VA''].
+    unshelve econstructor; [exact VΓ| exact (ListValid VΓ VA)|].
+    eapply nilValid; irrValid.
+  Qed.
+
+  Lemma FundTmEqConsCong : forall (Γ : context) (A A' A'' hd hd' tl tl' : term),
+    FundTy Γ A -> FundTyEq Γ A A' -> FundTyEq Γ A A'' ->
+    FundTmEq Γ A hd hd' -> FundTmEq Γ (tList A) tl tl' ->
+    FundTmEq Γ (tList A) (tCons A' hd tl) (tCons A'' hd' tl').
+  Proof.
+    intros * [VΓ VA] [? VA'] [? VA''] [?? Vhd] [?? Vtl].
+    assert (Vhd' : [Γ ||-v<one> hd ≅ hd' : A | VΓ | VA]) by irrValid.
+    assert (Vtl' : [Γ ||-v<one> tl ≅ tl' : tList A | VΓ | ListValid VΓ VA]) by irrValid.
+    unshelve econstructor; [exact VΓ| exact (ListValid VΓ VA)|].
+    eapply consValid; [..|exact Vhd'|exact Vtl']; irrValid.
+  Qed.
+
+  Lemma FundTmEqListElimCong : forall (Γ : context) (gp gq gr : grade) (A A' P P' hn hn' hc hc' l l' : term),
+    FundTy Γ A ->
+    FundTyEq Γ A A' ->
+    FundTyEq (Γ,, tList A) P P' ->
+    FundTmEq Γ P[(tNil A)..] hn hn' ->
+    FundTmEq Γ (elimConsHypTy gp gq gr A P) hc hc' ->
+    FundTmEq Γ (tList A) l l' ->
+    FundTmEq Γ P[l..] (tListElim gp gq gr A P hn hc l) (tListElim gp gq gr A' P' hn' hc' l').
+  Proof.
+    intros * [VΓ VA0] [? VAA'] [? VPP'] [?? Vhn0] [?? Vhc0] [?? Vl0].
+    assert (VAc : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    pose (VL := ListValid VΓ VAc).
+    assert (VP : [Γ,, tList A ||-v<one> P ≅ P' | validSnoc VΓ VL]) by irrValid.
+    assert (Vl : [Γ ||-v<one> l ≅ l' : tList A | VΓ | VL]) by irrValid.
+    assert (Vhn : [Γ ||-v<one> hn ≅ hn' : P[(tNil A)..] | VΓ | substS VP (nilValidL VΓ VAc)]) by irrValid.
+    assert (Vhc : [Γ ||-v<one> hc ≅ hc' : _ | VΓ | elimConsHypTyValid VΓ VAc VP (gp:=gp) (gq:=gq) (gr:=gr)]) by irrValid.
+    pose proof (Velim := listElimCongValid VΓ VAc VP Vhn Vhc Vl).
+    pose proof (VPl := substS VP Vl).
+    unshelve econstructor; [exact VΓ| irrValid |].
+    eapply irrValidTm; [|exact Velim]; irrValid.
+    Unshelve. all: first [exact one | irrValid].
+  Qed.
+
+  Lemma FundTmEqListElimNil : forall (Γ : context) (gp gq gr : grade) (A P hn hc A' : term),
+    FundTy Γ A ->
+    FundTy (Γ,, tList A) P ->
+    FundTm Γ P[(tNil A)..] hn ->
+    FundTm Γ (elimConsHypTy gp gq gr A P) hc ->
+    FundTy Γ A' ->
+    FundTyEq Γ A A' ->
+    FundTmEq Γ P[(tNil A')..] (tListElim gp gq gr A P hn hc (tNil A')) hn.
+  Proof.
+    intros * [VΓ VA] [? VP0] [?? Vhn0] [?? Vhc0] _ [? VAA'].
+    pose (VL := ListValid VΓ VA).
+    assert (VP : [Γ,, tList A ||-v<one> P | validSnoc VΓ VL]) by irrValid.
+    assert (Vhn : [Γ ||-v<one> hn : P[(tNil A)..] | VΓ | substS VP (nilValidL VΓ VA)]) by irrValid.
+    assert (Vhc : [Γ ||-v<one> hc : _ | VΓ | elimConsHypTyValid VΓ VA VP (gp:=gp) (gq:=gq) (gr:=gr)]) by irrValid.
+    assert (VAX : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    unshelve econstructor; [exact VΓ| exact (substS VP (nilValid VΓ VA VAX VAX))|].
+    exact (listElimNilValid VΓ VA VP Vhn Vhc VAX).
+  Qed.
+
+  Lemma FundTmEqListElimCons : forall (Γ : context) (gp gq gr : grade) (A P hn hc A' hd tl : term),
+    FundTy Γ A ->
+    FundTy (Γ,, tList A) P ->
+    FundTm Γ P[(tNil A)..] hn ->
+    FundTm Γ (elimConsHypTy gp gq gr A P) hc ->
+    FundTy Γ A' ->
+    FundTyEq Γ A A' ->
+    FundTm Γ A hd ->
+    FundTm Γ (tList A) tl ->
+    FundTmEq Γ P[(tCons A' hd tl)..] (tListElim gp gq gr A P hn hc (tCons A' hd tl))
+      (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl)).
+  Proof.
+    intros * [VΓ VA] [? VP0] [?? Vhn0] [?? Vhc0] _ [? VAA'] [?? Vhd0] [?? Vtl0].
+    pose (VL := ListValid VΓ VA).
+    assert (VP : [Γ,, tList A ||-v<one> P | validSnoc VΓ VL]) by irrValid.
+    assert (Vhn : [Γ ||-v<one> hn : P[(tNil A)..] | VΓ | substS VP (nilValidL VΓ VA)]) by irrValid.
+    assert (Vhc : [Γ ||-v<one> hc : _ | VΓ | elimConsHypTyValid VΓ VA VP (gp:=gp) (gq:=gq) (gr:=gr)]) by irrValid.
+    assert (VAX : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    assert (Vhd : [Γ ||-v<one> hd : A | VΓ | VA]) by irrValid.
+    assert (Vtl : [Γ ||-v<one> tl : tList A | VΓ | VL]) by irrValid.
+    unshelve econstructor; [exact VΓ| exact (substS VP (consValid VΓ VA VAX VAX Vhd Vtl))|].
+    exact (listElimConsValid VΓ VA VP Vhn Vhc VAX Vhd Vtl).
+  Qed.
+
 
 Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) Γ)
     × (forall (Γ : context) (A : term), [Γ |-[ de ] A] -> FundTy (ta := ta) Γ A)
@@ -877,6 +1024,7 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTySig.
   + intros; now apply FundTyId.
   + intros; now apply FundTySigW.
+  + intros; now apply FundTyList.
   + intros; now apply FundTyUniv.
   + intros; now apply FundTmVar.
   + intros; now apply FundTmProd.
@@ -898,11 +1046,16 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTmSigW.
   + intros; now apply FundTmPairW.
   + intros; now eapply FundTmProdRec.
+  + intros; now apply FundTmList.
+  + intros; now apply FundTmNil.
+  + intros; now apply FundTmCons.
+  + intros; now apply FundTmListElim.
   + intros; now eapply FundTmConv.
   + intros; now apply FundTyEqPiCong.
   + intros; now apply FundTyEqSigCong.
   + intros; now eapply FundTyEqId.
   + intros; now apply FundTyEqSigWCong.
+  + intros; now apply FundTyEqList.
   + intros; now apply FundTyEqRefl.
   + intros; now apply FundTyEqUniv.
   + intros; now apply FundTyEqSym.
@@ -932,6 +1085,12 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTmEqPairWCong.
   + intros; now eapply FundTmEqProdRecCong.
   + intros Γ r gr A B C A' B' a b u **; eapply (FundTmEqProdRecBeta Γ r gr A B C A' B' a b u); tea.
+  + intros; now apply FundTmEqListCong.
+  + intros; now apply FundTmEqNilCong.
+  + intros; now apply FundTmEqConsCong.
+  + intros; now apply FundTmEqListElimCong.
+  + intros; now apply FundTmEqListElimNil.
+  + intros; now apply FundTmEqListElimCons.
   + intros; now apply FundTmEqRefl.
   + intros; now eapply FundTmEqConv.
   + intros; now apply FundTmEqSym.
