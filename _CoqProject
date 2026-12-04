@@ -122,6 +122,9 @@ theories/Graded/Five.v
 theories/Graded/IntExt.v
 theories/Graded/IntRT.v
 theories/Graded/Frac.v
+theories/Graded/NrGen.v
+theories/Graded/NrGenInst.v
+theories/Graded/NrGenRT.v
 theories/Graded/Usage.v
 theories/Graded/UsageSR.v
 theories/Graded/Target.v
