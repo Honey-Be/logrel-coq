@@ -259,6 +259,78 @@ Section Transitivity.
 
   End transΣ.
 
+  Section transΣw.
+    Context (ΣAB : [Γ ||-Σw<l1> A ≅ B]) (ΣBC : [Γ ||-Σw<l2> B ≅ C])
+      (ihdom : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) l2 C (RBC : [Δ ||-< l2 > (ParamRedTy.domR ΣAB)⟨ρ⟩ ≅ C]),
+        trans (PolyRed.shpRed ΣAB ρ h) RBC)
+      (ihcod : forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ])
+        (ha : [PolyRed.shpRed ΣAB ρ h | Δ ||- a ≅ b: _]) l2 C
+        (RBC : [Δ ||-< l2 > (ParamRedTy.codR ΣAB) [b .: ρ >> tRel] ≅ C]),
+        trans (PolyRed.posRed ΣAB ρ h ha) RBC)
+      (eqdom : ParamRedTy.domL ΣBC = ParamRedTy.domR ΣAB)
+      (eqcod : ParamRedTy.codL ΣBC = ParamRedTy.codR ΣAB)
+      (eqgrd : ParamRedTy.grd ΣBC = ParamRedTy.grd ΣAB).
+
+    Let eqΣw : outTyL ΣBC = outTyR ΣAB.
+    Proof. cbn; now rewrite eqdom, eqcod, eqgrd. Qed.
+
+    Definition transΣw : [Γ ||-Σw<l1> A ≅ C].
+    Proof.
+      destruct ΣAB as [?????? redR1], ΣBC as [????? redL2 redR2]; cbn in *.
+      rewrite eqgrd in redR2.
+      econstructor; tea; cbn in *; subst.
+      1,2: now etransitivity.
+      now eapply transPolyRed.
+    Defined.
+
+    Definition transSigWPropEq {t u v} :
+      SigWPropEq ΣAB t u -> SigWPropEq ΣBC u v -> SigWPropEq transΣw t v.
+    Proof.
+      pose proof (ParamRedTy.eq ΣAB) as eqAB.
+      intros [?????????????????? rfst rsnd|?? [?? conv]].
+      - intros ruv; inversion ruv as [?????????????????? rfst' rsnd' | ?? [?? whr%convneu_whne]]; subst.
+        2: inversion whr.
+        cbn in *; rewrite eqgrd.
+        pairw_req; tea.
+        + intros; cbn in *; destruct ΣAB; cbn in *; subst; cbn.
+          unshelve (eapply irrLR, ihdom; [eapply rfst|]).
+          5: now unshelve apply rfst'.
+          tea.
+        + cbn in *; etransitivity; [exact eqAB|].
+          pose proof eqΣw as e; cbn in e; rewrite <- e; rewrite <- eqgrd at 1; assumption.
+        + intros; cbn in *; destruct ΣAB; cbn in *; subst; cbn.
+          unshelve (eapply irrLR, ihcod; [eapply rsnd|]).
+          4: eapply PolyRed.posRed, rfst'.
+          1: tea.
+          eapply (symLR _).(symRedTm), irrLR, (symLR _).(symRedTm).
+          eapply rsnd'.
+          Unshelve. all: tea.
+      - intros ruv; inversion ruv as [|?? []]; subst.
+        1: symmetry in conv; eapply convneu_whne in conv; inversion conv.
+        pose proof eqΣw as e; cbn in e.
+        constructor; constructor; tea.
+        1: eapply ty_conv; tea; cbn; rewrite e; now symmetry.
+        etransitivity; tea; eapply convneu_conv; tea; cbn; rewrite e; now symmetry.
+    Qed.
+
+    Definition transSigWRedTmEq {t u v} :
+      SigWRedTmEq ΣAB t u -> SigWRedTmEq ΣBC u v -> SigWRedTmEq transΣw t v.
+    Proof.
+      intros rtu ruv; pose proof (whredtm_det (whredtmR rtu) (whredtmL ruv)).
+      pose proof (ParamRedTy.eq ΣAB) as eqAB.
+      destruct rtu, ruv; cbn in *; subst; econstructor.
+      + tea.
+      + eapply redtmwf_conv; tea; pose proof eqΣw as e; cbn in e; rewrite e; now symmetry.
+      + etransitivity; tea; eapply convtm_conv; tea.
+        pose proof eqΣw as e; cbn in e; rewrite e; now symmetry.
+      + now eapply transSigWPropEq.
+    Qed.
+
+    Definition transLRΣw : trans (LRSigW' ΣAB) (LRSigW' ΣBC).
+    Proof. exists (LRSigW' transΣw). intros; now eapply transSigWRedTmEq. Qed.
+
+  End transΣw.
+
   Section transId.
   Context (IAB : [Γ ||-Id<l1> A ≅ B]) (IBC : [Γ ||-Id<l2> B ≅ C])
     (ihty: forall l2 C (RBC : [Γ ||-< l2 > IdRedTy.tyR IAB ≅ C]), trans (IdRedTy.tyRed IAB) RBC)
@@ -395,6 +467,7 @@ Section Transitivity.
     - intros ΣAB ? ihdom ihcod ??? [ΣBC []]; cbn in *; subst; eapply transLRΣ; eauto.
     - intros IAB ihty ???? [IBC []]; cbn in *; subst.
       eapply transLRId; eauto.
+    - intros ΣAB ? ihdom ihcod ??? [ΣBC []]; cbn in *; subst; eapply transLRΣw; eauto.
   Qed.
 
   Theorem transLR0@{i j k l i' j' k' l' v}  {Γ l2 A B C} (RAB : [Γ ||-<zero> A ≅ B]) (RBC : [Γ ||-<l2> B ≅ C]) :
