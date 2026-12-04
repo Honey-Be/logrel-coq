@@ -89,18 +89,18 @@ Section SigTmValidity.
   Defined.
   End Lemmas.
 
-  Context {Γ Γ' F  F' G  G'} {VΓ : [||-v Γ ≅ Γ']}
+  Context {Γ Γ' F  F' G  G'} {gr : grade} {VΓ : [||-v Γ ≅ Γ']}
     {VF : [ Γ ||-v< one > F ≅ F' | VΓ ]}
     {VU : [ Γ ,, F ||-v< one > U | validSnoc VΓ VF ]}
     (VFU : [ Γ ||-v< one > F ≅ F' : U | VΓ | UValid VΓ ])
     (VGU : [ Γ ,, F ||-v< one > G ≅ G' : U | validSnoc VΓ VF | VU ]).
 
-  Lemma SigRedU {gr Δ σ σ'} (tΔ : [ |-[ ta ] Δ]) (Vσ : [VΓ | Δ ||-v σ ≅ σ' : _ | tΔ])
+  Lemma SigRedU {Δ σ σ'} (tΔ : [ |-[ ta ] Δ]) (Vσ : [VΓ | Δ ||-v σ ≅ σ' : _ | tΔ])
     : [ Δ ||-< one > (tSig gr F G)[σ] ≅ (tSig gr F' G')[σ'] : U | validTyExt (UValid VΓ) tΔ Vσ ].
   Proof.
-    set (RΣ := SigURedTm VU VFU VGU tΔ Vσ).
+    set (RΣ := SigURedTm (gr:=gr) VU VFU VGU tΔ Vσ).
     pose (v := validSnoc VΓ (urefl VF)).
-    unshelve epose (RΣ' := @SigURedTm _ _ F' F' G' G' _ _ _ _ _ _ _ _ _ (urefl Vσ)).
+    unshelve epose (RΣ' := @SigURedTm _ _ F' F' G' G' _ _ _ _ _ gr _ _ _ _ (urefl Vσ)).
     1-4: ltac2:(Control.enter irrValid).
     unshelve eexists RΣ RΣ'.
     - cbn; instValid Vσ; instValid (liftSubst' VF Vσ); escape; cbn in *; gtyping.
@@ -109,7 +109,7 @@ Section SigTmValidity.
       eapply UValid.
   Qed.
 
-  Lemma SigValidU {gr} : [ Γ ||-v< one > tSig gr F G ≅ tSig gr F' G' : U | VΓ | UValid VΓ ].
+  Lemma SigValidU : [ Γ ||-v< one > tSig gr F G ≅ tSig gr F' G' : U | VΓ | UValid VΓ ].
   Proof. econstructor; intros Δ tΔ  σ σ' Vσσ'; eapply SigRedU. Qed.
 
 End SigTmValidity.
@@ -118,10 +118,10 @@ End SigTmValidity.
 Section ProjRed.
   Context `{GenericTypingProperties}.
 
-  Context {l Γ Γ' F F' G G' } (VΓ : [||-v Γ ≅ Γ'])
+  Context {l Γ Γ' F F' G G' } {gr : grade} (VΓ : [||-v Γ ≅ Γ'])
     (VF : [Γ ||-v< l > F ≅ F' | VΓ ])
     (VG : [Γ ,, F ||-v< l > G ≅ G' | validSnoc VΓ VF])
-    (VΣ := SigValid VΓ VF VG).
+    (VΣ := SigValid (gr:=gr) VΓ VF VG).
 
   Lemma fstValid {p p'} (Vp : [Γ ||-v<l> p ≅ p' : _ | VΓ | VΣ]):
     [Γ ||-v<l> tFst p ≅ tFst p' : _ | VΓ | VF].
@@ -167,7 +167,7 @@ Section PairRed.
     (VΓ : [||-v Γ ≅ Γ'])
     (VA : [ Γ ||-v<l> A | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B | validSnoc VΓ VA])
-    (VΣ := SigValid VΓ VA VB)
+    (VΣ := SigValid (gr:=gr) VΓ VA VB)
     (Va : [Γ ||-v<l> a : A | VΓ | VA])
     (VBa := substS VB Va)
     (Vb : [Γ ||-v<l> b : B[a..] | VΓ | VBa]) :
@@ -184,11 +184,11 @@ Section PairRed.
     (VΓ : [||-v Γ ≅ Γ'])
     (VA : [ Γ ||-v<l> A | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B | validSnoc VΓ VA])
-    (VΣ := SigValid VΓ VA VB)
+    (VΣ := SigValid (gr:=gr) VΓ VA VB)
     (Va : [Γ ||-v<l> a : A | VΓ | VA])
     (VBa := substS VB Va)
     (Vb : [Γ ||-v<l> b : B[a..] | VΓ | VBa])
-    (Vfstall := pairFstValid VΓ VA VB Va Vb)
+    (Vfstall := pairFstValid (gr:=gr) VΓ VA VB Va Vb)
     (VBfst := substS VB Vfstall) :
     [Γ ||-v<l> tSnd (tPair gr A B a b) ≅ b : _ | VΓ | VBfst].
   Proof.
@@ -206,7 +206,7 @@ Section PairRed.
     (VΓ : [||-v Γ ≅ Γ'])
     (VA : [ Γ ||-v<l> A ≅ A' | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B ≅ B' | validSnoc VΓ VA])
-    (VΣ := SigValid VΓ VA VB)
+    (VΣ := SigValid (gr:=gr) VΓ VA VB)
     (Va : [Γ ||-v<l> a ≅ a' : A | VΓ | VA])
     (VBa := substS VB Va)
     (Vb : [Γ ||-v<l> b ≅ b' : B[a..] | VΓ | VBa]) :
@@ -226,18 +226,18 @@ Section PairRed.
     (VΓ : [||-v Γ ≅ Γ'])
     (VA : [ Γ ||-v<l> A ≅ A' | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B ≅ B' | validSnoc VΓ VA])
-    (VΣ := SigValid VΓ VA VB)
+    (VΣ := SigValid (gr:=gr) VΓ VA VB)
     (Va : [Γ ||-v<l> a ≅ a' : A | VΓ | VA])
     (VBa := substS VB Va)
     (Vb : [Γ ||-v<l> b ≅ b' : B[a..] | VΓ | VBa]) :
     [Γ ||-v<l> tPair gr A B a b : _ | VΓ | VΣ].
   Proof. now eapply lrefl, pairCongValid. Qed.
 
-  Lemma sigEtaEqValid {Γ A B p p' l}
+  Lemma sigEtaEqValid {Γ gr A B p p' l}
     (VΓ : [||-v Γ])
     (VA : [ Γ ||-v<l> A | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B | validSnoc VΓ VA])
-    (VΣ := SigValid VΓ VA VB)
+    (VΣ := SigValid (gr:=gr) VΓ VA VB)
     (Vp : [Γ ||-v<l> p : _ | VΓ | VΣ])
     (Vp' : [Γ ||-v<l> p' : _ | VΓ | VΣ])
     (Vfstpp' : [Γ ||-v<l> tFst p ≅ tFst p' : _ | VΓ | VA])
@@ -266,15 +266,15 @@ Section PairRed.
     (VΓ : [||-v Γ])
     (VA : [ Γ ||-v<l> A | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B | validSnoc VΓ VA])
-    (VΣ := SigValid VΓ VA VB)
+    (VΣ := SigValid (gr:=gr) VΓ VA VB)
     (Vp : [Γ ||-v<l> p : _ | VΓ | VΣ]) :
     [Γ ||-v<l> tPair gr A B (tFst p) (tSnd p) ≅ p : _ | VΓ | VΣ].
   Proof.
     pose (Vfst := fstValid _ _ _ Vp).
     pose (Vsnd := sndValid _ _ _ Vp).
-    pose proof (pairFstValid _ _ _ Vfst Vsnd).
-    pose proof (pairSndValid _ _ _ Vfst Vsnd).
-    pose proof (pairValid _ _ _ Vfst Vsnd).
+    pose proof (pairFstValid (gr:=gr) _ _ _ Vfst Vsnd).
+    pose proof (pairSndValid (gr:=gr) _ _ _ Vfst Vsnd).
+    pose proof (pairValid (gr:=gr) _ _ _ Vfst Vsnd).
     unshelve eapply sigEtaEqValid; tea.
     cbn in * ; irrValid.
   Qed.
