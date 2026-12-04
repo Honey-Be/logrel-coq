@@ -133,126 +133,145 @@ Section TypeConstructors.
     now symmetry.
   Qed.
 
-  Corollary prod_ty_inj Γ A B  A' B' :
-    [Γ |- tProd A B ≅ tProd A' B'] ->
+  Corollary prod_ty_inj {gr gr'} Γ A B  A' B' :
+    [Γ |- tProd gr A B ≅ tProd gr' A' B'] ->
     [Γ |- A' ≅ A] × [Γ,, A' |- B ≅ B'].
   Proof.
     intros Hty.
     unshelve eapply ty_conv_inj in Hty.
     1-2: constructor.
-    now eassumption.
+    destruct Hty; now split.
   Qed.
 
-  Corollary conv_prod_l Γ A B T :
+  Corollary prod_ty_inj_grade {gr gr'} Γ A B  A' B' :
+    [Γ |- tProd gr A B ≅ tProd gr' A' B'] -> gr' = gr.
+  Proof.
+    intros Hty.
+    unshelve eapply ty_conv_inj in Hty.
+    1-2: constructor.
+    now destruct Hty.
+  Qed.
+
+  Corollary conv_prod_l {gr} Γ A B T :
     isType T ->
-    [Γ |- tProd A B ≅ T] ->
-    ∑ A' B', [× T = tProd A' B', [Γ |- A' ≅ A] & [Γ,, A' |- B ≅ B']].
+    [Γ |- tProd gr A B ≅ T] ->
+    ∑ A' B', [× T = tProd gr A' B', [Γ |- A' ≅ A] & [Γ,, A' |- B ≅ B']].
   Proof.
     unshelve eintros nfT [? Hconv%ty_conv_inj]%dup.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     eauto.
   Qed.
 
-  Corollary red_compl_prod_l Γ A B T :
-    [Γ |- tProd A B ≅ T] ->
-    ∑ A' B', [× [Γ |- T ⤳* tProd A' B'], [Γ |- A' ≅ A] & [Γ,, A' |- B ≅ B']].
+  Corollary red_compl_prod_l {gr} Γ A B T :
+    [Γ |- tProd gr A B ≅ T] ->
+    ∑ A' B', [× [Γ |- T ⤳* tProd gr A' B'], [Γ |- A' ≅ A] & [Γ,, A' |- B ≅ B']].
   Proof.
     intros [? [T' [? nfT]]%red_ty_complete_l]%dup.
     2: now gen_typing.
-    assert [Γ |- tProd A B ≅ T'] as Hconv by 
+    assert [Γ |- tProd gr A B ≅ T'] as Hconv by 
       (etransitivity ; [eassumption|now eapply RedConvTyC]).
     unshelve eapply ty_conv_inj in Hconv.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     do 2 eexists ; split.
     all: eassumption.
   Qed.
 
-  Corollary conv_prod_r Γ A B T :
+  Corollary conv_prod_r {gr} Γ A B T :
     isType T ->
-    [Γ |- T ≅ tProd A B] ->
-    ∑ A' B', [× T = tProd A' B', [Γ |- A ≅ A'] & [Γ,, A |- B' ≅ B]].
+    [Γ |- T ≅ tProd gr A B] ->
+    ∑ A' B', [× T = tProd gr A' B', [Γ |- A ≅ A'] & [Γ,, A |- B' ≅ B]].
   Proof.
     unshelve eintros nfT [? Hconv%ty_conv_inj]%dup.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     eauto.
   Qed.
 
-  Corollary red_compl_prod_r Γ A B T :
-    [Γ |- T ≅ tProd A B] ->
-    ∑ A' B', [× [Γ |- T ⤳* tProd A' B'], [Γ |- A ≅ A'] & [Γ,, A |- B' ≅ B]].
+  Corollary red_compl_prod_r {gr} Γ A B T :
+    [Γ |- T ≅ tProd gr A B] ->
+    ∑ A' B', [× [Γ |- T ⤳* tProd gr A' B'], [Γ |- A ≅ A'] & [Γ,, A |- B' ≅ B]].
   Proof.
     intros [? [T' [? nfT]]%red_ty_complete_r]%dup.
     2: now gen_typing.
-    assert [Γ |- T' ≅ tProd A B] as Hconv by 
+    assert [Γ |- T' ≅ tProd gr A B] as Hconv by 
       (etransitivity ; [now eapply TypeSym, RedConvTyC|eassumption]).
     unshelve eapply ty_conv_inj in Hconv.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     do 2 eexists ; split.
     all: eassumption.
   Qed.
 
-  Corollary sig_ty_inj Γ A B  A' B' :
-    [Γ |- tSig A B ≅ tSig A' B'] ->
+  Corollary sig_ty_inj {gr gr'} Γ A B  A' B' :
+    [Γ |- tSig gr A B ≅ tSig gr' A' B'] ->
     [Γ |- A ≅ A'] × [Γ,, A |- B ≅ B'].
   Proof.
     intros Hty.
     unshelve eapply ty_conv_inj in Hty.
     1-2: constructor.
-    now eassumption.
+    destruct Hty; now split.
   Qed.
 
-  Corollary conv_sig_l Γ A B T :
+  Corollary sig_ty_inj_grade {gr gr'} Γ A B  A' B' :
+    [Γ |- tSig gr A B ≅ tSig gr' A' B'] -> gr = gr'.
+  Proof.
+    intros Hty.
+    unshelve eapply ty_conv_inj in Hty.
+    1-2: constructor.
+    now destruct Hty.
+  Qed.
+
+
+  Corollary conv_sig_l {gr} Γ A B T :
     isType T ->
-    [Γ |- tSig A B ≅ T] ->
-    ∑ A' B', [× T = tSig A' B', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']].
+    [Γ |- tSig gr A B ≅ T] ->
+    ∑ A' B', [× T = tSig gr A' B', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']].
   Proof.
     unshelve eintros nfT [? Hconv%ty_conv_inj]%dup.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     eauto.
   Qed.
 
-  Corollary red_compl_sig_l Γ A B T :
-    [Γ |- tSig A B ≅ T] ->
-    ∑ A' B', [× [Γ |- T ⤳* tSig A' B'], [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']].
+  Corollary red_compl_sig_l {gr} Γ A B T :
+    [Γ |- tSig gr A B ≅ T] ->
+    ∑ A' B', [× [Γ |- T ⤳* tSig gr A' B'], [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']].
   Proof.
     intros [? [T' [? nfT]]%red_ty_complete_l]%dup.
     2: now gen_typing.
-    assert [Γ |- tSig A B ≅ T'] as Hconv by 
+    assert [Γ |- tSig gr A B ≅ T'] as Hconv by 
       (etransitivity ; [eassumption|now eapply RedConvTyC]).
     unshelve eapply ty_conv_inj in Hconv.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     do 2 eexists ; split.
     all: eassumption.
   Qed.
 
-  Corollary conv_sig_r Γ A B T :
+  Corollary conv_sig_r {gr} Γ A B T :
     isType T ->
-    [Γ |- T ≅ tSig A B] ->
-    ∑ A' B', [× T = tSig A' B', [Γ |- A' ≅ A] & [Γ,, A' |- B' ≅ B]].
+    [Γ |- T ≅ tSig gr A B] ->
+    ∑ A' B', [× T = tSig gr A' B', [Γ |- A' ≅ A] & [Γ,, A' |- B' ≅ B]].
   Proof.
     unshelve eintros nfT [? Hconv%ty_conv_inj]%dup.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     eauto.
   Qed.
 
-  Corollary red_compl_sig_r Γ A B T :
-    [Γ |- T ≅ tSig A B] ->
-    ∑ A' B', [× [Γ |- T ⤳* tSig A' B'], [Γ |- A' ≅ A] & [Γ,, A' |- B' ≅ B]].
+  Corollary red_compl_sig_r {gr} Γ A B T :
+    [Γ |- T ≅ tSig gr A B] ->
+    ∑ A' B', [× [Γ |- T ⤳* tSig gr A' B'], [Γ |- A' ≅ A] & [Γ,, A' |- B' ≅ B]].
   Proof.
     intros [? [T' [? nfT]]%red_ty_complete_r]%dup.
     2: now gen_typing.
-    assert [Γ |- T' ≅ tSig A B] as Hconv by 
+    assert [Γ |- T' ≅ tSig gr A B] as Hconv by 
       (etransitivity ; [now eapply TypeSym, RedConvTyC|eassumption]).
     unshelve eapply ty_conv_inj in Hconv.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     do 2 eexists ; split.
     all: eassumption.
   Qed.
@@ -274,7 +293,7 @@ Section TypeConstructors.
   Proof.
     unshelve eintros nfT [? Hconv%ty_conv_inj]%dup.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     repeat esplit ; eauto.
   Qed.
 
@@ -288,7 +307,7 @@ Section TypeConstructors.
       (etransitivity ; [eassumption|now eapply RedConvTyC]).
     unshelve eapply ty_conv_inj in Hconv.
     1-2: now gen_typing.
-    destruct nfT, Hconv.
+    destruct nfT, Hconv; try subst.
     do 3 eexists ; split.
     all: eassumption.
   Qed.
@@ -319,22 +338,22 @@ End TypeConstructors.
 Section TermConstructors.
   Context `{!TermConstructorsInj de}.
 
-  Lemma prod_tm_inj Γ A B A' B' :
-    [Γ |-[de] tProd A B ≅ tProd A' B' : U] ->
+  Lemma prod_tm_inj {gr} Γ A B A' B' :
+    [Γ |-[de] tProd gr A B ≅ tProd gr A' B' : U] ->
     [Γ |-[de] A' ≅ A : U] × [Γ,,A' |-[de] B ≅ B' : U].
   Proof.
     unshelve eintros ?%univ_conv_inj.
     1-2: now econstructor.
-    now cbn in *.
+    cbn in *; prod_hyp_splitter; now split.
   Qed.
 
-  Lemma sig_tm_inj Γ A B A' B' :
-    [Γ |-[de] tSig A B ≅ tSig A' B' : U] ->
+  Lemma sig_tm_inj {gr} Γ A B A' B' :
+    [Γ |-[de] tSig gr A B ≅ tSig gr A' B' : U] ->
     [Γ |-[de] A ≅ A' : U] × [Γ,,A |-[de] B ≅ B' : U].
   Proof.
     unshelve eintros ?%univ_conv_inj.
     1-2: now econstructor.
-    now cbn in *.
+    cbn in *; prod_hyp_splitter; now split.
   Qed.
 
   Lemma id_tm_inj Γ A x y A' x' y' :
@@ -363,7 +382,9 @@ Section SubjectReduction.
     induction Hred in Hty, A |- *.
     - apply termGen' in Hty as (?&((?&?&[-> Hty])&Heq)).
       apply termGen' in Hty as (?&((?&[->])&Heq')).
+      pose proof (prod_ty_inj_grade _ _ _ _ _ Heq'); subst.
       eapply prod_ty_inj in Heq' as [? HeqB].
+
       econstructor.
       1: econstructor ; gen_typing.
       etransitivity ; tea.
@@ -388,22 +409,22 @@ Section SubjectReduction.
       econstructor.
       1: now econstructor.
       now eapply IHHred.
-    - apply termGen' in Hty as [? [[?[?[->]]]]].
+    - apply termGen' in Hty as [? [[?[?[?[->]]]]]].
       eapply TermConv; tea ; refold.
       now econstructor.
-    - apply termGen' in Hty as [?[[?[?[-> h]]]]].
+    - apply termGen' in Hty as [?[[?[?[?[-> h]]]]]].
       apply termGen' in h as [?[[->] u]].
       destruct (sig_ty_inj _ _ _ _ _ u).
       eapply TermConv; refold.
       1: econstructor ; tea.
       now etransitivity.
-    - apply termGen' in Hty as [? [[?[?[->]]]]].
+    - apply termGen' in Hty as [? [[?[?[?[->]]]]]].
       eapply TermConv; tea ; refold.
       now econstructor.
-    - apply termGen' in Hty as [?[[?[?[-> h]]]]].
+    - apply termGen' in Hty as [?[[?[?[?[-> h]]]]]].
       apply termGen' in h as [?[[->] u]].
       destruct (sig_ty_inj _ _ _ _ _ u).
-      assert [Γ |- B[(tFst (tPair A0 B a b))..] ≅ A].
+      assert [Γ |- B[(tFst (tPair gr A0 B a b))..] ≅ A].
       1:{ etransitivity; tea. eapply typing_subst1; tea.
         eapply TermConv; refold. 2: now symmetry.
         eapply TermRefl; refold; gen_typing.
@@ -536,8 +557,8 @@ Section WhClassification.
     all: econstructor.
   Qed.
 
-  Lemma fun_isFun Γ A B t:
-    [Γ |-[de] t : tProd A B] ->
+  Lemma fun_isFun {gr} Γ A B t:
+    [Γ |-[de] t : tProd gr A B] ->
     whnf t ->
     isFun t.
   Proof.
@@ -550,14 +571,14 @@ Section WhClassification.
     all: subst.
     all:
       match goal with
-        H : [_ |-[de] _ ≅ tProd _ _] |- _ => unshelve eapply ty_conv_inj in H as Hconv
+        H : [_ |-[de] _ ≅ tProd _ _ _] |- _ => unshelve eapply ty_conv_inj in H as Hconv
       end.
     all: try now econstructor.
     all: now cbn in Hconv.
   Qed.
 
-  Lemma sig_isPair Γ A B t:
-    [Γ |-[de] t : tSig A B] ->
+  Lemma sig_isPair {gr} Γ A B t:
+    [Γ |-[de] t : tSig gr A B] ->
     whnf t ->
     isPair t.
   Proof.
@@ -570,7 +591,7 @@ Section WhClassification.
     all: subst.
     all:
       match goal with
-        H : [_ |-[de] _ ≅ tSig _ _] |- _ => unshelve eapply ty_conv_inj in H as Hconv
+        H : [_ |-[de] _ ≅ tSig _ _ _] |- _ => unshelve eapply ty_conv_inj in H as Hconv
       end.
     all: try now econstructor.
     all: now cbn in Hconv.
