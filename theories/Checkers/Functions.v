@@ -1,5 +1,5 @@
 (** * LogRel.Checkers.Functions: conversion and type-checker implementation. *)
-From Stdlib Require Import Nat Lia.
+From Stdlib Require Import Nat Lia PeanoNat.
 From Equations Require Import Equations.
 From PartialFun Require Import Monad PartialFun MonadExn.
 From LogRel Require Import Utils BasicAst AutoSubst.Extra Context NormalForms.
@@ -102,6 +102,26 @@ Inductive errors : Type :=
   | destructor_mismatch : errors
   | conv_error : errors
   | type_error : errors.
+
+(** ** Grade comparison (graded fork) *)
+(** A separate name, so that proofs can tell grade tests from variable tests. *)
+Definition grade_eqb (g g' : grade) : bool := Nat.eqb g g'.
+
+Lemma grade_eqb_true g g' : grade_eqb g g' = true -> g = g'.
+Proof. apply PeanoNat.Nat.eqb_eq. Qed.
+
+Lemma grade_eqb_false g g' : grade_eqb g g' = false -> g <> g'.
+Proof. apply PeanoNat.Nat.eqb_neq. Qed.
+
+Lemma grade_eqb_refl g : grade_eqb g g = true.
+Proof. apply PeanoNat.Nat.eqb_refl. Qed.
+
+Ltac grade_eqs :=
+  repeat match goal with
+  | H : andb (grade_eqb _ _) (grade_eqb _ _) = true |- _ =>
+      apply Bool.andb_true_iff in H as [? ?]
+  | H : grade_eqb _ _ = true |- _ => apply grade_eqb_true in H; subst
+  end.
 
 (** ** Views: various ways to view terms/pairs of terms *)
 (** This factors the work of branching on various features of terms, whether they are
@@ -540,14 +560,14 @@ Equations conv_ty_red : conv_stmt ty_red_state :=
   | (Γ;inp;T;T') with (build_nf_ty_view2 T T') :=
   {
     | ty_sorts s s' := ret (M:=M0) (eq_sort s s') ;
-    | ty_prods g g' A A' B B' with g =? g' := {
+    | ty_prods g g' A A' B B' with grade_eqb g g' := {
       | false := raise head_mismatch ;
       | true :=
         rec (ty_state;Γ;tt;A;A') ;;
         rec (ty_state;(Γ,,A);tt;B;B') } ;
     | ty_nats := ok ;
     | ty_emptys := ok ;
-    | ty_sigs g g' A A' B B' with g =? g' := {
+    | ty_sigs g g' A A' B B' with grade_eqb g g' := {
       | false := raise head_mismatch ;
       | true :=
         rec (ty_state;Γ;tt;A;A') ;;
@@ -573,14 +593,14 @@ Equations conv_tm_red : conv_stmt tm_red_state :=
   | (Γ;A;t;u) with (build_nf_view3 A t u) :=
   {
     | types s (ty_sorts s1 s2) := undefined ;
-    | types s (ty_prods g g' A A' B B') with g =? g' := {
+    | types s (ty_prods g g' A A' B B') with grade_eqb g g' := {
       | false := raise head_mismatch ;
       | true :=
       rec (tm_state;Γ;tSort s;A;A') ;;
       rec (tm_state;Γ,,A;tSort s;B;B') } ;
     | types _ ty_nats := ok ;
     | types _ ty_emptys := ok ;
-    | types s (ty_sigs g g' A A' B B') with g =? g' := {
+    | types s (ty_sigs g g' A A' B B') with grade_eqb g g' := {
       | false := raise head_mismatch ;
       | true :=
         rec (tm_state;Γ;tSort s;A;A') ;;
@@ -619,16 +639,18 @@ Equations conv_ne : conv_stmt ne_state :=
         | success d => ret d
         }
     } ;
-    | ne_apps g n t g' n' t' with g =? g' := {
+    | ne_apps g n t g' n' t' with grade_eqb g g' := {
       | false := raise destructor_mismatch ;
       | true :=
       T ← rec (ne_red_state;Γ;tt;n;n') ;;
       match T with
-      | tProd _ A B =>
-        rec (tm_state;Γ;A;t;t') ;; ret B[t..]
+      | tProd g0 A B =>
+        if grade_eqb g0 g then
+          rec (tm_state;Γ;A;t;t') ;; ret B[t..]
+        else undefined (** the grade of the inferred Π type is the grade of the application *)
       |  _ => undefined (** the whnf of the type of an applied neutral must be a Π type!*)
       end } ;
-    | ne_nats gp gq n P hz hs gp' gq' n' P' hz' hs' with andb (gp =? gp') (gq =? gq') := {
+    | ne_nats gp gq n P hz hs gp' gq' n' P' hz' hs' with andb (grade_eqb gp gp') (grade_eqb gq gq') := {
       | false := raise destructor_mismatch ;
       | true :=
       rn ← rec (ne_red_state;Γ;tt;n;n') ;;
@@ -725,14 +747,14 @@ Equations uconv_tm_red : (term × term) -> M unit :=
   {
     | sorts2 s s' :=
         ret (eq_sort s s') ;
-    | prods2 g g' A A' B B' with g =? g' := {
+    | prods2 g g' A A' B B' with grade_eqb g g' := {
       | false := raise head_mismatch ;
       | true :=
         rec (tm_state,A,A') ;;
         rec (tm_state,B,B') } ;
     | nats2 := ok ;
     | emptys2 := ok ;
-    | sigs2 g g' A A' B B' with g =? g' := {
+    | sigs2 g g' A A' B B' with grade_eqb g g' := {
       | false := raise head_mismatch ;
       | true :=
         rec (tm_state,A,A') ;;
@@ -741,7 +763,7 @@ Equations uconv_tm_red : (term × term) -> M unit :=
         rec (tm_state,A,A') ;;
         rec (tm_state,x,x') ;;
         rec (tm_state,y,y') ;
-    | lams2 g g' _ _ t t' with g =? g' := {
+    | lams2 g g' _ _ t t' with grade_eqb g g' := {
       | false := raise head_mismatch ;
       | true := rec (tm_state,t,t') } ;
     | lam_ne2 g _ t t' :=
@@ -751,7 +773,7 @@ Equations uconv_tm_red : (term × term) -> M unit :=
     | zeros2 := ok ;
     | succs2 t t' :=
         rec (tm_state,t,t') ;
-    | pairs2 g g' _ _ _ _ t t' u u' with g =? g' := {
+    | pairs2 g g' _ _ _ _ t t' u u' with grade_eqb g g' := {
       | false := raise head_mismatch ;
       | true :=
         rec (tm_state,t,t') ;;
@@ -778,13 +800,13 @@ Equations uconv_ne : (term × term) -> M unit :=
       | true := ok ;
     } ;
       
-  | ne_apps g n t g' n' t' with g =? g' := {
+  | ne_apps g n t g' n' t' with grade_eqb g g' := {
     | false := raise destructor_mismatch ;
     | true :=
     rec (ne_state,n,n') ;;
     rec (tm_state,t,t') } ;
 
-  | ne_nats gp gq n P hz hs gp' gq' n' P' hz' hs' with andb (gp =? gp') (gq =? gq') := {
+  | ne_nats gp gq n P hz hs gp' gq' n' P' hz' hs' with andb (grade_eqb gp gp') (grade_eqb gq gq') := {
     | false := raise destructor_mismatch ;
     | true :=
     rec (ne_state,n,n') ;;
@@ -925,7 +947,7 @@ Equations typing_wf_ty : typing_stmt wf_ty_state :=
       rf ← rec (inf_red_state;Γ;tt;f) ;;
       match rf with
       | tProd g' A B =>
-          if g =? g' then
+          if grade_eqb g g' then
           rec (check_state;Γ;A;u) ;;
           ret B[u..]
           else raise type_error

@@ -87,9 +87,13 @@ Section ConversionSound.
       | |- True * _ => split ; [easy|..]
       | |- forall x : exception _ _, _ => intros [|] ; [..|easy] ; cbn
       | |- _ -> _ => simp conv_sound_type ; intros ?
+      | |- context [grade_eqb ?a ?b] => let e := fresh "Hg" in destruct (grade_eqb a b) eqn:e ; cbn ; try easy
       | |- context [match ?t with | _ => _ end] => destruct t ; cbn ; try easy
       | s : sort |- _ => destruct s
       | H : graph wh_red _ _ |- _ => eapply red_sound in H as []
+      | H : andb (grade_eqb _ _) (grade_eqb _ _) = true |- _ =>
+          apply Bool.andb_true_iff in H as [? ?]
+      | H : grade_eqb _ _ = true |- _ => apply grade_eqb_true in H; subst
       | H : (_;_;_;_) = (_;_;_;_) |- _ => injection H; clear H; intros; subst
       | H : (build_nf_ty_view2 _ _ = ty_neutrals _ _) |- _ =>
           eapply ty_view2_neutral_can in H as [?%not_can_whne ?%not_can_whne] ; tea
@@ -171,9 +175,13 @@ Section UntypedConversionSound.
       | |- True * _ => split ; [easy|..]
       | |- forall x : exn _ _, _ => intros [|] ; [..|easy] ; cbn
       | |- _ -> _ => cbn ; intros ?
+      | |- context [grade_eqb ?a ?b] => let e := fresh "Hg" in destruct (grade_eqb a b) eqn:e ; cbn ; try easy
       | |- context [match ?t with | _ => _ end] => destruct t ; cbn ; try easy
       | s : sort |- _ => destruct s
       | H : graph wh_red _ _ |- _ => eapply red_sound in H as []
+      | H : andb (grade_eqb _ _) (grade_eqb _ _) = true |- _ =>
+          apply Bool.andb_true_iff in H as [? ?]
+      | H : grade_eqb _ _ = true |- _ => apply grade_eqb_true in H; subst
       | H : (_,_) = (_,_) |- _ => injection H; clear H; intros; subst 
       end).
     all: try solve [now econstructor].
@@ -257,9 +265,13 @@ Section TypingSound.
       | |- True * _ => split ; [easy|..]
       | |- forall x : exception _ _, _ => intros [|] ; simp typing_sound_type ; try easy ; cbn
       | |- _ -> _ => simp typing_sound_type ; intros ?
+      | |- context [grade_eqb ?a ?b] => let e := fresh "Hg" in destruct (grade_eqb a b) eqn:e ; cbn ; try easy
       | |- context [match ?t with | _ => _ end] => destruct t ; cbn ; simp typing_sound_type ; try easy
       | s : sort |- _ => destruct s
       | H : graph wh_red _ _ |- _ => eapply red_sound in H as []
+      | H : andb (grade_eqb _ _) (grade_eqb _ _) = true |- _ =>
+          apply Bool.andb_true_iff in H as [? ?]
+      | H : grade_eqb _ _ = true |- _ => apply grade_eqb_true in H; subst
       | H : graph conv _ _ |- _ => eapply implem_conv_sound in H ; simp conv_sound_type in H
       | H : ctx_access _ _ = _ |- _ => eapply ctx_access_correct in H
       | H : (build_ty_view1 _ = ty_view1_small _) |- _ => eapply ty_view1_small_can in H
