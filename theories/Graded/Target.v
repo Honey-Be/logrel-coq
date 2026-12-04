@@ -111,6 +111,19 @@ Proof.
   intros xi. rewrite <- (tsubst_tvar (tren xi t)), tsubst_tren. reflexivity.
 Qed.
 
+Lemma tbeta1 s u t : tsubst (tcons u tvar) (tsubst (tup s) t) = tsubst (tcons u s) t.
+Proof.
+  rewrite tsubst_tsubst. apply tsubst_ext; intros [|x]; simpl; [reflexivity|].
+  rewrite tsubst_tren. apply tsubst_tvar.
+Qed.
+
+Lemma tbeta2 s a b t :
+  tsubst (tcons a (tcons b tvar)) (tsubst (tup (tup s)) t) = tsubst (tcons a (tcons b s)) t.
+Proof.
+  rewrite tsubst_tsubst. apply tsubst_ext; intros [|[|x]]; simpl; try reflexivity.
+  rewrite !tsubst_tren. apply tsubst_tvar.
+Qed.
+
 (** ** Evaluation *)
 Inductive tstep : ttm -> ttm -> Prop :=
 | ts_beta t u : tstep (tapp (tlam t) u) (tsubst (tcons u tvar) t)

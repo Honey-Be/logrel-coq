@@ -75,4 +75,16 @@ Section Erasure.
     now rewrite tsubst_tvar.
   Qed.
 
+  Lemma natrec_body_subst gp gq s w :
+    tsubst (tup (tup s)) (natrec_body gp gq w) = natrec_body gp gq (tsubst s w).
+  Proof.
+    unfold natrec_body. cbn. rewrite !tsubst_arg, tsubst_tren. cbn.
+    rewrite tren_tsubst. do 2 f_equal. apply tsubst_ext. intros x. now rewrite tren_tren.
+  Qed.
+
+  Lemma ext_natrec_subst gp gq P hz hs n s :
+    tsubst s (ext (tNatElim gp gq P hz hs n))
+    = tnatrec (tsubst s (ext hz)) (natrec_body gp gq (tsubst s (ext hs))) (tsubst s (ext n)).
+  Proof. cbn -[natrec_body]. now rewrite natrec_body_subst. Qed.
+
 End Erasure.
