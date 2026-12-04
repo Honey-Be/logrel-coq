@@ -128,8 +128,7 @@ Section ListElimRedEq.
     intros; etransitivity; [|symmetry];  eapply RPQext; tea; now eapply urefl.
   Qed.
 
-  #[local]
-  Lemma consStep {hd hd' tl tl'}
+  Lemma listElimConsStep {hd hd' tl tl'}
     (Rhd : [RA | Γ ||- hd ≅ hd' : _])
     (Rtl : [RL | Γ ||- tl ≅ tl' : _])
     (RPcons : [Γ ||-<l> P[(tCons A hd tl)..] ≅ Q[(tCons A' hd' tl')..]])
@@ -188,7 +187,7 @@ Section ListElimRedEq.
       pose proof (Rhd' := Rhd); pose proof (Rtl' := Rtl); escape.
       eapply redSubstTmEq.
       + eapply irrLRConv; [eapply (RPext _ _ Rcons')|].
-        exact (consStep Rhd Rtl (RPQext _ _ Rcons) ih).
+        exact (listElimConsStep Rhd Rtl (RPQext _ _ Rcons) ih).
       + eapply redtm_listElimCons; tea.
       + eapply redtm_listElimCons; tea.
         all: try now eapply ty_conv.
@@ -209,3 +208,5 @@ Section ListElimRedEq.
 End ListElimRedEq.
 
 End ListRed.
+
+Arguments listElimConsStep {_ _ _ _ _ _ _ _ _ _ Γ gp gq gr l A A' P Q hn hn' hc hc'} RA RPQext RPQc Rhc {hd hd' tl tl'} Rhd Rtl RPcons ih.
