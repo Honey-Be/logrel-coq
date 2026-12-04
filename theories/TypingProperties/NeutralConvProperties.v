@@ -125,16 +125,16 @@ Section NeuConvProperties.
   Definition neuGenData (Γ : context) (T t t' : term) : Type :=
     match t with
       | tRel n => ∑ decl, [× t' = tRel n, [|- Γ], in_ctx Γ n decl & [Γ |- decl ≅ T]]
-      | tApp f a => ∑ A B f' a',
-          [× t' = tApp f' a', [Γ |- f ~ f' : tProd A B], [Γ |- a ≅ a' : A] & [Γ |- B[a..] ≅ T]]
-      | tNatElim P hz hs n => ∑ P' hz' hs' n',
-        [× t' = tNatElim P' hz' hs' n',
-          [Γ,, tNat |- P ≅ P'], [Γ |- hz ≅ hz' : P[tZero..]], [Γ |- hs ≅ hs' : elimSuccHypTy P],
+      | tApp gr f a => ∑ A B f' a',
+          [× t' = tApp gr f' a', [Γ |- f ~ f' : tProd gr A B], [Γ |- a ≅ a' : A] & [Γ |- B[a..] ≅ T]]
+      | tNatElim gp gq P hz hs n => ∑ P' hz' hs' n',
+        [× t' = tNatElim gp gq P' hz' hs' n',
+          [Γ,, tNat |- P ≅ P'], [Γ |- hz ≅ hz' : P[tZero..]], [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P],
           [Γ |- n ~ n' : tNat] & [Γ |- P[n..] ≅ T]]
       | tEmptyElim P e => ∑ P' e',
         [× t' = tEmptyElim P' e', [Γ,, tEmpty |- P ≅ P'], [Γ |- e ~ e' : tEmpty] & [Γ |- P[e..] ≅ T]]
-      | tFst p => ∑ A B p', [× t' = tFst p', [Γ |- p ~ p' : tSig A B] & [Γ |- A ≅ T]]
-      | tSnd p => ∑ A B p', [× t' = tSnd p', [Γ |- p ~ p' : tSig A B] & [Γ |- B[(tFst p)..] ≅ T ]]
+      | tFst p => ∑ gr A B p', [× t' = tFst p', [Γ |- p ~ p' : tSig gr A B] & [Γ |- A ≅ T]]
+      | tSnd p => ∑ gr A B p', [× t' = tSnd p', [Γ |- p ~ p' : tSig gr A B] & [Γ |- B[(tFst p)..] ≅ T ]]
       | tIdElim A x P hr y e => ∑ A' x' P' hr' y' e',
         [× t' = tIdElim A' x' P' hr' y' e',
           [Γ |- A ≅ A'], [Γ |- x ≅ x' : A], [Γ,, A,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) |- P ≅ P'],
@@ -340,10 +340,10 @@ Section NeuConvProperties.
       eapply typing_subst1 ; tea.
       now eapply conv_neu_sound.
 
-    - eapply termGen' in Hty as [? [(?&?&[-> []%IHHconv%sig_ty_inj])]].
+    - eapply termGen' in Hty as [? [(?&?&?&[-> []%IHHconv%sig_ty_inj])]].
       now eapply TypeTrans.
 
-    - eapply termGen' in Hty as [? [(?&?&[-> []%IHHconv%sig_ty_inj])]].
+    - eapply termGen' in Hty as [? [(?&?&?&[-> []%IHHconv%sig_ty_inj])]].
       eapply TypeTrans ; tea.
       eapply typing_subst1.
       2: eassumption.
