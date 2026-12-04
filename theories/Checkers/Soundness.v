@@ -93,6 +93,8 @@ Section ConversionSound.
       | H : graph wh_red _ _ |- _ => eapply red_sound in H as []
       | H : andb (grade_eqb _ _) (grade_eqb _ _) = true |- _ =>
           apply Bool.andb_true_iff in H as [? ?]
+      | H : andb (grade_eqb _ _) (andb _ _) = true |- _ =>
+          apply Bool.andb_true_iff in H as [? ?]
       | H : grade_eqb _ _ = true |- _ => apply grade_eqb_true in H; subst
       | H : (_;_;_;_) = (_;_;_;_) |- _ => injection H; clear H; intros; subst
       | H : (build_nf_ty_view2 _ _ = ty_neutrals _ _) |- _ =>
@@ -180,6 +182,8 @@ Section UntypedConversionSound.
       | s : sort |- _ => destruct s
       | H : graph wh_red _ _ |- _ => eapply red_sound in H as []
       | H : andb (grade_eqb _ _) (grade_eqb _ _) = true |- _ =>
+          apply Bool.andb_true_iff in H as [? ?]
+      | H : andb (grade_eqb _ _) (andb _ _) = true |- _ =>
           apply Bool.andb_true_iff in H as [? ?]
       | H : grade_eqb _ _ = true |- _ => apply grade_eqb_true in H; subst
       | H : (_,_) = (_,_) |- _ => injection H; clear H; intros; subst 
@@ -270,6 +274,8 @@ Section TypingSound.
       | s : sort |- _ => destruct s
       | H : graph wh_red _ _ |- _ => eapply red_sound in H as []
       | H : andb (grade_eqb _ _) (grade_eqb _ _) = true |- _ =>
+          apply Bool.andb_true_iff in H as [? ?]
+      | H : andb (grade_eqb _ _) (andb _ _) = true |- _ =>
           apply Bool.andb_true_iff in H as [? ?]
       | H : grade_eqb _ _ = true |- _ => apply grade_eqb_true in H; subst
       | H : graph conv _ _ |- _ => eapply implem_conv_sound in H ; simp conv_sound_type in H
