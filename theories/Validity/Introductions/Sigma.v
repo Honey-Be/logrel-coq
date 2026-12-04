@@ -13,16 +13,16 @@ Section SigmaCongRed.
 Context `{GenericTypingProperties}.
 
 Lemma validΣdom {Γ Γ' F F' G G' l}
-  {VΓ : [||-v Γ ≅ Γ']}
-  (VΣ : [Γ ||-v<l> tSig F G ≅ tSig F' G' | VΓ]) :
+  {gr} {VΓ : [||-v Γ ≅ Γ']}
+  (VΣ : [Γ ||-v<l> tSig gr F G ≅ tSig gr F' G' | VΓ]) :
   [Γ ||-v<l> F ≅ F' | VΓ].
 Proof.
   constructor; intros ? wfΔ ?? Vσ; eapply redΣdom, (validTyExt VΣ wfΔ Vσ).
 Qed.
 
 Lemma validΣcod {Γ Γ' F F' G G' l}
-  {VΓ : [||-v Γ ≅ Γ']}
-  (VΣ : [Γ ||-v<l> tSig F G ≅ tSig F' G' | VΓ]) :
+  {gr} {VΓ : [||-v Γ ≅ Γ']}
+  (VΣ : [Γ ||-v<l> tSig gr F G ≅ tSig gr F' G' | VΓ]) :
   [Γ,, F ||-v<l> G ≅ G' | validSnoc VΓ (validΣdom VΣ)].
 Proof.
   constructor; intros ? wfΔ ?? [Vσ hd].
@@ -33,8 +33,8 @@ Proof.
 Qed.
 
 Lemma substSΣ {Γ Γ' F F' G G' t u l}
-  {VΓ : [||-v Γ ≅ Γ']}
-  (VΣ : [Γ ||-v<l> tSig F G ≅ tSig F' G' | VΓ])
+  {gr} {VΓ : [||-v Γ ≅ Γ']}
+  (VΣ : [Γ ||-v<l> tSig gr F G ≅ tSig gr F' G' | VΓ])
   (Vt : [Γ ||-v<l> t ≅ u : F | VΓ | validΣdom VΣ]) :
   [_ ||-v<l> G[t..] ≅ G'[u..] | VΓ].
 Proof. eapply substS ; tea; eapply validΣcod. Qed.
@@ -43,17 +43,17 @@ Lemma SigRed {Γ Γ' F G F' G' l}
   (VΓ : [||-v Γ ≅ Γ'])
   (VF : [ Γ ||-v< l > F ≅ F' | VΓ ])
   (VG : [ Γ ,, F ||-v< l > G ≅ G' | validSnoc VΓ VF ])
-  {Δ σ σ'} (wfΔ : [ |-[ ta ] Δ]) (Vσ : [VΓ | Δ ||-v σ ≅ σ' : _ | wfΔ])
-  : [ Δ ||-< l > (tSig F G)[σ] ≅ (tSig F' G')[σ'] ].
+  {gr Δ σ σ'} (wfΔ : [ |-[ ta ] Δ]) (Vσ : [VΓ | Δ ||-v σ ≅ σ' : _ | wfΔ])
+  : [ Δ ||-< l > (tSig gr F G)[σ] ≅ (tSig gr F' G')[σ'] ].
 Proof.
   rewrite 2!subst_sig; eapply LRSig', substParamRedTy; tea; intros; gtyping.
 Qed.
 
-Lemma SigValid {Γ Γ' F G F' G' l}
+Lemma SigValid {Γ gr Γ' F G F' G' l}
   (VΓ : [||-v Γ ≅ Γ'])
   (VF : [ Γ ||-v< l > F ≅ F' | VΓ ])
   (VG : [ Γ ,, F ||-v< l > G ≅ G' | validSnoc VΓ VF ])
-  : [Γ ||-v< l > tSig F G ≅ tSig F' G' | VΓ].
+  : [Γ ||-v< l > tSig gr F G ≅ tSig gr F' G' | VΓ].
 Proof. constructor; intros; now eapply SigRed. Qed.
 End SigmaCongRed.
 
@@ -69,9 +69,9 @@ Section SigTmValidity.
     (VGeqU : [ Γ ,, F ||-v< one > G ≅ G' : U | validSnoc VΓ VF | VU ]).
 
 
-  Lemma sigTmEq {Δ σ σ'} (tΔ : [ |-[ ta ] Δ])
+  Lemma sigTmEq {gr Δ σ σ'} (tΔ : [ |-[ ta ] Δ])
     (Vσσ' : [VΓ | Δ ||-v σ ≅ σ' : _ | tΔ ])
-    : [Δ |-[ ta ] tSig F[σ] G[up_term_term σ] ≅ tSig F'[σ'] G'[up_term_term σ'] : U].
+    : [Δ |-[ ta ] tSig gr F[σ] G[up_term_term σ] ≅ tSig gr F'[σ'] G'[up_term_term σ'] : U].
   Proof.
     pose proof (Vuσ := liftSubst' VF Vσσ').
     instValid Vσσ'; instValid Vuσ; escape.
@@ -79,10 +79,10 @@ Section SigTmValidity.
   Qed.
 
 
-  Lemma SigURedTm {Δ σ σ'} (tΔ : [ |-[ ta ] Δ]) (Vσ : [VΓ | Δ ||-v σ ≅ σ' : _ | tΔ])
-    : URedTm zero Δ (tSig F G)[σ].
+  Lemma SigURedTm {gr Δ σ σ'} (tΔ : [ |-[ ta ] Δ]) (Vσ : [VΓ | Δ ||-v σ ≅ σ' : _ | tΔ])
+    : URedTm zero Δ (tSig gr F G)[σ].
   Proof.
-    exists (tSig F G)[σ].
+    exists (tSig gr F G)[σ].
     2: constructor.
     pose proof (Vuσσ := liftSubst' VF Vσ); instValid Vσ ; instValid Vuσσ; escape;
       eapply redtmwf_refl; cbn; now eapply ty_sig.
@@ -95,8 +95,8 @@ Section SigTmValidity.
     (VFU : [ Γ ||-v< one > F ≅ F' : U | VΓ | UValid VΓ ])
     (VGU : [ Γ ,, F ||-v< one > G ≅ G' : U | validSnoc VΓ VF | VU ]).
 
-  Lemma SigRedU {Δ σ σ'} (tΔ : [ |-[ ta ] Δ]) (Vσ : [VΓ | Δ ||-v σ ≅ σ' : _ | tΔ])
-    : [ Δ ||-< one > (tSig F G)[σ] ≅ (tSig F' G')[σ'] : U | validTyExt (UValid VΓ) tΔ Vσ ].
+  Lemma SigRedU {gr Δ σ σ'} (tΔ : [ |-[ ta ] Δ]) (Vσ : [VΓ | Δ ||-v σ ≅ σ' : _ | tΔ])
+    : [ Δ ||-< one > (tSig gr F G)[σ] ≅ (tSig gr F' G')[σ'] : U | validTyExt (UValid VΓ) tΔ Vσ ].
   Proof.
     set (RΣ := SigURedTm VU VFU VGU tΔ Vσ).
     pose (v := validSnoc VΓ (urefl VF)).
@@ -109,7 +109,7 @@ Section SigTmValidity.
       eapply UValid.
   Qed.
 
-  Lemma SigValidU : [ Γ ||-v< one > tSig F G ≅ tSig F' G' : U | VΓ | UValid VΓ ].
+  Lemma SigValidU {gr} : [ Γ ||-v< one > tSig gr F G ≅ tSig gr F' G' : U | VΓ | UValid VΓ ].
   Proof. econstructor; intros Δ tΔ  σ σ' Vσσ'; eapply SigRedU. Qed.
 
 End SigTmValidity.
@@ -151,10 +151,10 @@ End ProjRed.
 Section PairRed.
   Context `{GenericTypingProperties}.
 
-  Lemma subst_sig {A B σ} : (tSig A B)[σ] = (tSig A[σ] B[up_term_term σ]).
+  Lemma subst_sig {gr A B σ} : (tSig gr A B)[σ] = (tSig gr A[σ] B[up_term_term σ]).
   Proof. reflexivity. Qed.
 
-  Lemma subst_pair {A B a b σ} : (tPair A B a b)[σ] = (tPair A[σ] B[up_term_term σ] a[σ] b[σ]).
+  Lemma subst_pair {gr A B a b σ} : (tPair gr A B a b)[σ] = (tPair gr A[σ] B[up_term_term σ] a[σ] b[σ]).
   Proof. reflexivity. Qed.
 
   Lemma subst_snd {p σ} : (tSnd p)[σ] = tSnd p[σ].
@@ -163,7 +163,7 @@ Section PairRed.
   Lemma up_subst_single' t a σ : t[up_term_term σ][(a[σ])..] = t[a..][σ].
   Proof. now bsimpl. Qed.
 
-  Lemma pairFstValid {Γ Γ' A B a b l}
+  Lemma pairFstValid {Γ gr Γ' A B a b l}
     (VΓ : [||-v Γ ≅ Γ'])
     (VA : [ Γ ||-v<l> A | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B | validSnoc VΓ VA])
@@ -171,7 +171,7 @@ Section PairRed.
     (Va : [Γ ||-v<l> a : A | VΓ | VA])
     (VBa := substS VB Va)
     (Vb : [Γ ||-v<l> b : B[a..] | VΓ | VBa]) :
-    [Γ ||-v<l> tFst (tPair A B a b) ≅ a : _ | VΓ | VA].
+    [Γ ||-v<l> tFst (tPair gr A B a b) ≅ a : _ | VΓ | VA].
   Proof.
     eapply redSubstValid; tea.
     constructor; intros; rewrite <-subst_fst, subst_pair.
@@ -180,7 +180,7 @@ Section PairRed.
     now rewrite up_subst_single'.
   Qed.
 
-  Lemma pairSndValid {Γ Γ' A B a b l}
+  Lemma pairSndValid {Γ gr Γ' A B a b l}
     (VΓ : [||-v Γ ≅ Γ'])
     (VA : [ Γ ||-v<l> A | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B | validSnoc VΓ VA])
@@ -190,7 +190,7 @@ Section PairRed.
     (Vb : [Γ ||-v<l> b : B[a..] | VΓ | VBa])
     (Vfstall := pairFstValid VΓ VA VB Va Vb)
     (VBfst := substS VB Vfstall) :
-    [Γ ||-v<l> tSnd (tPair A B a b) ≅ b : _ | VΓ | VBfst].
+    [Γ ||-v<l> tSnd (tPair gr A B a b) ≅ b : _ | VΓ | VBfst].
   Proof.
     eapply redSubstValid; cycle 1.
     + irrValid.
@@ -202,7 +202,7 @@ Section PairRed.
   Qed.
 
 
-  Lemma pairCongValid {Γ Γ' A A' B B' a a' b b' l}
+  Lemma pairCongValid {Γ gr Γ' A A' B B' a a' b b' l}
     (VΓ : [||-v Γ ≅ Γ'])
     (VA : [ Γ ||-v<l> A ≅ A' | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B ≅ B' | validSnoc VΓ VA])
@@ -210,7 +210,7 @@ Section PairRed.
     (Va : [Γ ||-v<l> a ≅ a' : A | VΓ | VA])
     (VBa := substS VB Va)
     (Vb : [Γ ||-v<l> b ≅ b' : B[a..] | VΓ | VBa]) :
-    [Γ ||-v<l> tPair A B a b ≅ tPair A' B' a' b' : _ | VΓ | VΣ].
+    [Γ ||-v<l> tPair gr A B a b ≅ tPair gr A' B' a' b' : _ | VΓ | VΣ].
   Proof.
     constructor; intros; rewrite 2!subst_pair.
     instValid Vσσ'; instValid (liftSubst' VA Vσσ').
@@ -222,7 +222,7 @@ Section PairRed.
     now rewrite 2!up_subst_single'.
   Qed.
 
-  Lemma pairValid {Γ Γ' A A' B B' a a' b b' l}
+  Lemma pairValid {Γ gr Γ' A A' B B' a a' b b' l}
     (VΓ : [||-v Γ ≅ Γ'])
     (VA : [ Γ ||-v<l> A ≅ A' | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B ≅ B' | validSnoc VΓ VA])
@@ -230,7 +230,7 @@ Section PairRed.
     (Va : [Γ ||-v<l> a ≅ a' : A | VΓ | VA])
     (VBa := substS VB Va)
     (Vb : [Γ ||-v<l> b ≅ b' : B[a..] | VΓ | VBa]) :
-    [Γ ||-v<l> tPair A B a b : _ | VΓ | VΣ].
+    [Γ ||-v<l> tPair gr A B a b : _ | VΓ | VΣ].
   Proof. now eapply lrefl, pairCongValid. Qed.
 
   Lemma sigEtaEqValid {Γ A B p p' l}
@@ -262,13 +262,13 @@ Section PairRed.
   Qed.
 
 
-  Lemma sigEtaValid {Γ A B p l}
+  Lemma sigEtaValid {Γ gr A B p l}
     (VΓ : [||-v Γ])
     (VA : [ Γ ||-v<l> A | VΓ ])
     (VB : [ Γ ,, A ||-v<l> B | validSnoc VΓ VA])
     (VΣ := SigValid VΓ VA VB)
     (Vp : [Γ ||-v<l> p : _ | VΓ | VΣ]) :
-    [Γ ||-v<l> tPair A B (tFst p) (tSnd p) ≅ p : _ | VΓ | VΣ].
+    [Γ ||-v<l> tPair gr A B (tFst p) (tSnd p) ≅ p : _ | VΓ | VΣ].
   Proof.
     pose (Vfst := fstValid _ _ _ Vp).
     pose (Vsnd := sndValid _ _ _ Vp).

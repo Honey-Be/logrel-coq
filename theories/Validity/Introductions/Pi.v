@@ -12,8 +12,8 @@ Section PiValidity.
   Context `{GenericTypingProperties}.
 
   Lemma validΠdom {Γ Γ' F F' G G' l}
-    {VΓ : [||-v Γ ≅ Γ']}
-    (VΠ : [Γ ||-v<l> tProd F G ≅ tProd F' G' | VΓ]) :
+    {gr} {VΓ : [||-v Γ ≅ Γ']}
+    (VΠ : [Γ ||-v<l> tProd gr F G ≅ tProd gr F' G' | VΓ]) :
     [Γ ||-v<l> F ≅ F' | VΓ].
   Proof.
     constructor; intros ? wfΔ ?? Vσ.
@@ -23,8 +23,8 @@ Section PiValidity.
   Qed.
 
   Lemma validΠcod {Γ Γ' F F' G G' l}
-    {VΓ : [||-v Γ ≅ Γ']}
-    (VΠ : [Γ ||-v<l> tProd F G ≅ tProd F' G' | VΓ]) :
+    {gr} {VΓ : [||-v Γ ≅ Γ']}
+    (VΠ : [Γ ||-v<l> tProd gr F G ≅ tProd gr F' G' | VΓ]) :
     [Γ,, F ||-v<l> G ≅ G' | validSnoc VΓ (validΠdom VΠ)].
   Proof.
     constructor; intros ? wfΔ ?? [Vσ hd].
@@ -35,23 +35,23 @@ Section PiValidity.
   Qed.
 
   Lemma substSΠ {Γ Γ' F F' G G' t u l}
-    {VΓ : [||-v Γ ≅ Γ']}
-    (VΠ : [Γ ||-v<l> tProd F G ≅ tProd F' G' | VΓ])
+    {gr} {VΓ : [||-v Γ ≅ Γ']}
+    (VΠ : [Γ ||-v<l> tProd gr F G ≅ tProd gr F' G' | VΓ])
     (Vt : [Γ ||-v<l> t ≅ u : F | VΓ | validΠdom VΠ]) :
     [_ ||-v<l> G[t..] ≅ G'[u..] | VΓ].
   Proof. eapply substS ; tea; eapply validΠcod. Qed.
 
-  Definition PiValid {l Γ Γ' F F' G G'} (VΓ : [||-v Γ ≅ Γ'])
+  Definition PiValid {gr l Γ Γ' F F' G G'} (VΓ : [||-v Γ ≅ Γ'])
     (VF : [Γ ||-v< l > F ≅ F' | VΓ ])
     (VG : [Γ ,, F ||-v< l > G ≅ G' | validSnoc VΓ VF]) :
-    [Γ ||-v< l > tProd F G ≅ tProd F' G' | VΓ].
+    [Γ ||-v< l > tProd gr F G ≅ tProd gr F' G' | VΓ].
   Proof.
     constructor; intros; rewrite 2!subst_prod.
     eapply LRPi', substParamRedTy; tea; intros; gtyping.
   Qed.
 
 
-  Lemma PiValidU {Γ Γ' F F' G G'}
+  Lemma PiValidU {Γ gr Γ' F F' G G'}
     (VΓ : [||-v Γ ≅ Γ'])
     (VF : [ Γ ||-v< one > F ≅ F' | VΓ ])
     (VΓF := validSnoc VΓ VF)
@@ -59,7 +59,7 @@ Section PiValidity.
     (VU' : [ Γ ,, F ||-v< one > U | VΓF ])
     (VFU : [ Γ ||-v< one > F ≅ F' : U | VΓ | VU ])
     (VGU : [ Γ ,, F ||-v< one > G ≅ G' : U | VΓF | VU' ]) :
-    [ Γ ||-v< one > tProd F G ≅ tProd F' G' : U | VΓ | UValid VΓ ].
+    [ Γ ||-v< one > tProd gr F G ≅ tProd gr F' G' : U | VΓ | UValid VΓ ].
   Proof.
     constructor; intros ? wfΔ0 ?? Vσ.
     pose proof (univValid zero VFU) as VF0.
@@ -73,7 +73,7 @@ Section PiValidity.
     unshelve econstructor.
     1,2: econstructor; [apply redtmwf_refl; cbn; eapply ty_prod; tea| constructor].
     1: cbn in *; gtyping.
-    enough (h : [ Δ ||-< zero > (tProd F G)[σ] ≅ (tProd F' G')[σ']]) by exact (cumLR h).
+    enough (h : [ Δ ||-< zero > (tProd gr F G)[σ] ≅ (tProd gr F' G')[σ']]) by exact (cumLR h).
     eapply validTyExt; tea; unshelve eapply PiValid; tea.
     eapply convValidTy; exact VG0.
   Qed.
