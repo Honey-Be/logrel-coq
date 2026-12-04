@@ -1,7 +1,7 @@
 (** * LogRel.LogicalRelation.Definition.Def : Definition of the logical relation *)
 From Stdlib Require Import CRelationClasses.
 From LogRel Require Import Utils Syntax.All GenericTyping.
-From LogRel.LogicalRelation.Definition Require Import Prelude Ne Universe Poly Pi Sig Nat Empty Id.
+From LogRel.LogicalRelation.Definition Require Import Prelude Ne Universe Poly Pi Sig Nat Empty Id SigW.
 
 
 Set Primitive Projections.
@@ -35,6 +35,8 @@ Inductive LR@{i j k} `{ta : tag}
     LR rec Γ A B (SigRedTmEq ΣA)
   | LRId {Γ A B} (IA : IdRedTyPack@{j} Γ A B) (IAad : IdRedTyAdequate@{j k} (LR rec) IA) :
     LR rec Γ A B (IdRedTmEq IA)
+  | LRSigW {Γ : context} {A B : term} (ΣA : SigWRedTyPack@{j} Γ A B) (ΣAad : SigWRedTyAdequate@{j k} (LR rec) ΣA) :
+    LR rec Γ A B (SigWRedTmEq ΣA)
   .
 
 Set Elimination Schemes.
