@@ -91,3 +91,6 @@ Module SigRedTmEq.
 End SigRedTmEq.
 
 Export SigRedTmEq(SigRedTm,Build_SigRedTm, SigRedTmEq,Build_SigRedTmEq).
+(** Graded fork: see [lam_lrfun]. *)
+Ltac pair_lrpair := match goal with |- isLRPair ?P (tPair ?g _ _ _ _) =>
+  change g with (SigRedTyPack.grd P); unshelve eapply PairLRPair end.

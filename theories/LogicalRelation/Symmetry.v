@@ -44,7 +44,7 @@ Section Symmetry.
       : ParamRedTy T Γ l A' A.
   Proof.
     destruct ΠA; cbn in *; unshelve econstructor.
-    5,6: eassumption.
+    6,7: eassumption.
     1,2: now symmetry.
     now eapply symPoly.
   Defined.
@@ -61,12 +61,12 @@ Section Symmetry.
     Proof.
       split.
       - intros [???? Rbody|].
-        * constructor; tea.
+        * lam_lrfun; tea.
           1: etransitivity; tea; eapply ParamRedTy.eqdom.
           intros; eapply ihcod, Rbody.
         * constructor; eapply convneu_conv; tea; eapply ParamRedTy.eq.
       - intros [???? Rbody|].
-        * constructor; tea.
+        * lam_lrfun; tea.
           1: etransitivity; tea; eapply ParamRedTy.eqdom.
           intros ? a b ρ h ha.
           unshelve eapply ihcod, irrLR, Rbody; tea.
@@ -128,7 +128,7 @@ Section Symmetry.
     Proof.
       split.
       - intros [???????? r1 r2|].
-        * unshelve eapply PairLRPair; tea.
+        * pair_lrpair; tea.
           2: etransitivity; tea; eapply ParamRedTy.eqdom.
           + intros; now eapply ihdom.
           + etransitivity; tea; erewrite 2!eq_subst_scons.
@@ -137,7 +137,7 @@ Section Symmetry.
           + intros; (unshelve now eapply ihcod, irrLR); tea.
         * constructor; eapply convneu_conv; tea; eapply ParamRedTy.eq.
       - intros [???????? r1 r2|].
-        * unshelve eapply PairLRPair; tea.
+        * pair_lrpair; tea.
           2: etransitivity; tea; eapply ParamRedTy.eqdom.
           + intros; now eapply ihdom.
           + etransitivity; tea; erewrite 2!eq_subst_scons.

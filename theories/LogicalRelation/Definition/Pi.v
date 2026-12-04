@@ -90,3 +90,8 @@ Module PiRedTmEq.
 End PiRedTmEq.
 
 Export PiRedTmEq(PiRedTm,Build_PiRedTm,PiRedTmEq,Build_PiRedTmEq).
+
+(** Graded fork: the grade of a reducible λ is the projection [PiRedTyPack.grd];
+    unification does not always see through it, so we convert first. *)
+Ltac lam_lrfun := match goal with |- isLRFun ?P (tLambda ?g _ _) =>
+  change g with (PiRedTyPack.grd P); eapply LamLRFun end.
