@@ -75,6 +75,12 @@ Section Symmetry.
           eapply wfTermConv; refold; tea.
           now symmetry.
         * now eapply stability.
+    - intros * ? ihA ? ihB **.
+      econstructor.
+      1: now eapply ihA.
+      eapply ihB.
+      econstructor; tea.
+      now eapply ihA.
     - intros * ?? ? IHM  **.
       edestruct IHM as [[U' [IHM' HconvM]] ?] ; tea.
       now econstructor.
@@ -259,6 +265,48 @@ Section Symmetry.
         symmetry.
         eapply stability ; tea.
         now econstructor.
+    - intros * ? [ih hnn] ? [ihC hC] ? [ihu hu] [hm hn] Δ HΔ.
+      assert [Γ,, tSigW gr A B |-[de] C] by boundary.
+      assert [|-[de] Γ,, tSigW gr A B] by boundary.
+      assert [Γ |-[de] tSigW gr A B] as [HA HB]%dup by boundary.
+      eapply sigW_ty_inv in HB as [HA' HB].
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct ih as [T [hT eT]]; tea.
+      pose proof eT as [A0 [B0 [-> eA eB]]]%conv_sigW_l.
+      2:{
+        eapply type_isType.
+        1: boundary.
+        now eapply algo_conv_wh in hT as [].
+      }
+      assert [Δ |-[de] A] by (eapply stability; tea).
+      assert [Δ |-[de] A0] by boundary.
+      assert [|-[de] Γ,, A ≅ Δ,, A] by (eapply conv_ccons; tea; now eapply TypeRefl).
+      assert [|-[de] Δ,, A ≅ Γ,, A] by now symmetry.
+      assert [Δ,, A |-[de] B] by (eapply stability; tea).
+      assert [Δ,, A |-[de] B0] by boundary.
+      assert [|-[de] Δ,, A0 ≅ Δ,, A] by (eapply conv_ccons; [eapply ctx_refl; boundary| now eapply TypeSym]).
+      assert [Δ,, A0 |-[de] B0] by (eapply stability; tea).
+      assert [Γ |-[de] tSigW gr A B ≅ tSigW gr A0 B0] by (eapply stability; tea).
+      assert [Δ |-[de] tSigW gr A0 B0 ≅ tSigW gr A B] by now eapply TypeSym.
+      assert [Γ |-[de] A ≅ A0] by (eapply stability; tea).
+      assert [Γ,, A |-[de] B ≅ B0] by (eapply stability; tea).
+      assert [|-[de] Γ,, tSigW gr A B ≅ Δ,, tSigW gr A0 B0] by now eapply conv_ccons.
+      assert [|-[de] Γ,, A,, B ≅ Δ,, A0,, B0] by (eapply conv_ccons; [eapply conv_ccons|]; tea).
+      assert [|-[de] Δ,, A0,, B0 ≅ Γ,, A,, B] as HΔAB by now symmetry.
+      assert [|-[de] Δ,, tSigW gr A0 B0 ≅ Γ,, tSigW gr A B] by now symmetry.
+      assert [Δ,, tSigW gr A0 B0 |-[de] C' ≅ C] by (eapply stability; [now eapply TypeSym|]; tea).
+      assert [Γ |-[de] n ≅ n' : tSigW gr A B] by now eapply conv_neu_sound.
+      eexists; split.
+      1: eapply (neuProdRecCong (A := A0) (B := B0)); tea.
+      + now eapply ihC.
+      + eapply algo_conv_conv.
+        * now eapply ihu.
+        * eapply ctx_refl; boundary.
+        * eapply TypeSym, prodRecMotive_conv_annot; tea.
+        * eapply stability; [|exact HΔAB]; boundary.
+        * eapply stability; [|exact HΔAB]; boundary.
+      + eapply stability; [|exact HΔ'].
+        now eapply typing_subst1.
     - intros * ? IHm  **.
       edestruct IHm as [[A'' [IHm' Hconv]] ?] ; tea ; clear IHm.
       assert [Δ |-[de] A' ≅ A''] as Hconv'.
@@ -347,6 +395,27 @@ Section Symmetry.
           econstructor; now symmetry.
         * now eapply stability.
     - econstructor.
+    - intros * ? ihA ? ihB ? ihSig **.
+      econstructor.
+      1: now eapply ihA.
+      eapply ihB; econstructor; tea.
+      econstructor; now eapply ihA.
+    - intros * ? [iha ha] ? [ihb hb] [hp hq] Δ HΔ.
+      econstructor.
+      1: now eapply iha.
+      assert [Γ |-[de] tSigW gr A B] as [? HB]%sigW_ty_inv by boundary.
+      assert [Δ |-[ de ] B[a..] ≅ B[a'..]].
+      1:{
+        eapply stability; [|now symmetry].
+        eapply typing_subst1; tea.
+        now eapply TypeRefl.
+      }
+      eapply algo_conv_conv.
+      * now eapply ihb.
+      * eapply ctx_refl; now boundary.
+      * eassumption.
+      * eapply stability; [|now symmetry]; boundary.
+      * eapply stability; [|now symmetry]; boundary.
     - intros * ? IH  **.
       edestruct IH as [[? []] ?] ; tea.
       now econstructor.
@@ -441,6 +510,16 @@ Section Transitivity.
       + now eapply ihA.
       + eapply ihx; tea; now symmetry.
       + eapply ihy; tea; now symmetry.
+    - intros * ? [IHA ] ? IHB ? ? ? * ? Hconv.
+      inversion Hconv ; subst ; clear Hconv.
+      2:{
+        apply algo_conv_wh in H5 as [e _].
+        now inversion e.
+        }
+        econstructor.
+        + eapply IHA ; tea.
+        + eapply IHB ; tea.
+          now econstructor.
     - intros * ?? ? IH ? ? ? * ? Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold; cycle -1.
       1: econstructor ; tea ; now eapply IH.
@@ -533,6 +612,28 @@ Section Transitivity.
         econstructor; tea.
         symmetry.
         now econstructor.
+    - intros * ? [ih hnn] ? [ihC hC] ? [ihu hu] [hm hn] * HΔ Hconv.
+      inversion Hconv ; subst ; clear Hconv ; refold.
+      match goal with H : [_ |-[al] n' ~h _ ▹ _] |- _ => eapply ih in H as [hn'' eΣ]; [|tea] end.
+      match type of eΣ with [_ |-[de] _ ≅ tSigW _ ?X ?Y] => rename X into A1; rename Y into B1 end.
+      pose proof eΣ as [eA eB]%sigW_ty_inj.
+      assert [Γ,, tSigW gr A B |-[de] C] by boundary.
+      assert [|-[de] Γ,, tSigW gr A B] by boundary.
+      assert [Γ |-[de] tSigW gr A B] as [HA HB]%dup by boundary.
+      eapply sigW_ty_inv in HB as [HA' HB].
+      assert [Γ |-[de] A1] by boundary.
+      assert [Γ,, A |-[de] B1] by boundary.
+      assert [|-[de] Γ,, A1 ≅ Γ,, A] by (eapply conv_ccons; [eapply ctx_refl; boundary| now eapply TypeSym]).
+      assert [Γ,, A1 |-[de] B1] by (eapply stability; tea).
+      split.
+      + eapply (neuProdRecCong (A := A) (B := B)); tea.
+        * eapply ihC; [|eassumption].
+          now eapply conv_ccons.
+        * eapply ihu; [| |eassumption].
+          1: eapply conv_ccons; [eapply conv_ccons|]; tea.
+          eapply TypeSym, prodRecMotive_conv_annot; tea.
+      + eapply typing_subst1; tea.
+        now eapply conv_neu_sound.
     - intros * ? IH ? ? ? ? ? * ? Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       edestruct IH as [[? HconvA] ?] ; tea.
@@ -675,9 +776,47 @@ Section Transitivity.
       1,2: unshelve epose proof (redty_whnf r _); try constructor; congruence.
       2: refold; apply algo_conv_wh in H1 as [? _]; inv_whne.
       econstructor.
+    - intros * ? [IHA HpostA] ? IHB [] ? A'' ? HΓ Hconvty Hconv.
+      replace A'' with U in *.
+      2:{
+        eapply algo_conv_wh in Hconv as [].
+        symmetry.
+        eapply red_whnf.
+        2: gen_typing.
+        now eapply red_compl_univ_r, redty_red in Hconvty.
+      }
+      inversion Hconv ; subst ; clear Hconv ; refold.
+      2: inversion H1.
+      econstructor.
+      1: now eapply IHA.
+      eapply IHB.
+      3: eassumption.
+      + econstructor ; tea. now econstructor.
+      + do 3 econstructor.
+        * now symmetry in HΓ ; boundary.
+        * econstructor.
+          boundary.
+    - intros * ? [iha ha] ? [ihb hb] [] * ? h Hconv.
+      inversion Hconv ; subst ; clear Hconv ; refold.
+      all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
+      all: try match goal with H : isPosType _ |- _ => destruct H end.
+      all: try solve [now unshelve eapply ty_conv_inj in h ; [econstructor | econstructor | cbn in *]].
+      pose proof (sigW_ty_inj_grade _ _ _ _ _ h); subst.
+      eapply sigW_ty_inj in h as [eA2 eB2].
+      assert [Γ |-[de] tSigW gr A B] as [? HB]%sigW_ty_inv by boundary.
+      assert [Γ |-[de] a' : A] by boundary.
+      econstructor.
+      1: eapply iha ; tea.
+      eapply ihb; tea.
+      eapply TypeTrans.
+      + eapply typing_subst1; [|exact eB2].
+        eapply TermRefl, wfTermConv; tea.
+        now eapply TypeSym.
+      + eapply typing_subst1; [now eapply TermSym|].
+        now eapply TypeRefl.
     - intros * Hnconv IH ? ? ? ? * ? h Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
-      1-5,7,9,10: now inversion Hnconv.
+      1-5,7,9-12: now inversion Hnconv.
       1,2: destruct H ;
           now unshelve eapply ty_conv_inj in h ; [now econstructor | now econstructor | cbn in *].
       econstructor ; tea.
