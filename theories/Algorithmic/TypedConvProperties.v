@@ -87,7 +87,7 @@ Section ConvWk.
       + now bsimpl.
     - intros * ? IH *; cbn.
       econstructor; now eapply IH.
-    - intros ??? A? ? IH *; cbn.
+    - intros ???? A? ? IH *; cbn.
       rewrite (subst_ren_wk_up (A:=A)).
       econstructor; now eapply IH.
     - intros * ? IHe ? IHp **; erewrite <-2!wk_idElim, subst_ren_wk_up2.
@@ -215,8 +215,7 @@ Proof.
     now eapply in_ctx_inj.
   - intros * ? IH ? ? ?? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
-    apply IH in H6.
-    now inversion H6.
+    match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => apply IH in H; now inversion H end.
   - intros * ? IH ?????? ?? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
     now reflexivity.
@@ -225,12 +224,10 @@ Proof.
     now reflexivity.
   - intros * ? IH ?? Hconv.
     inversion Hconv; subst; clear Hconv; refold.
-    apply IH in H3.
-    now inversion H3.
+    match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => apply IH in H; now inversion H end.
   - intros * ? IH ?? Hconv.
     inversion Hconv; subst; clear Hconv; refold.
-    apply IH in H3.
-    now inversion H3.
+    match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => apply IH in H; now inversion H end.
   - intros * _ * _ * _ * ? ? ? _ ? _ * Hconv.
     inversion Hconv; now subst.
   - intros * ? IH ???? Hconv.
