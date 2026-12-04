@@ -10,7 +10,9 @@
     arguments in the source; in the target it becomes a body with two bound variables,
     which applies [hs] to them, erasing the ones whose grade lies in E.  A weak pair
     becomes a target pair (its first component erased when its grade lies in E) and
-    [prodrec] becomes [tprodrec], which forces the scrutinee once (stage R2). *)
+    [prodrec] becomes [tprodrec], which forces the scrutinee once (stage R2).  Lists
+    (stage I4) become target lists; [listrec]'s step [hc] (a function of three arguments)
+    becomes a body with three bound variables, as for [natrec]. *)
 From LogRel Require Import Utils Syntax.All.
 From LogRel.Graded Require Import Modality Target.
 
@@ -22,6 +24,10 @@ Section Erasure.
 
   Definition natrec_body (gp gq : grade) (s : ttm) : ttm :=
     tapp (tapp (tren (fun x => S (S x)) s) (arg gp (tvar 1))) (arg gq (tvar 0)).
+
+  Definition listrec_body (gp gq gr : grade) (c : ttm) : ttm :=
+    tapp (tapp (tapp (tren (fun x => S (S (S x))) c) (arg gp (tvar 2))) (arg gq (tvar 1)))
+      (arg gr (tvar 0)).
 
   Fixpoint ext (t : term) : ttm :=
     match t with
@@ -38,8 +44,11 @@ Section Erasure.
     | tRefl _ _ => tzero
     | tPairW p _ _ a b => tprod (arg p (ext a)) (ext b)
     | tProdRec _ _ _ n u => tprodrec (ext n) (ext u)
+    | tNil _ => tlnil
+    | tCons _ hd tl => tlcons (ext hd) (ext tl)
+    | tListElim gp gq gr _ _ hn hc l => tlistrec (ext hn) (listrec_body gp gq gr (ext hc)) (ext l)
     | tSort _ | tProd _ _ _ | tNat | tEmpty | tEmptyElim _ _ | tSig _ _ _
-    | tId _ _ _ | tSigW _ _ _ => terased
+    | tId _ _ _ | tSigW _ _ _ | tList _ => terased
     end.
 
   Lemma tren_arg xi p w : tren xi (arg p w) = arg p (tren xi w).
@@ -58,7 +67,8 @@ Section Erasure.
   Proof.
     induction t; intros ρ; cbn; rewrite ?tren_arg; ihrw; try reflexivity.
     all: try (f_equal; apply tren_ext; intros [|[]]; reflexivity).
-    unfold natrec_body. rewrite ?tren_arg, !tren_tren. cbn. reflexivity.
+    - unfold natrec_body. rewrite ?tren_arg, !tren_tren. cbn. reflexivity.
+    - unfold listrec_body. rewrite ?tren_arg, !tren_tren. cbn. reflexivity.
   Qed.
 
   Lemma ext_subst t : forall σ, ext (subst_term σ t) = tsubst (fun x => ext (σ x)) (ext t).
@@ -67,8 +77,10 @@ Section Erasure.
     all: try (f_equal; apply tsubst_ext; intros []; cbn; [reflexivity|];
       unfold funcomp; now rewrite ext_ren).
     2:{ f_equal. apply tsubst_ext. intros [|[]]; cbn; [reflexivity|reflexivity|]. now rewrite !ext_ren. }
-    unfold natrec_body. rewrite ?tsubst_arg, tsubst_tren. cbn.
-    rewrite tren_tsubst. do 3 f_equal. apply tsubst_ext. intros x. now rewrite tren_tren.
+    - unfold natrec_body. rewrite ?tsubst_arg, tsubst_tren. cbn.
+      rewrite tren_tsubst. do 3 f_equal. apply tsubst_ext. intros x. now rewrite tren_tren.
+    - unfold listrec_body. rewrite ?tsubst_arg, tsubst_tren. cbn.
+      rewrite tren_tsubst. do 4 f_equal. apply tsubst_ext. intros x. now rewrite !tren_tren.
   Qed.
 
   Corollary ext_beta t a : ext (t[a..]) = tsubst (tcons (ext a) tvar) (ext t).
@@ -95,5 +107,28 @@ Section Erasure.
     tsubst s (ext (tNatElim gp gq P hz hs n))
     = tnatrec (tsubst s (ext hz)) (natrec_body gp gq (tsubst s (ext hs))) (tsubst s (ext n)).
   Proof. cbn -[natrec_body]. now rewrite natrec_body_subst. Qed.
+
+  (** The target of [listrec] on a [cons] applies [hc] to the head, the tail and the
+      recursive result. *)
+  Lemma listrec_body_step gp gq gr c n a l :
+    tsubst (tcons (tlistrec n (listrec_body gp gq gr c) l) (tcons l (tcons a tvar)))
+      (listrec_body gp gq gr c)
+    = tapp (tapp (tapp c (arg gp a)) (arg gq l)) (arg gr (tlistrec n (listrec_body gp gq gr c) l)).
+  Proof.
+    unfold listrec_body at 2. cbn. rewrite !tsubst_arg, tsubst_tren. cbn.
+    now rewrite tsubst_tvar.
+  Qed.
+
+  Lemma listrec_body_subst gp gq gr s w :
+    tsubst (tup (tup (tup s))) (listrec_body gp gq gr w) = listrec_body gp gq gr (tsubst s w).
+  Proof.
+    unfold listrec_body. cbn. rewrite !tsubst_arg, tsubst_tren. cbn.
+    rewrite tren_tsubst. do 3 f_equal. apply tsubst_ext. intros x. now rewrite !tren_tren.
+  Qed.
+
+  Lemma ext_listrec_subst gp gq gr A P hn hc l s :
+    tsubst s (ext (tListElim gp gq gr A P hn hc l))
+    = tlistrec (tsubst s (ext hn)) (listrec_body gp gq gr (tsubst s (ext hc))) (tsubst s (ext l)).
+  Proof. cbn -[listrec_body]. now rewrite listrec_body_subst. Qed.
 
 End Erasure.

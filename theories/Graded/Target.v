@@ -6,7 +6,9 @@
     which stands for erased arguments and for everything without computational content
     (types, equality proofs).  [tnatrec z s n]: [s] binds two variables, [tvar 1] is the
     predecessor and [tvar 0] the recursive result.  Evaluation is weak-head, call-by-name
-    ([tstep], [treds]). *)
+    ([tstep], [treds]).  Lists (stage I4): [tlnil], [tlcons a l] and [tlistrec n c l],
+    where [c] binds three variables: [tvar 2] is the head, [tvar 1] the tail and
+    [tvar 0] the recursive result. *)
 From Stdlib Require Import Arith.
 
 Inductive ttm : Type :=
@@ -20,6 +22,9 @@ Inductive ttm : Type :=
 | tfst (t : ttm)
 | tsnd (t : ttm)
 | tprodrec (t u : ttm)                (* u binds 2: tvar 1 first component, tvar 0 second *)
+| tlnil
+| tlcons (a l : ttm)
+| tlistrec (n c l : ttm)               (* c binds 3: tvar 2 head, tvar 1 tail, tvar 0 result *)
 | terased.
 
 Definition tcons {X} (a : X) (f : nat -> X) : nat -> X :=
@@ -37,6 +42,9 @@ Fixpoint tren (xi : nat -> nat) (t : ttm) : ttm :=
   | tfst t => tfst (tren xi t)
   | tsnd t => tsnd (tren xi t)
   | tprodrec t u => tprodrec (tren xi t) (tren (turen (turen xi)) u)
+  | tlnil => tlnil
+  | tlcons a l => tlcons (tren xi a) (tren xi l)
+  | tlistrec n c l => tlistrec (tren xi n) (tren (turen (turen (turen xi))) c) (tren xi l)
   | tzero => tzero
   | terased => terased
   end.
@@ -54,6 +62,9 @@ Fixpoint tsubst (s : nat -> ttm) (t : ttm) : ttm :=
   | tfst t => tfst (tsubst s t)
   | tsnd t => tsnd (tsubst s t)
   | tprodrec t u => tprodrec (tsubst s t) (tsubst (tup (tup s)) u)
+  | tlnil => tlnil
+  | tlcons a l => tlcons (tsubst s a) (tsubst s l)
+  | tlistrec n c l => tlistrec (tsubst s n) (tsubst (tup (tup (tup s))) c) (tsubst s l)
   | tzero => tzero
   | terased => terased
   end.
@@ -62,14 +73,14 @@ Lemma tren_ext t : forall xi zeta, (forall x, xi x = zeta x) -> tren xi t = tren
 Proof.
   induction t; intros xi zeta H; simpl; f_equal; auto;
     match goal with IH : forall _ _, _ -> tren _ ?t = tren _ ?t |- tren _ ?t = tren _ ?t =>
-      apply IH; intros [|[|x]]; simpl; auto end.
+      apply IH; intros [|[|[|x]]]; simpl; auto end.
 Qed.
 
 Lemma tsubst_ext t : forall s s', (forall x, s x = s' x) -> tsubst s t = tsubst s' t.
 Proof.
   induction t; intros s s' H; simpl; f_equal; auto;
     match goal with IH : forall _ _, _ -> tsubst _ ?t = tsubst _ ?t |- tsubst _ ?t = tsubst _ ?t =>
-      apply IH; intros [|[|x]]; simpl; rewrite ?H; auto end.
+      apply IH; intros [|[|[|x]]]; simpl; rewrite ?H; auto end.
 Qed.
 
 Ltac crw := match goal with
@@ -79,26 +90,26 @@ Ltac crw := match goal with
 Lemma tren_tren t : forall xi zeta, tren zeta (tren xi t) = tren (fun x => zeta (xi x)) t.
 Proof.
   induction t; intros xi zeta; simpl; f_equal; auto;
-    crw; apply tren_ext; intros [|[|x]]; reflexivity.
+    crw; apply tren_ext; intros [|[|[|x]]]; reflexivity.
 Qed.
 
 Lemma tsubst_tren t : forall xi s, tsubst s (tren xi t) = tsubst (fun x => s (xi x)) t.
 Proof.
   induction t; intros xi s; simpl; f_equal; auto;
-    crw; apply tsubst_ext; intros [|[|x]]; reflexivity.
+    crw; apply tsubst_ext; intros [|[|[|x]]]; reflexivity.
 Qed.
 
 Lemma tren_tsubst t : forall xi s, tren xi (tsubst s t) = tsubst (fun x => tren xi (s x)) t.
 Proof.
   induction t; intros xi s; simpl; f_equal; auto;
-    crw; apply tsubst_ext; intros [|[|x]]; simpl;
+    crw; apply tsubst_ext; intros [|[|[|x]]]; simpl;
     rewrite ?tren_tren; try reflexivity; apply tren_ext; intros; reflexivity.
 Qed.
 
 Lemma tsubst_tsubst t : forall s s', tsubst s' (tsubst s t) = tsubst (fun x => tsubst s' (s x)) t.
 Proof.
   induction t; intros s s'; simpl; f_equal; auto;
-    crw; apply tsubst_ext; intros [|[|x]]; simpl;
+    crw; apply tsubst_ext; intros [|[|[|x]]]; simpl;
     try reflexivity;
     rewrite ?tsubst_tren, ?tren_tsubst, ?tren_tren; try reflexivity;
     rewrite ?tsubst_tren, ?tren_tsubst; apply tsubst_ext; intros; simpl; rewrite ?tren_tren; reflexivity.
@@ -108,7 +119,7 @@ Lemma tsubst_tvar t : tsubst tvar t = t.
 Proof.
   induction t; simpl; f_equal; auto;
     match goal with IH : tsubst tvar ?t = ?t |- _ = ?t => rewrite <- IH at 2 end;
-    apply tsubst_ext; intros [|[|x]]; reflexivity.
+    apply tsubst_ext; intros [|[|[|x]]]; reflexivity.
 Qed.
 
 Lemma tren_as_tsubst t : forall xi, tren xi t = tsubst (fun x => tvar (xi x)) t.
@@ -141,7 +152,11 @@ Inductive tstep : ttm -> ttm -> Prop :=
 | ts_fst t t' : tstep t t' -> tstep (tfst t) (tfst t')
 | ts_snd t t' : tstep t t' -> tstep (tsnd t) (tsnd t')
 | ts_pr_pair a b u : tstep (tprodrec (tprod a b) u) (tsubst (tcons b (tcons a tvar)) u)
-| ts_pr t t' u : tstep t t' -> tstep (tprodrec t u) (tprodrec t' u).
+| ts_pr t t' u : tstep t t' -> tstep (tprodrec t u) (tprodrec t' u)
+| ts_lr_nil n c : tstep (tlistrec n c tlnil) n
+| ts_lr_cons n c a l :
+    tstep (tlistrec n c (tlcons a l)) (tsubst (tcons (tlistrec n c l) (tcons l (tcons a tvar))) c)
+| ts_lr l l' n c : tstep l l' -> tstep (tlistrec n c l) (tlistrec n c l').
 
 Inductive treds : ttm -> ttm -> Prop :=
 | tr_refl t : treds t t
@@ -167,6 +182,17 @@ Proof. induction 1; eauto using treds, tstep. Qed.
 
 Lemma treds_prodrec t t' u : treds t t' -> treds (tprodrec t u) (tprodrec t' u).
 Proof. induction 1; eauto using treds, tstep. Qed.
+
+Lemma treds_listrec n c l l' : treds l l' -> treds (tlistrec n c l) (tlistrec n c l').
+Proof. induction 1; eauto using treds, tstep. Qed.
+
+Lemma tbeta3 s a b c t :
+  tsubst (tcons a (tcons b (tcons c tvar))) (tsubst (tup (tup (tup s))) t)
+  = tsubst (tcons a (tcons b (tcons c s))) t.
+Proof.
+  rewrite tsubst_tsubst. apply tsubst_ext; intros [|[|[|x]]]; simpl; try reflexivity.
+  rewrite !tsubst_tren. apply tsubst_tvar.
+Qed.
 
 (** Numerals and evaluation to a numeral (weak-head, under [tsucc]). *)
 Fixpoint tnum (k : nat) : ttm := match k with 0 => tzero | S k => tsucc (tnum k) end.
