@@ -70,6 +70,7 @@ theories/LogicalRelation/Introductions/SimpleArr.v
 theories/LogicalRelation/Introductions/Nat.v
 theories/LogicalRelation/Introductions/Empty.v
 theories/LogicalRelation/Introductions/Sigma.v
+theories/LogicalRelation/Introductions/SigmaW.v
 theories/LogicalRelation/Introductions/Id.v
 
 theories/Validity/Validity.v
