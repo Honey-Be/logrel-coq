@@ -79,35 +79,6 @@ Section ConvSoundNeg.
     | _ => idtac
     end.
 
-  (** Moving the motive and the branch of a weak Σ eliminator along a conversion of
-      the weak Σ type (graded fork). *)
-  Lemma prodRec_conv_transport {Γ gr A B A' B' C C' u u'} :
-    [Γ |-[de] tSigW gr A' B' ≅ tSigW gr A B] ->
-    [Γ,, tSigW gr A' B' |-[de] C ≅ C'] ->
-    [Γ,, A',, B' |-[de] u ≅ u' : prodRecMotive gr A' B' C] ->
-    [Γ,, tSigW gr A B |-[de] C ≅ C'] × [Γ,, A,, B |-[de] u ≅ u' : prodRecMotive gr A B C].
-  Proof.
-    intros eΣ HC Hu.
-    assert [Γ |-[de] tSigW gr A B] as HΣ by boundary.
-    assert [Γ |-[de] tSigW gr A' B'] as HΣ' by boundary.
-    pose proof HΣ as [HA HB]%sigW_ty_inv.
-    pose proof HΣ' as [HA' HB']%sigW_ty_inv.
-    assert [Γ |-[de] tSigW gr A B ≅ tSigW gr A' B'] as eΣ' by (now symmetry).
-    pose proof eΣ' as [eA eB]%sigW_ty_inj.
-    assert [Γ,, tSigW gr A B |-[de] C ≅ C'] as HC2.
-    { eapply stability ; [eassumption|].
-      eapply conv_ccons ; tea.
-      eapply ctx_refl ; boundary. }
-    split ; [exact HC2|].
-    eapply TermConv.
-    + eapply stability ; [eassumption|].
-      eapply conv_ccons ; [eapply conv_ccons|] ; tea.
-      eapply ctx_refl ; boundary.
-    + assert [Γ,, tSigW gr A B |-[de] C] by boundary.
-      eapply TypeSym, (prodRecMotive_conv_annot (C := C) (C' := C)) ; tea.
-      now eapply TypeRefl.
-  Qed.
-
   Lemma _implem_conv_neg_sound :
     funrec _conv conv_sound_pre conv_sound_type.
   Proof.
@@ -618,28 +589,6 @@ Section TypingSoundNeg.
   | (check_state;Γ;T;t) => [Γ |-[de] T]
   end.
 
-
-  (** Moving the branch of a weak Σ eliminator along a conversion of the weak Σ type
-      (graded fork). *)
-  Lemma prodRec_ty_transport {Γ gr A B A' B' C u} :
-    [Γ |-[de] tSigW gr A B ≅ tSigW gr A' B'] ->
-    [Γ,, tSigW gr A B |-[de] C] ->
-    [Γ,, A',, B' |-[de] u : prodRecMotive gr A' B' C] ->
-    [Γ,, A,, B |-[de] u : prodRecMotive gr A B C].
-  Proof.
-    intros eΣ HC Hu.
-    assert [Γ |-[de] tSigW gr A B] as HΣ by boundary.
-    assert [Γ |-[de] tSigW gr A' B'] as HΣ' by boundary.
-    pose proof HΣ as [HA HB]%sigW_ty_inv.
-    pose proof HΣ' as [HA' HB']%sigW_ty_inv.
-    pose proof eΣ as [eA eB]%sigW_ty_inj.
-    eapply wfTermConv.
-    + eapply stability ; [eassumption|].
-      eapply conv_ccons ; [eapply conv_ccons|] ; tea.
-      eapply ctx_refl ; boundary.
-    + eapply TypeSym, (prodRecMotive_conv_annot (C := C) (C' := C)) ; tea.
-      now eapply TypeRefl.
-  Qed.
 
   Lemma _implem_typing_sound_neg :
     funrec (typing conv) typing_sound_neg_pre typing_sound_neg_type.

@@ -133,27 +133,6 @@ Section Preliminaries.
     constructor ; boundary.
   Qed.
 
-  (** Weak Σ (graded fork). *)
-  Lemma pairW_conv_grade {g g'} Γ A B a b A' B' a' b' T :
-    [Γ |-[de] tPairW g A B a b ≅ tPairW g' A' B' a' b' : T] -> g' = g.
-  Proof.
-    intros H.
-    pose proof H as (?&[-> ????]&H1)%boundary_tm_conv_l%termGen'.
-    pose proof H as (?&[-> ????]&H2)%boundary_tm_conv_r%termGen'.
-    assert (Hs : [Γ |-[de] tSigW g _ _ ≅ tSigW g' _ _]) by (eapply TypeTrans; [exact H1|eapply TypeSym; exact H2]).
-    eapply sigW_ty_inj_grade in Hs.
-    now rewrite Hs.
-  Qed.
-
-  Lemma code_conv_grade_sigW {g g'} Γ A B A' B' T :
-    [Γ |-[de] tSigW g A B ≅ tSigW g' A' B' : T] -> g' = g.
-  Proof.
-    intros H.
-    pose proof H as (?&[-> ??]&H1)%boundary_tm_conv_l%termGen'.
-    eapply (sigW_tm_inj_grade Γ).
-    eapply TermConv; [exact H|now apply TypeSym].
-  Qed.
-
   Lemma pairW_conv_comps {g g'} Γ A B a b A' B' a' b' T :
     [Γ |-[de] tPairW g A B a b ≅ tPairW g' A' B' a' b' : T] ->
     [Γ |-[de] a ≅ a' : A] × [Γ |-[de] b ≅ b' : B[a..]].
@@ -164,35 +143,6 @@ Section Preliminaries.
     { eapply TermConv ; [exact Hty|now eapply TypeSym]. }
     pose proof (pairW_conv_inj _ _ _ _ _ _ PairWPairW PairWPairW Hty') as Hv.
     cbn in Hv ; prod_hyp_splitter ; now split.
-  Qed.
-
-  (** Moving the motive and the branch of a weak Σ eliminator along a conversion of
-      the weak Σ type. *)
-  Lemma prodRec_conv_transport {Γ gr A B A' B' C C' u u'} :
-    [Γ |-[de] tSigW gr A' B' ≅ tSigW gr A B] ->
-    [Γ,, tSigW gr A' B' |-[de] C ≅ C'] ->
-    [Γ,, A',, B' |-[de] u ≅ u' : prodRecMotive gr A' B' C] ->
-    [Γ,, tSigW gr A B |-[de] C ≅ C'] × [Γ,, A,, B |-[de] u ≅ u' : prodRecMotive gr A B C].
-  Proof.
-    intros eΣ HC Hu.
-    assert [Γ |-[de] tSigW gr A B] as HΣ by boundary.
-    assert [Γ |-[de] tSigW gr A' B'] as HΣ' by boundary.
-    pose proof HΣ as [HA HB]%sigW_ty_inv.
-    pose proof HΣ' as [HA' HB']%sigW_ty_inv.
-    assert [Γ |-[de] tSigW gr A B ≅ tSigW gr A' B'] as eΣ' by (now eapply TypeSym).
-    pose proof eΣ' as [eA eB]%sigW_ty_inj.
-    assert [Γ,, tSigW gr A B |-[de] C ≅ C'] as HC2.
-    { eapply stability ; [eassumption|].
-      eapply conv_ccons ; tea.
-      eapply ctx_refl ; boundary. }
-    split ; [exact HC2|].
-    eapply TermConv.
-    + eapply stability ; [eassumption|].
-      eapply conv_ccons ; [eapply conv_ccons|] ; tea.
-      eapply ctx_refl ; boundary.
-    + assert [Γ,, tSigW gr A B |-[de] C] by boundary.
-      eapply TypeSym, (prodRecMotive_conv_annot (C := C) (C' := C)) ; tea.
-      now eapply TypeRefl.
   Qed.
 
 End Preliminaries.

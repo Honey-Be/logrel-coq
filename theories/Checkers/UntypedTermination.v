@@ -318,28 +318,6 @@ End AlgoStr.
 
 Import DeclarativeTypingProperties.
 
-(** Graded fork: whnfs of a weak Σ type are weak pairs or neutrals. *)
-Section PairWView.
-  Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
-
-  Lemma sigW_isPairW Γ t {gr A B} :
-    [Γ |-[de] t : tSigW gr A B] ->
-    whnf t ->
-    isPairW t.
-  Proof.
-    intros Hty wh; destruct wh.
-    all: try now econstructor.
-    all: eapply termGen' in Hty; cbn in *.
-    all: exfalso.
-    all: prod_hyp_splitter ; try easy; subst.
-    all:
-      match goal with
-        H : [_ |-[de] _ ≅ tSigW _ _ _] |- _ => unshelve eapply ty_conv_inj in H as Hconv
-      end; try econstructor.
-    all: now cbn in Hconv.
-  Qed.
-End PairWView.
-
 Section ConversionTerminates.
 
 Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!TypeReductionComplete de}
