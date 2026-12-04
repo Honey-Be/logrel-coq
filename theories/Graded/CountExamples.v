@@ -22,10 +22,11 @@ Import DeclarativeTypingData.
 Module RejectFive.
 Section S.
   Variable decode : grade -> M Five.
+  Variable prA : grade -> Prop.
 
   (** A linear variable used twice: [λ^1 x. f ·^1 x ·^1 x]. *)
   Theorem reject_dup g h A γ : decode g = Five.I -> decode h = Five.I ->
-    ~ usage Five decode γ (tLambda g A (tApp h (tApp h (tRel 1) (tRel 0)) (tRel 0))).
+    ~ usage Five decode prA γ (tLambda g A (tApp h (tApp h (tRel 1) (tRel 0)) (tRel 0))).
   Proof.
     intros Hg Hh Hu.
     apply gen_lam in Hu as (g0 & _ & Hb).
@@ -42,7 +43,7 @@ Section S.
   Qed.
 
   (** A ghost variable used at runtime: [λ^π x. succ x] ([π] is erased). *)
-  Theorem reject_ghost g A γ : decode g = Five.Pi -> ~ usage Five decode γ (tLambda g A (tSucc (tRel 0))).
+  Theorem reject_ghost g A γ : decode g = Five.Pi -> ~ usage Five decode prA γ (tLambda g A (tSucc (tRel 0))).
   Proof.
     intros Hg Hu.
     apply gen_lam in Hu as (g0 & _ & Hb).
@@ -56,9 +57,10 @@ End RejectFive.
 Module RejectInt.
 Section S.
   Variable decode : grade -> M IntMod.
+  Variable prA : grade -> Prop.
 
   (** [λ^[1,1] x. 0]: the runtime interval [1,1] demands one use. *)
-  Theorem reject_unused g A γ : decode g = gone -> ~ usage IntMod decode γ (tLambda g A tZero).
+  Theorem reject_unused g A γ : decode g = gone -> ~ usage IntMod decode prA γ (tLambda g A tZero).
   Proof.
     intros Hg Hu.
     apply gen_lam in Hu as (g0 & _ & Hb).
@@ -90,15 +92,16 @@ Qed.
 
 Section S.
   Variable decode : grade -> M RT.
+  Variable prA : grade -> Prop.
 
-  Lemma succ_var_usage g A γ : usage RT decode γ (tLambda g A (tSucc (tRel 0))) -> le RT (decode g) (one RT).
+  Lemma succ_var_usage g A γ : usage RT decode prA γ (tLambda g A (tSucc (tRel 0))) -> le RT (decode g) (one RT).
   Proof.
     intros Hu. apply gen_lam in Hu as (g0 & _ & Hb).
     apply gen_succ, gen_var in Hb. exact (Hb 0).
   Qed.
 
   Lemma dup_var_usage g h A γ : decode h = one RT ->
-    usage RT decode γ (tLambda g A (tApp h (tApp h (tRel 1) (tRel 0)) (tRel 0))) ->
+    usage RT decode prA γ (tLambda g A (tApp h (tApp h (tRel 1) (tRel 0)) (tRel 0))) ->
     le RT (decode g) (add RT (one RT) (one RT)).
   Proof.
     intros Hh Hu.
@@ -116,26 +119,26 @@ Section S.
   Qed.
 
   (** Unused, but used once. *)
-  Theorem reject_unused g A γ : decode g = unused -> ~ usage RT decode γ (tLambda g A (tSucc (tRel 0))).
+  Theorem reject_unused g A γ : decode g = unused -> ~ usage RT decode prA γ (tLambda g A (tSucc (tRel 0))).
   Proof. intros Hg H. apply succ_var_usage in H. rewrite Hg in H. revert H. eapply not_le_hi; reflexivity || lia. Qed.
 
   (** At least 2, but used once. *)
-  Theorem reject_at_least g A γ : decode g = at_least_2 -> ~ usage RT decode γ (tLambda g A (tSucc (tRel 0))).
+  Theorem reject_at_least g A γ : decode g = at_least_2 -> ~ usage RT decode prA γ (tLambda g A (tSucc (tRel 0))).
   Proof. intros Hg H. apply succ_var_usage in H. rewrite Hg in H. revert H. apply not_le_lo. simpl. lia. Qed.
 
   (** At most 1, but used twice. *)
   Theorem reject_at_most g h A γ : decode g = at_most_1 -> decode h = one RT ->
-    ~ usage RT decode γ (tLambda g A (tApp h (tApp h (tRel 1) (tRel 0)) (tRel 0))).
+    ~ usage RT decode prA γ (tLambda g A (tApp h (tApp h (tRel 1) (tRel 0)) (tRel 0))).
   Proof. intros Hg Hh H. apply dup_var_usage in H; [|exact Hh]. rewrite Hg in H. revert H. eapply not_le_hi; reflexivity || lia. Qed.
 
   (** Exactly 1, but used twice. *)
   Theorem reject_exactly g h A γ : decode g = exactly_1 -> decode h = one RT ->
-    ~ usage RT decode γ (tLambda g A (tApp h (tApp h (tRel 1) (tRel 0)) (tRel 0))).
+    ~ usage RT decode prA γ (tLambda g A (tApp h (tApp h (tRel 1) (tRel 0)) (tRel 0))).
   Proof. intros Hg Hh H. apply dup_var_usage in H; [|exact Hh]. rewrite Hg in H. revert H. eapply not_le_hi; reflexivity || lia. Qed.
 
   (** Between 1 and 3, used once: accepted. *)
   Lemma accept_between g A : decode g = between_1_3 ->
-    usage RT decode (@vzero RT) (tLambda g A (tSucc (tRel 0))).
+    usage RT decode prA (@vzero RT) (tLambda g A (tSucc (tRel 0))).
   Proof.
     intros Hg. apply u_lam. eapply u_sub; [apply u_succ, u_var|].
     intros [|x]; cbn; [rewrite Hg|]; unfold le; cbn;

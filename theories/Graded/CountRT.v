@@ -9,8 +9,9 @@
     phase and moved the runtime lower end; here [e ∈ E] means runtime interval [0,0],
     so the slack only touches the total interval.
 
-    The earlier development also needed every [prodrec r] to have [r ≤ 1]; this calculus
-    has no [prodrec] yet (stage R2). *)
+    As in the earlier development, every [prodrec r] needs [r ≤ 1] (which gives
+    [PRgood r]): exact counts leave no slack for a grade that charges its scrutinee more
+    than once per forcing. *)
 From Stdlib Require Import Bool List Arith Lia.
 From LogRel Require Import Utils Syntax.All DeclarativeTyping GenericTyping.
 From LogRel.Graded Require Import Modality IntRT Usage Target Erasure ErasureFund Count CountFund CountInst.
@@ -51,13 +52,14 @@ Qed.
 (** Every interval contract is a runtime guarantee: the count of each variable lies in
     the runtime interval of its grade, both ends. *)
 Theorem count_sound_rt decode Γ γ t σ :
-  [Γ |-[de] t : tNat] -> usage RT decode γ t -> [ε |-[de]s σ : Γ] ->
-  (forall x, exists δ, usage RT decode δ (σ x)) ->
+  [Γ |-[de] t : tNat] -> usage RT decode (fun r => le RT (decode r) (one RT)) γ t -> [ε |-[de]s σ : Γ] ->
+  (forall x, exists δ, usage RT decode (fun r => le RT (decode r) (one RT)) δ (σ x)) ->
   exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext RT decode (σ x)) (ext RT decode t) k tr /\
     forall x, x < length Γ ->
       lo (Datatypes.fst (γ x)) <= cnt tr x /\ forall b, hi (Datatypes.fst (γ x)) = Some b -> cnt tr x <= b.
 Proof.
-  apply (count_sound_read RT laws decode (fun g c => lo (Datatypes.fst g) <= c /\ forall b, hi (Datatypes.fst g) = Some b -> c <= b)).
+  apply (count_sound_read RT laws decode (fun r => le RT (decode r) (one RT))
+    (fun r H _ => PRgood_le_one RT (decode r) H) (fun g c => lo (Datatypes.fst g) <= c /\ forall b, hi (Datatypes.fst g) = Some b -> c <= b)).
   intros g c e. apply reading.
 Qed.
 

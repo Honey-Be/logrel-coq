@@ -7,10 +7,14 @@
     fractions of [Frac.v] (the phase-split intervals of [IntRT.v] are in [CountRT.v]).
     The laws ([CountLaws]) and the readings are those of the earlier [CountInst.v].
 
-    The earlier development needed a side condition on [prodrec] grades ([PRgood]) and
-    showed with fractions that it is needed.  This calculus has strong Σ only (stage R2
-    adds weak Σ and [prodrec]), with G4's meet rule for pairs, so no side condition
-    appears yet. *)
+    Weak Σ and [prodrec] (stage R2) bring back the side condition of the earlier
+    development: a [prodrec] grade [r] outside E must charge its scrutinee enough,
+    [PRgood r] ([r · k ≤ k + e] with [e ∈ E]).  The usage judgment takes the allowed
+    [prodrec] grades as a parameter [prA]; [count_sound] needs [PRgood] of every allowed
+    runtime grade.  In the five-element structure and the intervals every grade outside
+    E is good, so [prA] can allow every grade.  With fractions [½] is not good:
+    [count_sound_frac] allows only good grades, and [prodrec_condition_needed] shows with
+    [prodrec ½ x 0] that the conclusion of [count_sound] fails once [½] is allowed. *)
 From Stdlib Require Import Bool List Arith Lia QArith Qcanon Psatz Lqa ZArith.
 From LogRel Require Import Utils Syntax.All DeclarativeTyping GenericTyping.
 From LogRel.Graded Require Import Modality Five IntExt Frac Usage Target Erasure ErasureFund
@@ -22,17 +26,19 @@ Section Read.
   Variable R : Modality.
   Hypothesis CL : CountLaws R.
   Variable decode : grade -> M R.
+  Variable prA : grade -> Prop.
+  Hypothesis HPR : forall r, prA r -> inE R (decode r) = false -> PRgood (decode r).
 
   Theorem count_sound_read (Q : M R -> nat -> Prop)
     (HQ : forall g c e, inE R e = true -> le R g (add R (emb1 c) e) -> Q g c)
     Γ γ t σ :
-    [Γ |-[de] t : tNat] -> usage R decode γ t -> [ε |-[de]s σ : Γ] ->
-    (forall x, exists δ, usage R decode δ (σ x)) ->
+    [Γ |-[de] t : tNat] -> usage R decode prA γ t -> [ε |-[de]s σ : Γ] ->
+    (forall x, exists δ, usage R decode prA δ (σ x)) ->
     exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext R decode (σ x)) (ext R decode t) k tr /\
       forall x, x < length Γ -> Q (γ x) (cnt tr x).
   Proof.
     intros Ht Hu Hσ Hus.
-    destruct (count_sound R CL decode Γ γ t σ Ht Hu Hσ Hus) as (k & tr & Hs & Hc & Hb).
+    destruct (count_sound R CL decode prA HPR Γ γ t σ Ht Hu Hσ Hus) as (k & tr & Hs & Hc & Hb).
     exists k, tr. split; [exact Hs|split; [exact Hc|]].
     intros x Hx. destruct (Hb x Hx) as (e & He & Hle). eapply HQ; eassumption.
   Qed.
@@ -70,6 +76,13 @@ Qed.
 Lemma emb1_five k : @emb1 Five k = match k with 0 => O | 1 => I | _ => W end.
 Proof. destruct k as [|[|k]]; [reflexivity | reflexivity | apply emb1_five_W]. Qed.
 
+(** Every grade outside E charges the scrutinee of [prodrec] enough. *)
+Lemma PRgood_all r : inE Five r = false -> @PRgood Five r.
+Proof.
+  intros Hr k. exists O. split; [reflexivity|]. rewrite emb1_five.
+  destruct r; try discriminate; destruct k as [|[|k]]; reflexivity.
+Qed.
+
 (** What the bound means: a grade in E (0, ε, π) allows no runtime forcing at all,
     1 allows at most one, ω any number. *)
 Lemma reading g c e : inE Five e = true -> le Five g (add Five (@emb1 Five c) e) ->
@@ -83,13 +96,13 @@ Qed.
 (** In a program of type ℕ, a variable whose grade is in E (0, ε, π) is never forced, and
     a variable of grade 1 at most once. *)
 Theorem count_sound_five decode Γ γ t σ :
-  [Γ |-[de] t : tNat] -> usage Five decode γ t -> [ε |-[de]s σ : Γ] ->
-  (forall x, exists δ, usage Five decode δ (σ x)) ->
+  [Γ |-[de] t : tNat] -> usage Five decode (fun _ => True) γ t -> [ε |-[de]s σ : Γ] ->
+  (forall x, exists δ, usage Five decode (fun _ => True) δ (σ x)) ->
   exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext Five decode (σ x)) (ext Five decode t) k tr /\
     forall x, x < length Γ ->
       (inE Five (γ x) = true -> cnt tr x = 0) /\ (γ x = I -> cnt tr x <= 1).
 Proof.
-  apply (count_sound_read Five laws decode (fun g c => (inE Five g = true -> c = 0) /\ (g = I -> c <= 1))).
+  apply (count_sound_read Five laws decode (fun _ => True) (fun r _ => PRgood_all (decode r)) (fun g c => (inE Five g = true -> c = 0) /\ (g = I -> c <= 1))).
   intros g c e. apply reading.
 Qed.
 
@@ -113,6 +126,30 @@ Proof.
   assert (W : wfR (mkR true (S (S k)) (Some (S (S k)))) = true)
     by (unfold wfR; simpl; try (apply andb_true_intro; split); apply Nat.leb_le; lia).
   exists W. apply GN_ext. unfold radd; simpl. f_equal; lia.
+Qed.
+
+Lemma wf_pt n : 1 <= n -> wfR (mkR false n (Some n)) = true.
+Proof. intros H. unfold wfR; simpl. try (apply andb_true_intro; split); apply Nat.leb_le; lia. Qed.
+
+(** Every runtime grade charges the scrutinee of [prodrec] enough (up to ghost slack):
+    [r = [a,b]] with [a ≥ 2] overcharges [k] forcings by [(a-1)·k], which the slack
+    absorbs as ghost uses. *)
+Lemma PRgood_all r : inE IntMod r = false -> @PRgood IntMod r.
+Proof.
+  intros Hr [|k]; [exists GZ; split; [reflexivity|]; destruct r; reflexivity|].
+  destruct (emb1_int k) as (Hk & ->).
+  destruct r as [|[ph a b] H]; [discriminate|]. simpl in Hr. destruct ph; [|discriminate].
+  destruct (Nat.le_gt_cases a 1) as [Ha|Ha].
+  - exists GZ. split; [reflexivity|]. unfold le; simpl. apply GN_ext.
+    unfold rmul, rmeet, radd; simpl. unfold wfR in H; simpl in H.
+    f_equal; [symmetry; apply Nat.min_l; nia|]. unfold omul, omax. destruct b as [b|]; [|reflexivity].
+    apply andb_prop in H as [H1 H2]. apply Nat.leb_le in H1, H2. f_equal; symmetry; apply Nat.max_l; nia.
+  - assert (Hpos : 1 <= (a - 1) * S k) by (destruct a as [|[|a]]; simpl; lia).
+    exists (GN (mkR false ((a - 1) * S k) (Some ((a - 1) * S k))) (wf_pt _ Hpos)).
+    split; [reflexivity|]. unfold le; simpl. apply GN_ext.
+    unfold rmul, rmeet, radd; simpl. unfold wfR in H; simpl in H.
+    f_equal; [symmetry; apply Nat.min_l; nia|]. unfold omul, omax, oadd. destruct b as [b|]; [|reflexivity].
+    apply andb_prop in H as [H1 H2]. apply Nat.leb_le in H1, H2. f_equal; symmetry; apply Nat.max_l; nia.
 Qed.
 
 (** What the bound means: the runtime count of a label is at most the upper end of its
@@ -150,13 +187,13 @@ Lemma runtime_2_is_1_plus_ghost_1 :
 Proof. apply GN_ext. reflexivity. Qed.
 
 Theorem count_sound_int decode Γ γ t σ :
-  [Γ |-[de] t : tNat] -> usage IntMod decode γ t -> [ε |-[de]s σ : Γ] ->
-  (forall x, exists δ, usage IntMod decode δ (σ x)) ->
+  [Γ |-[de] t : tNat] -> usage IntMod decode (fun _ => True) γ t -> [ε |-[de]s σ : Γ] ->
+  (forall x, exists δ, usage IntMod decode (fun _ => True) δ (σ x)) ->
   exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext IntMod decode (σ x)) (ext IntMod decode t) k tr /\
     forall x, x < length Γ ->
       (inE IntMod (γ x) = true -> cnt tr x = 0) /\ (forall b, hi_of (γ x) = Some b -> cnt tr x <= b).
 Proof.
-  apply (count_sound_read IntMod laws decode (fun g c => (inE IntMod g = true -> c = 0) /\ (forall b, hi_of g = Some b -> c <= b))).
+  apply (count_sound_read IntMod laws decode (fun _ => True) (fun r _ => PRgood_all (decode r)) (fun g c => (inE IntMod g = true -> c = 0) /\ (forall b, hi_of g = Some b -> c <= b))).
   intros g c e. apply reading.
 Qed.
 
@@ -229,15 +266,106 @@ Proof.
 Qed.
 
 Theorem count_sound_frac decode Γ γ t σ :
-  [Γ |-[de] t : tNat] -> usage FracMod decode γ t -> [ε |-[de]s σ : Γ] ->
-  (forall x, exists δ, usage FracMod decode δ (σ x)) ->
+  [Γ |-[de] t : tNat] -> usage FracMod decode (fun r => PRgood (decode r)) γ t -> [ε |-[de]s σ : Γ] ->
+  (forall x, exists δ, usage FracMod decode (fun r => PRgood (decode r)) δ (σ x)) ->
   exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext FracMod decode (σ x)) (ext FracMod decode t) k tr /\
     forall x, (x < length Γ)%nat ->
       (inE FracMod (γ x) = true -> cnt tr x = 0%nat) /\
       (forall f, frac_of (γ x) = Some f -> inject_Z (Z.of_nat (cnt tr x)) <= f).
 Proof.
-  apply (count_sound_read FracMod laws decode (fun g c => (inE FracMod g = true -> c = 0%nat) /\ (forall f, frac_of g = Some f -> inject_Z (Z.of_nat c) <= f))).
+  apply (count_sound_read FracMod laws decode (fun r => PRgood (decode r)) (fun r H _ => H) (fun g c => (inE FracMod g = true -> c = 0%nat) /\ (forall f, frac_of g = Some f -> inject_Z (Z.of_nat c) <= f))).
   intros g c e. apply reading.
+Qed.
+
+(** ** The [prodrec] condition is needed
+
+    [x : Σʷ ℕ ℕ ⊢ prodrec½ x 0 : ℕ] has usage [½] for [x] when [½] is an allowed
+    [prodrec] grade, but call by name forces [x] once.  In the fraction structure the
+    grade [½] allows no forcing at all, so the conclusion of [count_sound] fails for this
+    program closed by [x := (0, 0)], while every other hypothesis holds.  The codes:
+    [0] decodes to [½], every other code to [1]. *)
+Definition half : F := FN true (Some (Q2Qc (1 # 2))) eq_refl.
+Definition cx_decode (n : grade) : M FracMod := match n with 0%nat => half | _ => fgone end.
+
+Definition cx_A : term := tSigW 1%nat tNat tNat.
+Definition cx_Γ : context := ε,, cx_A.
+Definition cx_t : term := tProdRec 0%nat 1%nat tNat (tRel 0%nat) tZero.
+Definition cx_σ : nat -> term := ((tPairW 1%nat tNat tNat tZero tZero)..) .
+Definition cx_γ : @uvec FracMod := vadd (@vmul FracMod half (@unitv FracMod 0%nat)) (@vzero FracMod).
+
+Lemma cx_wf_nat Γ : [|-[de] Γ] -> [Γ |-[de] tNat].
+Proof. intros H. now constructor. Qed.
+
+Lemma cx_wfA Γ : [|-[de] Γ] -> [Γ |-[de] cx_A].
+Proof. intros H. constructor; [now constructor|]. constructor. now constructor; [|apply cx_wf_nat]. Qed.
+
+Lemma cx_wfΓ : [|-[de] cx_Γ].
+Proof. constructor; [constructor|]. apply cx_wfA. constructor. Qed.
+
+Lemma cx_typed : [cx_Γ |-[de] cx_t : tNat].
+Proof.
+  pose proof cx_wfΓ as H0.
+  assert (H1 : [|-[de] cx_Γ,, tNat]) by (constructor; [exact H0|now apply cx_wf_nat]).
+  assert (H2 : [|-[de] cx_Γ,, tNat,, tNat]) by (constructor; [exact H1|now apply cx_wf_nat]).
+  unfold cx_t. refine (@wfTermProdRec cx_Γ 0%nat 1%nat tNat tNat tNat (tRel 0%nat) tZero _ _ _ _ _).
+  - now apply cx_wf_nat.
+  - now apply cx_wf_nat.
+  - apply cx_wf_nat. constructor; [exact H0|]. now apply cx_wfA.
+  - exact (wfVar H0 (in_here ε cx_A)).
+  - change (prodRecMotive 1%nat tNat tNat tNat) with tNat. now constructor.
+Qed.
+
+Lemma cx_usage : usage FracMod cx_decode (fun _ => True) cx_γ cx_t.
+Proof.
+  unfold cx_γ, cx_t. apply (u_prodrec FracMod cx_decode (fun _ => True) 0%nat 1%nat
+    (@unitv FracMod 0%nat) (@vzero FracMod)); [exact Logic.I|reflexivity|apply u_var|].
+  eapply u_sub; [apply u_zero|]. intros [|[|x]]; reflexivity.
+Qed.
+
+Lemma cx_subst : [ε |-[de]s cx_σ : cx_Γ].
+Proof.
+  constructor; [constructor|]. cbn.
+  assert (Hn : [ε |-[de] tNat]) by (constructor; constructor).
+  assert (Hz : [ε |-[de] tZero : tNat]) by (constructor; constructor).
+  constructor; [exact Hn| |exact Hz|exact Hz].
+  constructor; [constructor; [constructor|exact Hn]].
+Qed.
+
+Lemma cx_subst_usage x : exists δ, usage FracMod cx_decode (fun _ => True) δ (cx_σ x).
+Proof.
+  destruct x as [|x]; cbn.
+  - eexists. apply u_pairW; apply u_zero.
+  - eexists. apply u_var.
+Qed.
+
+Lemma cx_eval : cevaln (fun x => ext FracMod cx_decode (cx_σ x)) (ext FracMod cx_decode cx_t) 0 (cons 0%nat nil).
+Proof.
+  constructor. change (cons 0%nat nil) with (cons 0%nat nil ++ (nil ++ nil)).
+  eapply cs_step; [apply c_pr, c_var|]. eapply cs_step; [apply c_prP|]. apply cs_refl.
+Qed.
+
+(** A runtime grade below 1 allows no forcing: [½ ≤ 1 + e] fails for every [e ∈ E]. *)
+Lemma cx_violates : ~ ub (cx_γ 0%nat) (@emb1 FracMod 1).
+Proof.
+  intros (e & He & Hle). destruct (reading _ _ _ He Hle) as [_ H].
+  specialize (H (1 # 2) eq_refl). unfold Qle in H. simpl in H. lia.
+Qed.
+
+Lemma half_not_PRgood : ~ @PRgood FracMod half.
+Proof. intros H. apply cx_violates. exact (H 1%nat). Qed.
+
+(** Without the condition on [prodrec] grades, the conclusion of [count_sound] fails. *)
+Theorem prodrec_condition_needed :
+  ~ (forall Γ γ t σ,
+       [Γ |-[de] t : tNat] -> usage FracMod cx_decode (fun _ => True) γ t -> [ε |-[de]s σ : Γ] ->
+       (forall x, exists δ, usage FracMod cx_decode (fun _ => True) δ (σ x)) ->
+       exists k tr, cevaln (fun x => ext FracMod cx_decode (σ x)) (ext FracMod cx_decode t) k tr /\
+         forall x, (x < length Γ)%nat -> ub (γ x) (emb1 (cnt tr x))).
+Proof.
+  intros H.
+  destruct (H cx_Γ cx_γ cx_t cx_σ cx_typed cx_usage cx_subst cx_subst_usage) as (k & tr & Hk & Hb).
+  destruct (cevaln_det _ _ _ _ Hk _ _ cx_eval) as [_ ->].
+  apply cx_violates. exact (Hb 0%nat ltac:(cbn; lia)).
 Qed.
 
 End FracCount.
@@ -245,3 +373,4 @@ End FracCount.
 Print Assumptions FiveCount.count_sound_five.
 Print Assumptions IntCount.count_sound_int.
 Print Assumptions FracCount.count_sound_frac.
+Print Assumptions FracCount.prodrec_condition_needed.
