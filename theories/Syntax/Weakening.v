@@ -512,6 +512,24 @@ Lemma wk_elimConsHypTy {gp gq gr A P Γ Δ} (ρ : Δ ≤ Γ) :
   (elimConsHypTy gp gq gr A P)⟨ρ⟩ = elimConsHypTy gp gq gr A⟨ρ⟩ P⟨wk_up (tList A) ρ⟩.
 Proof. apply elimConsHypTy_ren. Qed.
 
+(** Substitution facts for the cons hypothesis of the eliminator. *)
+
+Lemma consHyp_inst1 gq gr A P hd :
+  (tProd gq (tList A⟨↑⟩) (arr gr P[tRel 0 .: (↑ >> (↑ >> tRel))] P[consVars A .: (↑ >> (↑ >> tRel))]))[hd..]
+  = tProd gq (tList A) (arr gr P[tRel 0 .: (↑ >> (↑ >> tRel))] P[consVars A .: (↑ >> (↑ >> tRel))])[up_term_term hd..].
+Proof.
+  cbn. f_equal. f_equal. now asimpl.
+Qed.
+
+Lemma consHyp_inst2 gr A P hd tl :
+  (arr gr P[tRel 0 .: (↑ >> (↑ >> tRel))] P[consVars A .: (↑ >> (↑ >> tRel))])[up_term_term hd..][tl..]
+  = arr gr P[tl..] P[(tCons A hd tl)..].
+Proof.
+  unfold consVars; cbn. f_equal.
+  - now asimpl.
+  - asimpl. now rewrite <- !rinstInst'_term.
+Qed.
+
 Lemma wk_listElim {gp gq gr A P hn hc l Γ Δ} (ρ : Δ ≤ Γ) :
   tListElim gp gq gr A⟨ρ⟩ P⟨wk_up (tList A) ρ⟩ hn⟨ρ⟩ hc⟨ρ⟩ l⟨ρ⟩ = (tListElim gp gq gr A P hn hc l)⟨ρ⟩.
 Proof. reflexivity. Qed.

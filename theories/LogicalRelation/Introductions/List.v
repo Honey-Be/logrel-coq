@@ -7,24 +7,6 @@ From LogRel.LogicalRelation.Introductions Require Import Universe SimpleArr Appl
 Set Universe Polymorphism.
 Set Printing Primitive Projection Parameters.
 
-(** Substitution facts for the cons hypothesis of the eliminator. *)
-
-Lemma consHyp_inst1 gq gr A P hd :
-  (tProd gq (tList A⟨↑⟩) (arr gr P[tRel 0 .: (↑ >> (↑ >> tRel))] P[consVars A .: (↑ >> (↑ >> tRel))]))[hd..]
-  = tProd gq (tList A) (arr gr P[tRel 0 .: (↑ >> (↑ >> tRel))] P[consVars A .: (↑ >> (↑ >> tRel))])[up_term_term hd..].
-Proof.
-  cbn. f_equal. f_equal. now asimpl.
-Qed.
-
-Lemma consHyp_inst2 gr A P hd tl :
-  (arr gr P[tRel 0 .: (↑ >> (↑ >> tRel))] P[consVars A .: (↑ >> (↑ >> tRel))])[up_term_term hd..][tl..]
-  = arr gr P[tl..] P[(tCons A hd tl)..].
-Proof.
-  unfold consVars; cbn. f_equal.
-  - now asimpl.
-  - asimpl. now rewrite <- !rinstInst'_term.
-Qed.
-
 Section ListRed.
   Context `{GenericTypingProperties}.
 

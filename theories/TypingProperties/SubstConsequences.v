@@ -368,6 +368,150 @@ Section ProdRecMotive.
 
 End ProdRecMotive.
 
+(** ** The cons hypothesis of the list eliminator (graded fork, stage I4) *)
+Section ElimConsHyp.
+
+  Context `{!TypingSubst de}.
+
+  Lemma consCtx_wf {Γ A} :
+    [Γ |- A] ->
+    [|- Γ,, A,, tList A⟨↑⟩] × [Γ,, A |- A⟨↑⟩] × [Γ,, A,, tList A⟨↑⟩ |- A⟨↑⟩⟨↑⟩].
+  Proof.
+    intros HA.
+    assert [|- Γ] by boundary.
+    assert [|- Γ,, A] by now econstructor.
+    assert (HA1 : [Γ,, A |- A⟨↑⟩]) by (rewrite <- (wk1_ren_on Γ A A); now eapply wft_wk).
+    assert [|- Γ,, A,, tList A⟨↑⟩] by (econstructor; tea; now econstructor).
+    split; [|split]; tea.
+    rewrite <- (wk1_ren_on (Γ,, A) (tList A⟨↑⟩) A⟨↑⟩); now eapply wft_wk.
+  Qed.
+
+  Lemma consMotive_well_subst {Γ A t} :
+    [Γ |- A] ->
+    [Γ,, A,, tList A⟨↑⟩ |- t : tList A⟨↑⟩⟨↑⟩] ->
+    [Γ,, A,, tList A⟨↑⟩ |-s (t .: (↑ >> (↑ >> tRel))) : Γ,, tList A].
+  Proof.
+    intros HA Ht.
+    pose proof (consCtx_wf HA) as (? & HA1 & ?).
+    assert [|- Γ] by boundary.
+    econstructor.
+    - eapply well_subst_ext.
+      2: eapply well_subst_up; [now econstructor|].
+      2: eapply well_subst_up; [tea|].
+      2: now eapply id_subst.
+      now bsimpl.
+    - cbn; eapply typing_meta_conv; [exact Ht|]; f_equal; asimpl; now rewrite rinstInst'_term.
+  Qed.
+
+  Lemma consMotive_well_subst_conv {Γ A t t'} :
+    [Γ |- A] ->
+    [Γ,, A,, tList A⟨↑⟩ |- t : tList A⟨↑⟩⟨↑⟩] ->
+    [Γ,, A,, tList A⟨↑⟩ |- t ≅ t' : tList A⟨↑⟩⟨↑⟩] ->
+    [Γ,, A,, tList A⟨↑⟩ |-s (t .: (↑ >> (↑ >> tRel))) ≅ (t' .: (↑ >> (↑ >> tRel))) : Γ,, tList A].
+  Proof.
+    intros HA Ht0 Ht.
+    pose proof (h := consMotive_well_subst HA Ht0).
+    apply subst_refl in h; inversion h; subst.
+    econstructor; tea.
+    cbn; eapply convtm_meta_conv; [exact Ht| |reflexivity]; f_equal; asimpl; now rewrite rinstInst'_term.
+  Qed.
+
+  Lemma consVars_ty {Γ A} :
+    [Γ |- A] ->
+    [Γ,, A,, tList A⟨↑⟩ |- consVars A : tList A⟨↑⟩⟨↑⟩].
+  Proof.
+    intros HA; pose proof (consCtx_wf HA) as (? & HA1 & HA2).
+    unfold consVars; econstructor; tea.
+    - eapply typing_meta_conv.
+      1: econstructor; tea; do 2 econstructor.
+      cbn; now bsimpl.
+    - eapply typing_meta_conv.
+      1: econstructor; tea; econstructor.
+      reflexivity.
+  Qed.
+
+  Lemma rel0_ty {Γ A} :
+    [Γ |- A] ->
+    [Γ,, A,, tList A⟨↑⟩ |- tRel 0 : tList A⟨↑⟩⟨↑⟩].
+  Proof.
+    intros HA; pose proof (consCtx_wf HA) as (? & HA1 & HA2).
+    eapply typing_meta_conv.
+    1: econstructor; tea; econstructor.
+    reflexivity.
+  Qed.
+
+  Lemma elimConsHypTy_ty {gp gq gr Γ A P} :
+    [Γ |- A] ->
+    [Γ,, tList A |- P] ->
+    [Γ |- elimConsHypTy gp gq gr A P].
+  Proof.
+    intros HA HP.
+    pose proof (consCtx_wf HA) as (? & HA1 & HA2).
+    unfold elimConsHypTy; econstructor; tea; econstructor.
+    1: now econstructor.
+    eapply wft_simple_arr.
+    all: eapply ty_subst; tea; eapply consMotive_well_subst; tea.
+    1: now eapply rel0_ty.
+    now eapply consVars_ty.
+  Qed.
+
+  Lemma elimConsHypTy_conv {gp gq gr Γ A A' P P'} :
+    [Γ |- A] ->
+    [Γ |- A ≅ A'] ->
+    [Γ,, tList A |- P] ->
+    [Γ,, tList A |- P ≅ P'] ->
+    [Γ |- elimConsHypTy gp gq gr A P ≅ elimConsHypTy gp gq gr A' P'].
+  Proof.
+    intros HA HAA' HP HPP'.
+    pose proof (consCtx_wf HA) as (? & HA1 & HA2).
+    assert [|- Γ] by boundary.
+    assert [|- Γ,, A] by now econstructor.
+    assert (eA1 : [Γ,, A |- A⟨↑⟩ ≅ A'⟨↑⟩]) by (rewrite <- (wk1_ren_on Γ A A), <- (wk1_ren_on Γ A A'); now eapply convty_wk).
+    assert (eA2 : [Γ,, A,, tList A⟨↑⟩ |- A⟨↑⟩⟨↑⟩ ≅ A'⟨↑⟩⟨↑⟩]).
+    { rewrite <- (wk1_ren_on (Γ,, A) (tList A⟨↑⟩) A⟨↑⟩), <- (wk1_ren_on (Γ,, A) (tList A⟨↑⟩) A'⟨↑⟩); now eapply convty_wk. }
+    unfold elimConsHypTy; econstructor; tea; econstructor.
+    1: now econstructor.
+    1: now econstructor.
+    eapply convty_simple_arr.
+    - eapply ty_subst; tea; eapply consMotive_well_subst; tea; now eapply rel0_ty.
+    - eapply ty_conv_subst; tea; eapply consMotive_well_subst_conv; tea.
+      1: now eapply rel0_ty.
+      now eapply TermRefl, rel0_ty.
+    - eapply ty_conv_subst; tea; eapply consMotive_well_subst_conv; tea.
+      1: now eapply consVars_ty.
+      unfold consVars; eapply (TermConsCong (A' := A⟨↑⟩⟨↑⟩) (A'' := A'⟨↑⟩⟨↑⟩)); tea.
+      1: now eapply TypeRefl.
+      + eapply TermRefl, typing_meta_conv.
+        1: econstructor; tea; do 2 econstructor.
+        cbn; now bsimpl.
+      + eapply TermRefl, typing_meta_conv.
+        1: econstructor; tea; econstructor.
+        reflexivity.
+  Unshelve. all: exact de.
+  Qed.
+
+  Lemma consApp_ty {gp gq gr Γ A P hc hd tl r} :
+    [Γ |- A] ->
+    [Γ,, tList A |- P] ->
+    [Γ |- hc : elimConsHypTy gp gq gr A P] ->
+    [Γ |- hd : A] ->
+    [Γ |- tl : tList A] ->
+    [Γ |- r : P[tl..]] ->
+    [Γ |- tApp gr (tApp gq (tApp gp hc hd) tl) r : P[(tCons A hd tl)..]].
+  Proof.
+    intros HA HP Hhc Hhd Htl Hr.
+    assert [|- Γ] by boundary.
+    assert (h1 := wfTermApp Hhc Hhd).
+    rewrite consHyp_inst1 in h1.
+    assert (h2 := wfTermApp h1 Htl).
+    rewrite consHyp_inst2 in h2.
+    assert [Γ |- tCons A hd tl : tList A] by now econstructor.
+    eapply ty_simple_app; [| |exact h2|exact Hr].
+    all: eapply typing_subst1; tea.
+  Qed.
+
+End ElimConsHyp.
+
 
 (** *** Typing lemmas *)
 (** Weak versions necessary to prove the boundary lemmas. Stronger versions follow. *)
@@ -427,6 +571,40 @@ Section Boundary.
       now eapply typing_wk.
   Qed.
 
+  (** List cases of [boundary], dispatched before the positional bullets. *)
+  Ltac list_boundary :=
+    intros; prod_hyp_splitter;
+    lazymatch goal with
+    | |- [?Γ |- U] => assumption
+    | |- [?Γ |- (?P)[?l..]] => now eapply typing_subst1
+    | |- [?Γ |- tList ?A] => now econstructor
+    | |- [?Γ |- tList ?A] × [?Γ |- tList ?A'] => split; now econstructor
+    | |- [× [?Γ |- U], [?Γ |- tList ?A : U] & [?Γ |- tList ?A' : U]] =>
+        split; [assumption| now econstructor..]
+    | |- [× [?Γ |- tList ?A], [?Γ |- tNil ?A' : _] & [?Γ |- tNil ?A'' : _]] =>
+        split; [now econstructor| |];
+        (eapply wfTermConv; [now eapply wfTermNil| eapply TypeListCong; now eapply TypeSym])
+    | |- [× [?Γ |- tList ?A], [?Γ |- tCons ?A' ?hd ?tl : _] & [?Γ |- tCons ?A'' ?hd' ?tl' : _]] =>
+        split; [now econstructor| |];
+        (eapply wfTermConv; [eapply wfTermCons| eapply TypeListCong; now eapply TypeSym]);
+        [assumption
+        |eapply wfTermConv; [eassumption|assumption]
+        |eapply wfTermConv; [eassumption|now eapply TypeListCong]
+        |assumption
+        |eapply wfTermConv; [eassumption|assumption]
+        |eapply wfTermConv; [eassumption|now eapply TypeListCong]]
+    | |- [× [?Γ |- (?P)[(tNil ?A')..]],
+            [?Γ |- tListElim ?gp ?gq ?gr ?A ?P ?hn ?hc (tNil ?A') : _]
+            & [?Γ |- ?hn : _]] =>
+        assert [Γ |- tNil A' : tList A]
+          by (eapply wfTermConv; [now eapply wfTermNil| eapply TypeListCong; now eapply TypeSym]);
+        assert [Γ |- tNil A ≅ tNil A' : tList A]
+          by (eapply TermNilCong; tea; now eapply TypeRefl);
+        split; [now eapply typing_subst1| now eapply wfTermListElim|];
+        eapply wfTermConv; [eassumption|];
+        eapply typing_subst1; tea; now eapply TypeRefl
+    end.
+
   Lemma boundary : WfDeclInductionConcl
     (fun _ => True) (fun _ _ => True)
     (fun Γ A t => [Γ |- A])
@@ -435,6 +613,39 @@ Section Boundary.
   Proof.
     apply WfDeclInduction.
     all: try easy.
+    all: try (lazymatch goal with
+      | |- context [tList] => solve [list_boundary]
+      end).
+    (* The two remaining list cases: the eliminator congruence and its cons computation rule. *)
+    all: lazymatch goal with |- context [tList] => idtac | _ => shelve end.
+    1:{ intros * HA _ eA [] eP [] ehn [] ehc [] el [].
+        assert [|- Γ] by boundary.
+        assert [Γ |- tList A ≅ tList A'] by now eapply TypeListCong.
+        assert [Γ |- tList A'] by now econstructor.
+        assert [Γ |- tList A] by now econstructor.
+        assert [Γ |- tNil A ≅ tNil A' : tList A]
+          by (eapply TermNilCong; tea; now eapply TypeRefl).
+        assert [Γ,, tList A' |- P'] by (eapply (_stability1 Γ (tList A') (tList A)); tea; now eapply TypeSym).
+        split. 1: now eapply typing_subst1. 1: now eapply wfTermListElim.
+        eapply wfTermConv. 1: eapply wfTermListElim.
+        1,2: assumption.
+        1: eapply wfTermConv; [eassumption|]; now eapply typing_subst1.
+        1: eapply wfTermConv; [eassumption|]. 1: now eapply elimConsHypTy_conv.
+        1: eapply wfTermConv; [eassumption|assumption].
+        eapply TypeSym; eapply typing_subst1; tea. }
+    1:{ intros * HA _ HP _ Hhn _ Hhc _ HA' _ eA [] Hhd _ Htl _.
+        assert [Γ |- tCons A' hd tl : tList A].
+        { eapply wfTermConv. 1: eapply wfTermCons. 1: assumption.
+          1: eapply wfTermConv; [eassumption|assumption].
+          1: eapply wfTermConv; [eassumption|now eapply TypeListCong].
+          eapply TypeListCong; now eapply TypeSym. }
+        assert [Γ |- tCons A hd tl ≅ tCons A' hd tl : tList A].
+        { eapply TermConsCong; tea. 1: now eapply TypeRefl. all: now eapply TermRefl. }
+        split. 1: now eapply typing_subst1. 1: now eapply wfTermListElim.
+        eapply wfTermConv.
+        1: eapply (consApp_ty (A := A)); tea; now eapply wfTermListElim.
+        eapply typing_subst1; tea. now eapply TypeRefl. }
+    Unshelve.
     - intros.
       now eapply in_ctx_wf.
     - intros.
