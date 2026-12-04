@@ -148,12 +148,12 @@ Section RedDefinitions.
     reddecl_conv : ConvClass Γ A t u ;
   }.
 
-  Inductive isWfFun (Γ : context) (A B : term) : term -> Set :=
+  Inductive isWfFun (Γ : context) (gr : grade) (A B : term) : term -> Set :=
     LamWfFun : forall A' t : term,
-      [Γ |- A'] -> [Γ |- A ≅ A'] -> [Γ,, A |- t : B] (*-> [Γ,, A' |- t : B] *) -> isWfFun Γ A B (tLambda A' t)
-  | NeWfFun : forall f : term, [Γ |- f ~ f : tProd A B] -> isWfFun Γ A B f.
+      [Γ |- A'] -> [Γ |- A ≅ A'] -> [Γ,, A |- t : B] (*-> [Γ,, A' |- t : B] *) -> isWfFun Γ gr A B (tLambda gr A' t)
+  | NeWfFun : forall f : term, [Γ |- f ~ f : tProd gr A B] -> isWfFun Γ gr A B f.
 
-  Inductive isWfPair (Γ : context) (A B : term) : term -> Set :=
+  Inductive isWfPair (Γ : context) (gr : grade) (A B : term) : term -> Set :=
     PairWfPair : forall A' B' a b : term,
       [Γ |- A'] ->
       [Γ |- A ≅ A'] ->
@@ -162,8 +162,8 @@ Section RedDefinitions.
       [Γ |- B'[a..]] ->
       [Γ |- B[a..] ≅ B'[a..]] ->
       [Γ |- b : B[a..]] ->
-      isWfPair Γ A B (tPair A' B' a b)
-  | NeWfPair : forall n : term, [Γ |- n ~ n : tSig A B] -> isWfPair Γ A B n.
+      isWfPair Γ gr A B (tPair gr A' B' a b)
+  | NeWfPair : forall n : term, [Γ |- n ~ n : tSig gr A B] -> isWfPair Γ gr A B n.
 
 End RedDefinitions.
 
@@ -238,14 +238,14 @@ Section GenericTyping.
     wft_U {Γ} :
       [ |- Γ ] ->
       [ Γ |- U ] ;
-    wft_prod {Γ} {A B} :
+    wft_prod {Γ} {gr A B} :
       [ Γ |- A ] ->
       [Γ ,, A |- B ] ->
-      [ Γ |- tProd A B ] ;
-    wft_sig {Γ} {A B} :
+      [ Γ |- tProd gr A B ] ;
+    wft_sig {Γ} {gr A B} :
       [ Γ |- A ] ->
       [Γ ,, A |- B ] ->
-      [ Γ |- tSig A B ] ;
+      [ Γ |- tSig gr A B ] ;
     wft_Id {Γ} {A x y} :
       [Γ |- A] ->
       [Γ |- x : A] ->
@@ -264,18 +264,18 @@ Section GenericTyping.
       [   |- Γ ] ->
       in_ctx Γ n decl ->
       [ Γ |- tRel n : decl ] ;
-    ty_prod {Γ} {A B} :
+    ty_prod {Γ} {gr A B} :
         [ Γ |- A : U] ->
         [Γ ,, A |- B : U ] ->
-        [ Γ |- tProd A B : U ] ;
-    ty_lam {Γ}  {A B t} :
+        [ Γ |- tProd gr A B : U ] ;
+    ty_lam {Γ}  {gr A B t} :
         [ Γ |- A ] ->
         [ Γ ,, A |- t : B ] ->
-        [ Γ |- tLambda A t : tProd A B] ;
-    ty_app {Γ}  {f a A B} :
-        [ Γ |- f : tProd A B ] ->
+        [ Γ |- tLambda gr A t : tProd gr A B] ;
+    ty_app {Γ}  {gr f a A B} :
+        [ Γ |- f : tProd gr A B ] ->
         [ Γ |- a : A ] ->
-        [ Γ |- tApp f a : B[a ..] ] ;
+        [ Γ |- tApp gr f a : B[a ..] ] ;
     ty_nat {Γ} :
         [|-Γ] ->
         [Γ |- tNat : U] ;
@@ -285,12 +285,12 @@ Section GenericTyping.
     ty_succ {Γ n} :
         [Γ |- n : tNat] ->
         [Γ |- tSucc n : tNat] ;
-    ty_natElim {Γ P hz hs n} :
+    ty_natElim {gp gq Γ P hz hs n} :
       [Γ ,, tNat |- P ] ->
       [Γ |- hz : P[tZero..]] ->
-      [Γ |- hs : elimSuccHypTy P] ->
+      [Γ |- hs : elimSuccHypTy gp gq P] ->
       [Γ |- n : tNat] ->
-      [Γ |- tNatElim P hz hs n : P[n..]] ;
+      [Γ |- tNatElim gp gq P hz hs n : P[n..]] ;
     ty_empty {Γ} :
         [|-Γ] ->
         [Γ |- tEmpty : U] ;
@@ -298,21 +298,21 @@ Section GenericTyping.
       [Γ ,,  tEmpty |- P ] ->
       [Γ |- e : tEmpty] ->
       [Γ |- tEmptyElim P e : P[e..]] ;
-    ty_sig {Γ} {A B} :
+    ty_sig {Γ} {gr A B} :
         [ Γ |- A : U] ->
         [Γ ,, A |- B : U ] ->
-        [ Γ |- tSig A B : U ] ;
-    ty_pair {Γ} {A B a b} :
+        [ Γ |- tSig gr A B : U ] ;
+    ty_pair {Γ} {gr A B a b} :
         [ Γ |- A ] ->
         [Γ ,, A |- B ] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
-        [Γ |- tPair A B a b : tSig A B] ;
-    ty_fst {Γ A B p} :
-        [Γ |- p : tSig A B] ->
+        [Γ |- tPair gr A B a b : tSig gr A B] ;
+    ty_fst {gr Γ A B p} :
+        [Γ |- p : tSig gr A B] ->
         [Γ |- tFst p : A] ;
-    ty_snd {Γ A B p} :
-        [Γ |- p : tSig A B] ->
+    ty_snd {gr Γ A B p} :
+        [Γ |- p : tSig gr A B] ->
         [Γ |- tSnd p : B[(tFst p)..]] ;
     ty_Id {Γ} {A x y} :
       [Γ |- A : U] ->
@@ -346,14 +346,14 @@ Section GenericTyping.
       [Γ |- A' ≅ B'] -> [Γ |- A ≅ B] ;
     convty_uni {Γ} :
       [|- Γ] -> [Γ |- U ≅ U] ;
-    convty_prod {Γ A A' B B'} :
+    convty_prod {gr Γ A A' B B'} :
       [Γ |- A] ->
       [Γ |- A ≅ A'] -> [Γ,, A |- B ≅ B'] ->
-      [Γ |- tProd A B ≅ tProd A' B'] ;
-    convty_sig {Γ A A' B B'} :
+      [Γ |- tProd gr A B ≅ tProd gr A' B'] ;
+    convty_sig {gr Γ A A' B B'} :
       [Γ |- A] ->
       [Γ |- A ≅ A'] -> [Γ,, A |- B ≅ B'] ->
-      [Γ |- tSig A B ≅ tSig A' B'] ;
+      [Γ |- tSig gr A B ≅ tSig gr A' B'] ;
     convty_Id {Γ A A' x x' y y'} :
       (* [Γ |- A] -> ?  *)
       [Γ |- A ≅ A'] ->
@@ -375,23 +375,23 @@ Section GenericTyping.
     convtm_convneu {Γ n n' A} :
       isPosType A ->
       [Γ |- n ~ n' : A] -> [Γ |- n ≅ n' : A] ;
-    convtm_prod {Γ A A' B B'} :
+    convtm_prod {gr Γ A A' B B'} :
       [Γ |- A : U] ->
       [Γ |- A ≅ A' : U] -> [Γ,, A |- B ≅ B' : U] ->
-      [Γ |- tProd A B ≅ tProd A' B' : U] ;
-    convtm_sig {Γ A A' B B'} :
+      [Γ |- tProd gr A B ≅ tProd gr A' B' : U] ;
+    convtm_sig {gr Γ A A' B B'} :
       [Γ |- A : U] ->
       [Γ |- A ≅ A' : U] -> [Γ,, A |- B ≅ B' : U] ->
-      [Γ |- tSig A B ≅ tSig A' B' : U] ;
-    convtm_eta {Γ f g A B} :
+      [Γ |- tSig gr A B ≅ tSig gr A' B' : U] ;
+    convtm_eta {gr Γ f g A B} :
       [ Γ |- A ] ->
       [ Γ,, A |- B ] ->
-      [ Γ |- f : tProd A B ] ->
-      isWfFun Γ A B f ->
-      [ Γ |- g : tProd A B ] ->
-      isWfFun Γ A B g ->
-      [ Γ ,, A |- eta_expand f ≅ eta_expand g : B ] ->
-      [ Γ |- f ≅ g : tProd A B ] ;
+      [ Γ |- f : tProd gr A B ] ->
+      isWfFun Γ gr A B f ->
+      [ Γ |- g : tProd gr A B ] ->
+      isWfFun Γ gr A B g ->
+      [ Γ ,, A |- eta_expand gr f ≅ eta_expand gr g : B ] ->
+      [ Γ |- f ≅ g : tProd gr A B ] ;
     convtm_nat {Γ} :
       [|-Γ] -> [Γ |- tNat ≅ tNat : U] ;
     convtm_zero {Γ} :
@@ -399,16 +399,16 @@ Section GenericTyping.
     convtm_succ {Γ} {n n'} :
         [Γ |- n ≅ n' : tNat] ->
         [Γ |- tSucc n ≅ tSucc n' : tNat] ;
-    convtm_eta_sig {Γ p p' A B} :
+    convtm_eta_sig {gr Γ p p' A B} :
       [Γ |- A] ->
       [Γ ,, A |- B] ->
-      [Γ |- p : tSig A B] ->
-      isWfPair Γ A B p ->
-      [Γ |- p' : tSig A B] ->
-      isWfPair Γ A B p' ->
+      [Γ |- p : tSig gr A B] ->
+      isWfPair Γ gr A B p ->
+      [Γ |- p' : tSig gr A B] ->
+      isWfPair Γ gr A B p' ->
       [Γ |- tFst p ≅ tFst p' : A] ->
       [Γ |- tSnd p ≅ tSnd p' : B[(tFst p)..]] ->
-      [Γ |- p ≅ p' : tSig A B] ;
+      [Γ |- p ≅ p' : tSig gr A B] ;
     convtm_empty {Γ} :
       [|-Γ] -> [Γ |- tEmpty ≅ tEmpty : U] ;
     convtm_Id {Γ A A' x x' y y'} :
@@ -432,25 +432,25 @@ Section GenericTyping.
     convneu_whne {Γ A t u} : [Γ |- t ~ u : A] -> whne t;
     convneu_var {Γ n A} :
       [Γ |- tRel n : A] -> [Γ |- tRel n ~ tRel n : A] ;
-    convneu_app {Γ f g t u A B} :
-      [ Γ |- f ~ g : tProd A B ] ->
+    convneu_app {gr Γ f g t u A B} :
+      [ Γ |- f ~ g : tProd gr A B ] ->
       [ Γ |- t ≅ u : A ] ->
-      [ Γ |- tApp f t ~ tApp g u : B[t..] ] ;
-    convneu_natElim {Γ P P' hz hz' hs hs' n n'} :
+      [ Γ |- tApp gr f t ~ tApp gr g u : B[t..] ] ;
+    convneu_natElim {gp gq Γ P P' hz hz' hs hs' n n'} :
         [Γ ,, tNat |- P ≅ P'] ->
         [Γ |- hz ≅ hz' : P[tZero..]] ->
-        [Γ |- hs ≅ hs' : elimSuccHypTy P] ->
+        [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P] ->
         [Γ |- n ~ n' : tNat] ->
-        [Γ |- tNatElim P hz hs n ~ tNatElim P' hz' hs' n' : P[n..]] ;
+        [Γ |- tNatElim gp gq P hz hs n ~ tNatElim gp gq P' hz' hs' n' : P[n..]] ;
     convneu_emptyElim {Γ P P' e e'} :
         [Γ ,, tEmpty |- P ≅ P'] ->
         [Γ |- e ~ e' : tEmpty] ->
         [Γ |- tEmptyElim P e ~ tEmptyElim P' e' : P[e..]] ;
-    convneu_fst {Γ A B p p'} :
-      [Γ |- p ~ p' : tSig A B] ->
+    convneu_fst {gr Γ A B p p'} :
+      [Γ |- p ~ p' : tSig gr A B] ->
       [Γ |- tFst p ~ tFst p' : A] ;
-    convneu_snd {Γ A B p p'} :
-      [Γ |- p ~ p' : tSig A B] ->
+    convneu_snd {gr Γ A B p p'} :
+      [Γ |- p ~ p' : tSig gr A B] ->
       [Γ |- tSnd p ~ tSnd p' : B[(tFst p)..]] ;
     convneu_IdElim {Γ A A' x x' P P' hr hr' y y' e e'} :
       (* Parameters well formed: required by declarative instance *)
@@ -486,53 +486,53 @@ Section GenericTyping.
       [|- Δ ] -> [Γ |- t ⤳* u : A] -> [Δ |- t⟨ρ⟩ ⤳* u⟨ρ⟩ : A⟨ρ⟩] ;
     redtm_sound {Γ A t u} : [Γ |- t ⤳* u : A] -> [t ⤳* u] ;
     redtm_ty_src {Γ A t u} : [Γ |- t ⤳* u : A] -> [Γ |- t : A] ;
-    redtm_beta {Γ A B t u} :
+    redtm_beta {gr Γ A B t u} :
       [ Γ |- A ] ->
       [ Γ ,, A |- t : B ] ->
       [ Γ |- u : A ] ->
-      [ Γ |- tApp (tLambda A t) u ⤳* t[u..] : B[u..] ] ;
-    redtm_natElimZero {Γ P hz hs} :
+      [ Γ |- tApp gr (tLambda gr A t) u ⤳* t[u..] : B[u..] ] ;
+    redtm_natElimZero {gp gq Γ P hz hs} :
         [Γ ,, tNat |- P ] ->
         [Γ |- hz : P[tZero..]] ->
-        [Γ |- hs : elimSuccHypTy P] ->
-        [Γ |- tNatElim P hz hs tZero ⤳* hz : P[tZero..]] ;
-    redtm_natElimSucc {Γ P hz hs n} :
+        [Γ |- hs : elimSuccHypTy gp gq P] ->
+        [Γ |- tNatElim gp gq P hz hs tZero ⤳* hz : P[tZero..]] ;
+    redtm_natElimSucc {gp gq Γ P hz hs n} :
         [Γ ,, tNat |- P ] ->
         [Γ |- hz : P[tZero..]] ->
-        [Γ |- hs : elimSuccHypTy P] ->
+        [Γ |- hs : elimSuccHypTy gp gq P] ->
         [Γ |- n : tNat] ->
-        [Γ |- tNatElim P hz hs (tSucc n) ⤳* tApp (tApp hs n) (tNatElim P hz hs n) : P[(tSucc n)..]] ;
-    redtm_app {Γ A B f f' t} :
-      [ Γ |- f ⤳* f' : tProd A B ] ->
+        [Γ |- tNatElim gp gq P hz hs (tSucc n) ⤳* tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n) : P[(tSucc n)..]] ;
+    redtm_app {gr Γ A B f f' t} :
+      [ Γ |- f ⤳* f' : tProd gr A B ] ->
       [ Γ |- t : A ] ->
-      [ Γ |- tApp f t ⤳* tApp f' t : B[t..] ];
-    redtm_natelim {Γ P hz hs n n'} :
+      [ Γ |- tApp gr f t ⤳* tApp gr f' t : B[t..] ];
+    redtm_natelim {gp gq Γ P hz hs n n'} :
       [ Γ,, tNat |- P ] ->
       [ Γ |- hz : P[tZero..] ] ->
-      [ Γ |- hs : elimSuccHypTy P ] ->
+      [ Γ |- hs : elimSuccHypTy gp gq P ] ->
       [ Γ |- n ⤳* n' : tNat ] ->
-      [ Γ |- tNatElim P hz hs n ⤳* tNatElim P hz hs n' : P[n..] ];
+      [ Γ |- tNatElim gp gq P hz hs n ⤳* tNatElim gp gq P hz hs n' : P[n..] ];
     redtm_emptyelim {Γ P n n'} :
       [ Γ,, tEmpty |- P ] ->
       [ Γ |- n ⤳* n' : tEmpty ] ->
       [ Γ |- tEmptyElim P n ⤳* tEmptyElim P n' : P[n..] ];
-    redtm_fst_beta {Γ A B a b} :
+    redtm_fst_beta {gr Γ A B a b} :
       [Γ |- A] ->
       [Γ ,, A |- B] ->
       [Γ |- a : A] ->
       [Γ |- b : B[a..]] ->
-      [Γ |- tFst (tPair A B a b) ⤳* a : A] ;
-    redtm_fst {Γ A B p p'} :
-      [Γ |- p ⤳* p' : tSig A B] ->
+      [Γ |- tFst (tPair gr A B a b) ⤳* a : A] ;
+    redtm_fst {gr Γ A B p p'} :
+      [Γ |- p ⤳* p' : tSig gr A B] ->
       [Γ |- tFst p ⤳* tFst p' : A] ;
-    redtm_snd_beta {Γ A B a b} :
+    redtm_snd_beta {gr Γ A B a b} :
       [Γ |- A] ->
       [Γ ,, A |- B] ->
       [Γ |- a : A] ->
       [Γ |- b : B[a..]] ->
-      [Γ |- tSnd (tPair A B a b) ⤳* b : B[(tFst (tPair A B a b))..]] ;
-    redtm_snd {Γ A B p p'} :
-      [Γ |- p ⤳* p' : tSig A B] ->
+      [Γ |- tSnd (tPair gr A B a b) ⤳* b : B[(tFst (tPair gr A B a b))..]] ;
+    redtm_snd {gr Γ A B p p'} :
+      [Γ |- p ⤳* p' : tSig gr A B] ->
       [Γ |- tSnd p ⤳* tSnd p' : B[(tFst p)..]] ;
     redtm_idElimRefl {Γ A x P hr y A' z} :
       [Γ |- A] ->
@@ -869,19 +869,19 @@ Section GenericConsequences.
   Qed.
 
 
-  Lemma redtmwf_app {Γ A B f f' t} :
-    [ Γ |- f :⤳*: f' : tProd A B ] ->
+  Lemma redtmwf_app {gr Γ A B f f' t} :
+    [ Γ |- f :⤳*: f' : tProd gr A B ] ->
     [ Γ |- t : A ] ->
-    [ Γ |- tApp f t :⤳*: tApp f' t : B[t..] ].
+    [ Γ |- tApp gr f t :⤳*: tApp gr f' t : B[t..] ].
   Proof.
     intros [] ?; constructor; gen_typing.
   Qed.
 
-  Lemma redtmwf_appwk {Γ Δ A B B' t u a} (ρ : Δ ≤ Γ) :
-    [Γ |- t :⤳*: u : tProd A B] ->
+  Lemma redtmwf_appwk {gr Γ Δ A B B' t u a} (ρ : Δ ≤ Γ) :
+    [Γ |- t :⤳*: u : tProd gr A B] ->
     [Δ |- a : A⟨ρ⟩] ->
     B' = B⟨upRen_term_term ρ⟩[a..] ->
-    [Δ |- tApp t⟨ρ⟩ a :⤳*: tApp u⟨ρ⟩ a : B'].
+    [Δ |- tApp gr t⟨ρ⟩ a :⤳*: tApp gr u⟨ρ⟩ a : B'].
   Proof.
     intros redtu **.
     eapply redtmwf_meta_conv_ty; tea.
@@ -890,11 +890,11 @@ Section GenericConsequences.
     gen_typing.
   Qed.
 
-  Lemma redtmwf_natElimZero {Γ P hz hs} :
+  Lemma redtmwf_natElimZero {gp gq Γ P hz hs} :
     [Γ ,, tNat |- P ] ->
     [Γ |- hz : P[tZero..]] ->
-    [Γ |- hs : elimSuccHypTy P] ->
-    [Γ |- tNatElim P hz hs tZero :⤳*: hz : P[tZero..]].
+    [Γ |- hs : elimSuccHypTy gp gq P] ->
+    [Γ |- tNatElim gp gq P hz hs tZero :⤳*: hz : P[tZero..]].
   Proof.
     intros ???; constructor; tea; gen_typing.
   Qed.
@@ -930,40 +930,40 @@ Section GenericConsequences.
     intros; refine (ty_var _ (in_here _ _)); gen_typing.
   Qed.
 
-  Lemma wft_simple_arr {Γ A B} :
+  Lemma wft_simple_arr {gr Γ A B} :
     [Γ |- A] ->
     [Γ |- B] ->
-    [Γ |- arr A B].
+    [Γ |- arr gr A B].
   Proof.
     intros. eapply wft_prod; renToWk; tea.
     eapply wft_wk; gen_typing.
   Qed.
 
-  Lemma convty_simple_arr {Γ A A' B B'} :
+  Lemma convty_simple_arr {gr Γ A A' B B'} :
     [Γ |- A] ->
     [Γ |- A ≅ A'] ->
     [Γ |- B ≅ B'] ->
-    [Γ |- arr A B ≅ arr A' B'].
+    [Γ |- arr gr A B ≅ arr gr A' B'].
   Proof.
     intros; eapply convty_prod; tea.
     renToWk; eapply convty_wk; gen_typing.
   Qed.
 
-  Lemma ty_simple_app {Γ A B f a} :
+  Lemma ty_simple_app {gr Γ A B f a} :
     [Γ |- A] ->
     [Γ |- B] ->
-    [Γ |- f : arr A B] ->
+    [Γ |- f : arr gr A B] ->
     [Γ |- a : A] ->
-    [Γ |- tApp f a : B].
+    [Γ |- tApp gr f a : B].
   Proof.
     intros. replace B with B⟨shift⟩[a..] by now asimpl.
     eapply ty_app; tea.
   Qed.
 
-  Lemma convneu_simple_app {Γ f g t u A B} :
-      [ Γ |- f ~ g : arr A B ] ->
+  Lemma convneu_simple_app {gr Γ f g t u A B} :
+      [ Γ |- f ~ g : arr gr A B ] ->
       [ Γ |- t ≅ u : A ] ->
-      [ Γ |- tApp f t ~ tApp g u : B ].
+      [ Γ |- tApp gr f t ~ tApp gr g u : B ].
   Proof.
     intros.
     replace B with B⟨↑⟩[t..] by now asimpl.
@@ -973,11 +973,11 @@ Section GenericConsequences.
   #[local]
   Hint Resolve ty_simple_app : gen_typing.
 
-  Lemma ty_id {Γ A B C} :
+  Lemma ty_id {gr Γ A B C} :
     [Γ |- A] ->
     [Γ |- A ≅ B] ->
     [Γ |- A ≅ C] ->
-    [Γ |- idterm A : arr B C].
+    [Γ |- idterm gr A : arr gr B C].
   Proof.
     intros.
     eapply ty_conv.
@@ -986,9 +986,9 @@ Section GenericConsequences.
     now eapply ty_var0.
   Qed.
 
-  Lemma ty_id' {Γ A} :
+  Lemma ty_id' {gr Γ A} :
     [Γ |- A] ->
-    [Γ |- idterm A : arr A A].
+    [Γ |- idterm gr A : arr gr A A].
   Proof.
     intros.
     (* eapply ty_conv. *)
@@ -997,11 +997,11 @@ Section GenericConsequences.
     now eapply ty_var0.
   Qed.
 
-  Lemma redtm_id_beta {Γ a A} :
+  Lemma redtm_id_beta {gr Γ a A} :
     [Γ |- A] ->
     [Γ |- A ≅ A] ->
     [Γ |- a : A] ->
-    [Γ |- tApp (idterm A) a ⤳* a : A].
+    [Γ |- tApp gr (idterm gr A) a ⤳* a : A].
   Proof.
     intros.
     eapply redtm_meta_conv.
@@ -1011,7 +1011,7 @@ Section GenericConsequences.
     + now asimpl.
   Qed.
 
-  Lemma convtm_id {Γ A A' B C} :
+  Lemma convtm_id {gr Γ A A' B C} :
     [|- Γ] ->
     [Γ |- A] ->
     [Γ |- A'] ->
@@ -1019,7 +1019,7 @@ Section GenericConsequences.
     [Γ |- A ≅ B] ->
     [Γ |- A ≅ C] ->
     [Γ,, A |- tRel 0 ≅ tRel 0 : A⟨↑⟩] ->
-    [Γ |- idterm A ≅ idterm A' : arr B C].
+    [Γ |- idterm gr A ≅ idterm gr A' : arr gr B C].
   Proof.
     intros.
     assert [Γ |- A ≅ A] by (etransitivity; tea; now symmetry).
@@ -1052,13 +1052,13 @@ Section GenericConsequences.
     - eassumption.
   Qed.
 
-  Lemma ty_comp {Γ A B C f g} :
+  Lemma ty_comp {gr Γ A B C f g} :
     [Γ |- A] ->
     [Γ |- B] ->
     [Γ |- C] ->
-    [Γ |- g : arr A B] ->
-    [Γ |- f : arr B C] ->
-    [Γ |- comp A f g : arr A C].
+    [Γ |- g : arr gr A B] ->
+    [Γ |- f : arr gr B C] ->
+    [Γ |- comp gr gr A f g : arr gr A C].
   Proof.
     intros tyA tyB **.
     eapply ty_lam; tea.
@@ -1067,12 +1067,12 @@ Section GenericConsequences.
     eapply ty_simple_app; renToWk.
     - unshelve eapply (wft_wk _ _ tyB) ; tea.
     - now eapply wft_wk.
-    - replace (arr _ _) with (arr B C)⟨r⟩ by (unfold r; now bsimpl).
+    - replace (arr gr _ _) with (arr gr B C)⟨r⟩ by (unfold r; now bsimpl).
       now eapply ty_wk.
     - eapply ty_simple_app; renToWk.
       + unshelve eapply (wft_wk _ _ tyA) ; tea.
       + now eapply wft_wk.
-      + replace (arr _ _) with (arr A B)⟨r⟩ by (unfold r; now bsimpl).
+      + replace (arr gr _ _) with (arr gr A B)⟨r⟩ by (unfold r; now bsimpl).
         now eapply ty_wk.
       + unfold r; rewrite wk1_ren_on; now refine (ty_var _ (in_here _ _)).
   Qed.
@@ -1082,14 +1082,14 @@ Section GenericConsequences.
     intros; renToWk; eapply wft_wk; gen_typing.
   Qed.
 
-  Lemma redtm_comp_beta {Γ A B C f g a} :
+  Lemma redtm_comp_beta {gr Γ A B C f g a} :
     [Γ |- A] ->
     [Γ |- B] ->
     [Γ |- C] ->
-    [Γ |- f : arr A B] ->
-    [Γ |- g : arr B C] ->
+    [Γ |- f : arr gr A B] ->
+    [Γ |- g : arr gr B C] ->
     [Γ |- a : A] ->
-    [Γ |- tApp (comp A g f) a ⤳* tApp g (tApp f a) : C].
+    [Γ |- tApp gr (comp gr gr A g f) a ⤳* tApp gr g (tApp gr f a) : C].
   Proof.
     intros hA hB hC hf hg ha.
     eapply redtm_meta_conv.
@@ -1104,18 +1104,18 @@ Section GenericConsequences.
     + now asimpl.
   Qed.
 
-  Lemma convtm_comp_app {Γ A B C f f' g g'} :
+  Lemma convtm_comp_app {gr Γ A B C f f' g g'} :
     [|- Γ] ->
     [Γ |- A] ->
     [Γ |- B] ->
     [Γ |- C] ->
     [Γ |- C ≅ C] ->
-    [Γ |- f : arr A B] ->
-    [Γ |- f' : arr A B] ->
-    [Γ |- g : arr B C] ->
-    [Γ |- g' : arr B C] ->
-    [Γ,, A |- tApp g⟨↑⟩ (tApp f⟨↑⟩ (tRel 0)) ≅ tApp g'⟨↑⟩ (tApp f'⟨↑⟩ (tRel 0)) : C⟨↑⟩] ->
-    [Γ ,, A |- tApp (comp A g f)⟨↑⟩ (tRel 0) ≅ tApp (comp A g' f')⟨↑⟩ (tRel 0) : C⟨↑⟩].
+    [Γ |- f : arr gr A B] ->
+    [Γ |- f' : arr gr A B] ->
+    [Γ |- g : arr gr B C] ->
+    [Γ |- g' : arr gr B C] ->
+    [Γ,, A |- tApp gr g⟨↑⟩ (tApp gr f⟨↑⟩ (tRel 0)) ≅ tApp gr g'⟨↑⟩ (tApp gr f'⟨↑⟩ (tRel 0)) : C⟨↑⟩] ->
+    [Γ ,, A |- tApp gr (comp gr gr A g f)⟨↑⟩ (tRel 0) ≅ tApp gr (comp gr gr A g' f')⟨↑⟩ (tRel 0) : C⟨↑⟩].
   Proof.
     intros.
     eapply convtm_exp.
@@ -1150,33 +1150,33 @@ Section GenericConsequences.
   Qed.
 
 
-  Lemma convtm_comp {Γ A B C f f' g g'} :
+  Lemma convtm_comp {gr Γ A B C f f' g g'} :
     [|- Γ] ->
     [Γ |- A] ->
     [Γ |- A ≅ A] ->
     [Γ |- B] ->
     [Γ |- C] ->
     [Γ |- C ≅ C] ->
-    [Γ |- f : arr A B] ->
-    [Γ |- f' : arr A B] ->
-    [Γ |- g : arr B C] ->
-    [Γ |- g' : arr B C] ->
-    [Γ,, A |-[ ta ] tApp g⟨↑⟩ (tApp f⟨↑⟩ (tRel 0)) ≅ tApp g'⟨↑⟩ (tApp f'⟨↑⟩ (tRel 0)) : C⟨↑⟩] ->
-    [Γ |- comp A g f ≅ comp A g' f' : arr A C].
+    [Γ |- f : arr gr A B] ->
+    [Γ |- f' : arr gr A B] ->
+    [Γ |- g : arr gr B C] ->
+    [Γ |- g' : arr gr B C] ->
+    [Γ,, A |-[ ta ] tApp gr g⟨↑⟩ (tApp gr f⟨↑⟩ (tRel 0)) ≅ tApp gr g'⟨↑⟩ (tApp gr f'⟨↑⟩ (tRel 0)) : C⟨↑⟩] ->
+    [Γ |- comp gr gr A g f ≅ comp gr gr A g' f' : arr gr A C].
   Proof.
     intros.
-    assert (Hup : forall X Y h, [Γ |- h : arr X Y] -> [Γ,, A |- h⟨↑⟩ : arr X⟨↑⟩ Y⟨↑⟩]).
+    assert (Hup : forall X Y h, [Γ |- h : arr gr X Y] -> [Γ,, A |- h⟨↑⟩ : arr gr X⟨↑⟩ Y⟨↑⟩]).
     { intros; rewrite <- arr_ren1, <- !(wk1_ren_on Γ A).
       apply (ty_wk (@wk1 Γ A)); [|now rewrite wk1_ren_on].
       now apply wfc_cons. }
     eapply convtm_eta; tea.
     { renToWk; apply wft_wk; [apply wfc_cons|]; tea. }
-    2:{ assert [Γ,, A |-[ ta ] tApp g⟨↑⟩ (tApp f⟨↑⟩ (tRel 0)) : C⟨↑⟩].
+    2:{ assert [Γ,, A |-[ ta ] tApp gr g⟨↑⟩ (tApp gr f⟨↑⟩ (tRel 0)) : C⟨↑⟩].
         { eapply (ty_simple_app (A := B⟨↑⟩)); first [now apply wft_wk1|now apply Hup|idtac].
           eapply (ty_simple_app (A := A⟨↑⟩)); first [now apply wft_wk1|now apply Hup|idtac].
           now apply ty_var0. }
         constructor; tea. }
-    3:{ assert [Γ,, A |-[ ta ] tApp g'⟨↑⟩ (tApp f'⟨↑⟩ (tRel 0)) : C⟨↑⟩].
+    3:{ assert [Γ,, A |-[ ta ] tApp gr g'⟨↑⟩ (tApp gr f'⟨↑⟩ (tRel 0)) : C⟨↑⟩].
         { eapply (ty_simple_app (A := B⟨↑⟩)); first [now apply wft_wk1|now apply Hup|idtac].
           eapply (ty_simple_app (A := A⟨↑⟩)); first [now apply wft_wk1|now apply Hup|idtac].
           now apply ty_var0. }
@@ -1187,11 +1187,11 @@ Section GenericConsequences.
     eapply convtm_comp_app; cycle 4; tea.
   Qed.
 
-  Lemma typing_eta (Γ : context) A B f :
+  Lemma typing_eta {gr} (Γ : context) A B f :
     [Γ |- A] ->
     [Γ,, A |- B] ->
-    [Γ |- f : tProd A B] ->
-    [Γ,, A |- eta_expand f : B].
+    [Γ |- f : tProd gr A B] ->
+    [Γ,, A |- eta_expand gr f : B].
   Proof.
     intros ? ? Hf.
     eapply typing_meta_conv.
@@ -1201,7 +1201,7 @@ Section GenericConsequences.
     fold ren_term. now bsimpl.
   Qed.
 
-  Lemma lambda_cong {Γ A A' B B' t t'} :
+  Lemma lambda_cong {gr Γ A A' B B' t t'} :
     [Γ |- A] ->
     [Γ |- A'] ->
     [Γ,, A |- B] ->
@@ -1212,7 +1212,7 @@ Section GenericConsequences.
     [Γ,, A |- B ≅ B'] ->
     [Γ,, A' |- B ≅ B'] ->
     [Γ,, A |- t ≅ t' : B] ->
-    [Γ |- tLambda A t ≅ tLambda A' t' : tProd A B].
+    [Γ |- tLambda gr A t ≅ tLambda gr A' t' : tProd gr A B].
   Proof.
     intros.
     assert [|- Γ,, A] by gen_typing.
@@ -1255,19 +1255,19 @@ Section GenericConsequences.
       now bsimpl.
   Qed.
 
-  Lemma ty_app_ren {Γ Δ A f a dom cod} (ρ : Δ ≤ Γ) :
-    [Γ |- f : A] -> [Γ |- A ≅ tProd dom cod] -> [Δ |- a : dom⟨ρ⟩] -> [Δ |- tApp f⟨ρ⟩ a : cod[a .: ρ >> tRel]].
+  Lemma ty_app_ren {gr Γ Δ A f a dom cod} (ρ : Δ ≤ Γ) :
+    [Γ |- f : A] -> [Γ |- A ≅ tProd gr dom cod] -> [Δ |- a : dom⟨ρ⟩] -> [Δ |- tApp gr f⟨ρ⟩ a : cod[a .: ρ >> tRel]].
   Proof.
     intros; erewrite subst1_ren_wk_up.
     unshelve eapply ty_app. 3: eassumption.
     rewrite wk_prod; gtyping.
   Qed.
 
-  Lemma convneu_app_ren {Γ Δ A f g a b dom cod} (ρ : Δ ≤ Γ) :
+  Lemma convneu_app_ren {gr Γ Δ A f g a b dom cod} (ρ : Δ ≤ Γ) :
     [Γ |- f ~ g : A] ->
-    [Γ |- A ≅ tProd dom cod] ->
+    [Γ |- A ≅ tProd gr dom cod] ->
     [Δ |- a ≅ b : dom⟨ρ⟩] ->
-    [Δ |- tApp f⟨ρ⟩ a ~ tApp g⟨ρ⟩ b : cod[a .: ρ >> tRel]].
+    [Δ |- tApp gr f⟨ρ⟩ a ~ tApp gr g⟨ρ⟩ b : cod[a .: ρ >> tRel]].
   Proof.
     intros; erewrite subst1_ren_wk_up.
     unshelve eapply convneu_app. 3: eassumption.
@@ -1361,12 +1361,12 @@ Section GenericConsequences.
     destruct wht; cbn; now eapply redtmwf_whnf.
   Qed.
 
-  Lemma isWfFun_isFun : forall Γ A B t, isWfFun Γ A B t -> isFun t.
+  Lemma isWfFun_isFun : forall Γ gr A B t, isWfFun Γ gr A B t -> isFun t.
   Proof.
   intros * []; constructor; now eapply convneu_whne.
   Qed.
 
-  Lemma isWfPair_isPair : forall Γ A B t, isWfPair Γ A B t -> isPair t.
+  Lemma isWfPair_isPair : forall Γ gr A B t, isWfPair Γ gr A B t -> isPair t.
   Proof.
   intros * []; constructor; now eapply convneu_whne.
   Qed.
