@@ -32,20 +32,20 @@ Section Definitions.
       | wfTypeU {Γ} : 
           [ |- Γ ] -> 
           [ Γ |- U ] 
-      | wfTypeProd {Γ} {A B} : 
+      | wfTypeProd {Γ} {gr A B} : 
           [ Γ |- A ] -> 
           [Γ ,, A |- B ] -> 
-          [ Γ |- tProd A B ]
+          [ Γ |- tProd gr A B ]
       | wfTypeNat {Γ} : 
           [|- Γ] ->
           [Γ |- tNat]
       | wfTypeEmpty {Γ} : 
           [|- Γ] ->
           [Γ |- tEmpty]
-      | wfTypeSig {Γ} {A B} : 
+      | wfTypeSig {Γ} {gr A B} : 
           [ Γ |- A ] -> 
           [Γ ,, A |- B ] -> 
-          [ Γ |- tSig A B ]
+          [ Γ |- tSig gr A B ]
       | wftTypeId {Γ} {A x y} :
           [Γ |- A] ->
           [Γ |- x : A] ->
@@ -60,18 +60,18 @@ Section Definitions.
           [   |- Γ ] ->
           in_ctx Γ n decl ->
           [ Γ |- tRel n : decl ]
-      | wfTermProd {Γ} {A B} :
+      | wfTermProd {Γ} {gr A B} :
           [ Γ |- A : U] -> 
           [Γ ,, A |- B : U ] ->
-          [ Γ |- tProd A B : U ]
-      | wfTermLam {Γ} {A B t} :
+          [ Γ |- tProd gr A B : U ]
+      | wfTermLam {Γ} {gr A B t} :
           [ Γ |- A ] ->        
           [ Γ ,, A |- t : B ] -> 
-          [ Γ |- tLambda A t : tProd A B]
-      | wfTermApp {Γ} {f a A B} :
-          [ Γ |- f : tProd A B ] -> 
+          [ Γ |- tLambda gr A t : tProd gr A B]
+      | wfTermApp {Γ} {gr f a A B} :
+          [ Γ |- f : tProd gr A B ] -> 
           [ Γ |- a : A ] -> 
-          [ Γ |- tApp f a : B[a..] ]
+          [ Γ |- tApp gr f a : B[a..] ]
       | wfTermNat {Γ} :
           [|-Γ] ->
           [Γ |- tNat : U]
@@ -81,12 +81,12 @@ Section Definitions.
       | wfTermSucc {Γ n} :
           [Γ |- n : tNat] ->
           [Γ |- tSucc n : tNat]
-      | wfTermNatElim {Γ P hz hs n} :
+      | wfTermNatElim {gp gq Γ P hz hs n} :
         [Γ ,, tNat |- P ] ->
         [Γ |- hz : P[tZero..]] ->
-        [Γ |- hs : elimSuccHypTy P] ->
+        [Γ |- hs : elimSuccHypTy gp gq P] ->
         [Γ |- n : tNat] ->
-        [Γ |- tNatElim P hz hs n : P[n..]]
+        [Γ |- tNatElim gp gq P hz hs n : P[n..]]
       | wfTermEmpty {Γ} :
           [|-Γ] ->
           [Γ |- tEmpty : U]
@@ -94,21 +94,21 @@ Section Definitions.
         [Γ ,, tEmpty |- P ] ->
         [Γ |- e : tEmpty] ->
         [Γ |- tEmptyElim P e : P[e..]]
-      | wfTermSig {Γ} {A B} :
+      | wfTermSig {Γ} {gr A B} :
         [ Γ |- A : U] -> 
         [Γ ,, A |- B : U ] ->
-        [ Γ |- tSig A B : U ]
-      | wfTermPair {Γ} {A B a b} :
+        [ Γ |- tSig gr A B : U ]
+      | wfTermPair {Γ} {gr A B a b} :
         [Γ |- A] ->
         [Γ,, A |- B] ->
         [Γ |- a : A] -> 
         [Γ |- b : B[a..]] ->
-        [Γ |- tPair A B a b : tSig A B]
-      | wfTermFst {Γ A B p} :
-        [Γ |- p : tSig A B] ->
+        [Γ |- tPair gr A B a b : tSig gr A B]
+      | wfTermFst {gr Γ A B p} :
+        [Γ |- p : tSig gr A B] ->
         [Γ |- tFst p : A]
-      | wfTermSnd {Γ A B p} :
-        [Γ |- p : tSig A B] ->
+      | wfTermSnd {gr Γ A B p} :
+        [Γ |- p : tSig gr A B] ->
         [Γ |- tSnd p : B[(tFst p)..]]
       | wfTermId {Γ} {A x y} :
           [Γ |- A : U] ->
@@ -133,16 +133,16 @@ Section Definitions.
           [ Γ |- t : B ]
   (** **** Conversion of types *)
   with ConvTypeDecl : context -> term -> term  -> Type :=  
-      | TypePiCong {Γ} {A B C D} :
+      | TypePiCong {Γ} {gr A B C D} :
           [ Γ |- A] ->
           [ Γ |- A ≅ B] ->
           [ Γ ,, A |- C ≅ D] ->
-          [ Γ |- tProd A C ≅ tProd B D]
-      | TypeSigCong {Γ} {A B C D} :
+          [ Γ |- tProd gr A C ≅ tProd gr B D]
+      | TypeSigCong {Γ} {gr A B C D} :
           [ Γ |- A] ->
           [ Γ |- A ≅ B] ->
           [ Γ ,, A |- C ≅ D] ->
-          [ Γ |- tSig A C ≅ tSig B D]
+          [ Γ |- tSig gr A C ≅ tSig gr B D]
       | TypeIdCong {Γ A A' x x' y y'} :
           (* [Γ |- A] -> ?  *)
           [Γ |- A ≅ A'] ->
@@ -164,59 +164,59 @@ Section Definitions.
           [ Γ |- A ≅ C]
   (** **** Conversion of terms *)
   with ConvTermDecl : context -> term -> term -> term -> Type :=
-      | TermBRed {Γ} {a t A B} :
+      | TermBRed {Γ} {gr a t A B} :
               [ Γ |- A ] ->
               [ Γ ,, A |- t : B ] ->
               [ Γ |- a : A ] ->
-              [ Γ |- tApp (tLambda A t) a ≅ t[a..] : B[a..] ]
-      | TermPiCong {Γ} {A B C D} :
+              [ Γ |- tApp gr (tLambda gr A t) a ≅ t[a..] : B[a..] ]
+      | TermPiCong {Γ} {gr A B C D} :
           [ Γ |- A : U] ->
           [ Γ |- A ≅ B : U ] ->
           [ Γ ,, A |- C ≅ D : U ] ->
-          [ Γ |- tProd A C ≅ tProd B D : U ]
-      | TermAppCong {Γ} {a b f g A B} :
-          [ Γ |- f ≅ g : tProd A B ] ->
+          [ Γ |- tProd gr A C ≅ tProd gr B D : U ]
+      | TermAppCong {Γ} {gr a b f g A B} :
+          [ Γ |- f ≅ g : tProd gr A B ] ->
           [ Γ |- a ≅ b : A ] ->
-          [ Γ |- tApp f a ≅ tApp g b : B[a..] ]
-      | TermLambdaCong {Γ} {t u A A' A'' B} :
+          [ Γ |- tApp gr f a ≅ tApp gr g b : B[a..] ]
+      | TermLambdaCong {Γ} {gr t u A A' A'' B} :
           [ Γ |- A ] ->
           [ Γ |- A ≅ A' ] ->
           [ Γ |- A ≅ A'' ] ->
           [ Γ,, A |- t ≅ u : B ] ->
-          [ Γ |- tLambda A' t ≅ tLambda A'' u : tProd A B ]
-      | TermFunEta {Γ} {f A B} :
-          [ Γ |- f : tProd A B ] ->
-          [ Γ |- tLambda A (eta_expand f) ≅ f : tProd A B ]
+          [ Γ |- tLambda gr A' t ≅ tLambda gr A'' u : tProd gr A B ]
+      | TermFunEta {Γ} {gr f A B} :
+          [ Γ |- f : tProd gr A B ] ->
+          [ Γ |- tLambda gr A (eta_expand gr f) ≅ f : tProd gr A B ]
       | TermSuccCong {Γ} {n n'} :
           [Γ |- n ≅ n' : tNat] ->
           [Γ |- tSucc n ≅ tSucc n' : tNat]
-      | TermNatElimCong {Γ P P' hz hz' hs hs' n n'} :
+      | TermNatElimCong {gp gq Γ P P' hz hz' hs hs' n n'} :
           [Γ ,, tNat |- P ≅ P'] ->
           [Γ |- hz ≅ hz' : P[tZero..]] ->
-          [Γ |- hs ≅ hs' : elimSuccHypTy P] ->
+          [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P] ->
           [Γ |- n ≅ n' : tNat] ->
-          [Γ |- tNatElim P hz hs n ≅ tNatElim P' hz' hs' n' : P[n..]]        
-      | TermNatElimZero {Γ P hz hs} :
+          [Γ |- tNatElim gp gq P hz hs n ≅ tNatElim gp gq P' hz' hs' n' : P[n..]]        
+      | TermNatElimZero {gp gq Γ P hz hs} :
           [Γ ,, tNat |- P ] ->
           [Γ |- hz : P[tZero..]] ->
-          [Γ |- hs : elimSuccHypTy P] ->
-          [Γ |- tNatElim P hz hs tZero ≅ hz : P[tZero..]]
-      | TermNatElimSucc {Γ P hz hs n} :
+          [Γ |- hs : elimSuccHypTy gp gq P] ->
+          [Γ |- tNatElim gp gq P hz hs tZero ≅ hz : P[tZero..]]
+      | TermNatElimSucc {gp gq Γ P hz hs n} :
           [Γ ,, tNat |- P ] ->
           [Γ |- hz : P[tZero..]] ->
-          [Γ |- hs : elimSuccHypTy P] ->
+          [Γ |- hs : elimSuccHypTy gp gq P] ->
           [Γ |- n : tNat] ->
-          [Γ |- tNatElim P hz hs (tSucc n) ≅ tApp (tApp hs n) (tNatElim P hz hs n) : P[(tSucc n)..]]
+          [Γ |- tNatElim gp gq P hz hs (tSucc n) ≅ tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n) : P[(tSucc n)..]]
       | TermEmptyElimCong {Γ P P' e e'} :
           [Γ ,, tEmpty |- P ≅ P'] ->
           [Γ |- e ≅ e' : tEmpty] ->
           [Γ |- tEmptyElim P e ≅ tEmptyElim P' e' : P[e..]]
-      | TermSigCong {Γ} {A A' B B'} :
+      | TermSigCong {Γ} {gr A A' B B'} :
           [ Γ |- A : U] ->
           [ Γ |- A ≅ A' : U ] ->
           [ Γ ,, A |- B ≅ B' : U ] ->
-          [ Γ |- tSig A B ≅ tSig A' B' : U ]
-      | TermPairCong {Γ A A' A'' B B' B'' a a' b b'} :
+          [ Γ |- tSig gr A B ≅ tSig gr A' B' : U ]
+      | TermPairCong {gr Γ A A' A'' B B' B'' a a' b b'} :
           [Γ |- A] ->
           [Γ |- A ≅ A'] ->
           [Γ |- A ≅ A''] ->
@@ -224,28 +224,28 @@ Section Definitions.
           [Γ,, A |- B ≅ B''] ->
           [Γ |- a ≅ a' : A] ->
           [Γ |- b ≅ b' : B[a..]] ->
-          [Γ |- tPair A' B' a b ≅ tPair A'' B'' a' b' : tSig A B]
-      | TermPairEta {Γ} {A B p} :
-          [Γ |- p : tSig A B] ->
-          [Γ |- tPair A B (tFst p) (tSnd p) ≅ p : tSig A B]
-      | TermFstCong {Γ A B p p'} :
-        [Γ |- p ≅ p' : tSig A B] ->
+          [Γ |- tPair gr A' B' a b ≅ tPair gr A'' B'' a' b' : tSig gr A B]
+      | TermPairEta {Γ} {gr A B p} :
+          [Γ |- p : tSig gr A B] ->
+          [Γ |- tPair gr A B (tFst p) (tSnd p) ≅ p : tSig gr A B]
+      | TermFstCong {gr Γ A B p p'} :
+        [Γ |- p ≅ p' : tSig gr A B] ->
         [Γ |- tFst p ≅ tFst p' : A]
-      | TermFstBeta {Γ A B a b} :
+      | TermFstBeta {gr Γ A B a b} :
         [Γ |- A] ->
         [Γ ,, A |- B] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
-        [Γ |- tFst (tPair A B a b) ≅ a : A]
-      | TermSndCong {Γ A B p p'} :
-        [Γ |- p ≅ p' : tSig A B] ->
+        [Γ |- tFst (tPair gr A B a b) ≅ a : A]
+      | TermSndCong {gr Γ A B p p'} :
+        [Γ |- p ≅ p' : tSig gr A B] ->
         [Γ |- tSnd p ≅ tSnd p' : B[(tFst p)..]]
-      | TermSndBeta {Γ A B a b} :
+      | TermSndBeta {gr Γ A B a b} :
         [Γ |- A] ->
         [Γ ,, A |- B] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
-        [Γ |- tSnd (tPair A B a b) ≅ b : B[(tFst (tPair A B a b))..]]
+        [Γ |- tSnd (tPair gr A B a b) ≅ b : B[(tFst (tPair gr A B a b))..]]
       | TermIdCong {Γ A A' x x' y y'} :
         (* [Γ |- A] -> ?  *)
         [Γ |- A ≅ A' : U] ->
@@ -337,29 +337,29 @@ Section Definitions.
 
   | neuConvRel T n : [|- Γ] -> in_ctx Γ n T -> [Γ |- tRel n ~ tRel n : T]
 
-  | neuConvApp A B n n' a a' :
-      [Γ |- n ~ n' : tProd A B] ->
+  | neuConvApp {gr} A B n n' a a' :
+      [Γ |- n ~ n' : tProd gr A B] ->
       [Γ |- a ≅ a' : A] ->
-      [Γ |- tApp n a ~ tApp n' a' : B[a..]]
+      [Γ |- tApp gr n a ~ tApp gr n' a' : B[a..]]
 
-  | neuConvNat {P P' hz hz' hs hs' n n'} :
+  | neuConvNat {gp gq P P' hz hz' hs hs' n n'} :
       [Γ |- n ~ n' : tNat] ->
       [Γ ,, tNat |- P ≅ P'] ->
       [Γ |- hz ≅ hz' : P[tZero..]] ->
-      [Γ |- hs ≅ hs' : elimSuccHypTy P] ->
-      [Γ |- tNatElim P hz hs n ~ tNatElim P' hz' hs' n' : P[n..]]
+      [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P] ->
+      [Γ |- tNatElim gp gq P hz hs n ~ tNatElim gp gq P' hz' hs' n' : P[n..]]
 
   | neuConvEmpty {P P' e e'} :
       [Γ ,, tEmpty |- P ≅ P'] ->
       [Γ |- e ~ e' : tEmpty] ->
       [Γ |- tEmptyElim P e ~ tEmptyElim P' e' : P[e..]]
 
-  | neuConvFst {A B p p'} :
-      [Γ |- p ~ p' : tSig A B] ->
+  | neuConvFst {gr A B p p'} :
+      [Γ |- p ~ p' : tSig gr A B] ->
       [Γ |- tFst p ~ tFst p' : A]
 
-  | neuConvSnd {A B p p'} :
-      [Γ |- p ~ p' : tSig A B] ->
+  | neuConvSnd {gr A B p p'} :
+      [Γ |- p ~ p' : tSig gr A B] ->
       [Γ |- tSnd p ~ tSnd p' : B[(tFst p)..]]
 
   | neuConvId {A A' x x' P P' hr hr' y y' e e'} :
@@ -507,23 +507,23 @@ this implication. *)
 Definition termGenData (Γ : context) (t T : term) : Type :=
   match t with
     | tRel n => ∑ decl, [× T = decl, [|- Γ]& in_ctx Γ n decl]
-    | tProd A B =>  [× T = U, [Γ |- A : U] & [Γ,, A |- B : U]]
-    | tLambda A t => ∑ B, [× T = tProd A B, [Γ |- A] & [Γ,, A |- t : B]]
-    | tApp f a => ∑ A B, [× T = B[a..], [Γ |- f : tProd A B] & [Γ |- a : A]]
+    | tProd gr A B =>  [× T = U, [Γ |- A : U] & [Γ,, A |- B : U]]
+    | tLambda gr A t => ∑ B, [× T = tProd gr A B, [Γ |- A] & [Γ,, A |- t : B]]
+    | tApp gr f a => ∑ A B, [× T = B[a..], [Γ |- f : tProd gr A B] & [Γ |- a : A]]
     | tSort _ => False
     | tNat => T = U
     | tZero => T = tNat
     | tSucc n => T = tNat × [Γ |- n : tNat]
-    |  tNatElim P hz hs n =>
-      [× T = P[n..], [Γ,, tNat |- P], [Γ |- hz : P[tZero..]], [Γ |- hs : elimSuccHypTy P] & [Γ |- n : tNat]]
+    |  tNatElim gp gq P hz hs n =>
+      [× T = P[n..], [Γ,, tNat |- P], [Γ |- hz : P[tZero..]], [Γ |- hs : elimSuccHypTy gp gq P] & [Γ |- n : tNat]]
     | tEmpty => T = U
     | tEmptyElim P e =>
       [× T = P[e..], [Γ,, tEmpty |- P] & [Γ |- e : tEmpty]]
-    | tSig A B => [× T = U, [Γ |- A : U] & [Γ ,, A |- B : U]]
-    | tPair A B a b =>
-     [× T = tSig A B, [Γ |- A], [Γ,, A |- B], [Γ |- a : A] & [Γ |- b : B[a..]]]
-    | tFst p => ∑ A B, T = A × [Γ |- p : tSig A B]
-    | tSnd p => ∑ A B, T = B[(tFst p)..] × [Γ |- p : tSig A B]
+    | tSig gr A B => [× T = U, [Γ |- A : U] & [Γ ,, A |- B : U]]
+    | tPair gr A B a b =>
+     [× T = tSig gr A B, [Γ |- A], [Γ,, A |- B], [Γ |- a : A] & [Γ |- b : B[a..]]]
+    | tFst p => ∑ gr A B, T = A × [Γ |- p : tSig gr A B]
+    | tSnd p => ∑ gr A B, T = B[(tFst p)..] × [Γ |- p : tSig gr A B]
     | tId A x y => [× T = U, [Γ |- A : U], [Γ |- x : A] & [Γ |- y : A]]
     | tRefl A x => [× T = tId A x x, [Γ |- A] & [Γ |- x : A]]
     | tIdElim A x P hr y e => 
@@ -542,8 +542,8 @@ Proof.
     * prod_splitter; tea; right; now eapply TypeTrans.
 Qed.
 
-Lemma prod_ty_inv Γ A B :
-  [Γ |- tProd A B] ->
+Lemma prod_ty_inv {gr} Γ A B :
+  [Γ |- tProd gr A B] ->
   [Γ |- A] × [Γ,, A |- B].
 Proof.
   intros Hty.
@@ -553,8 +553,8 @@ Proof.
     split ; now econstructor.
 Qed.
 
-Lemma sig_ty_inv Γ A B :
-  [Γ |- tSig A B] ->
+Lemma sig_ty_inv {gr} Γ A B :
+  [Γ |- tSig gr A B] ->
   [Γ |- A] × [Γ,, A |- B].
 Proof.
   intros Hty.
