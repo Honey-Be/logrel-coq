@@ -133,6 +133,36 @@ Section Irrelevance.
 
   End IrrΣ.
 
+  Section IrrΣw.
+  Context {l1 l2 Γ A B1 B2} (ΣA: [Γ ||-Σw< l1 > A ≅ B1]) (ΣA': [Γ ||-Σw< l2 > A ≅ B2])
+    (ihdom: forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) B2 (R2 : [Δ ||-< l2 > (ParamRedTy.domL ΣA)⟨ρ⟩ ≅ B2]), irr (PolyRed.shpRed ΣA ρ h) R2)
+    (ihcod: forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ]) (ha : [PolyRed.shpRed ΣA ρ h | Δ ||- a ≅ b : _]) B2
+      (R2 : [Δ ||-< l2 > (ParamRedTy.codL ΣA)[a .: ρ >> tRel] ≅ B2]), irr (PolyRed.posRed ΣA ρ h ha) R2)
+    (eqdom: ParamRedTy.domL ΣA' = ParamRedTy.domL ΣA)
+    (eqcod: ParamRedTy.codL ΣA' = ParamRedTy.codL ΣA)
+    (eqgrd: ParamRedTy.grd ΣA' = ParamRedTy.grd ΣA).
+
+  Lemma irrSigWPropEq : forall t u,
+    SigWPropEq (ParamRedTy.toPack ΣA') t u <≈> SigWPropEq (ParamRedTy.toPack ΣA) t u.
+  Proof.
+    destruct ΣA, ΣA'; cbn in *; subst.
+    intros ??; split ; intros [|]; cbn in *.
+    2,4: constructor; tea.
+    1,2: unshelve econstructor; tea; cbn in *.
+    1,2: now unshelve (intros; now eapply ihdom).
+    all: now unshelve (intros; eapply ihcod; eauto).
+  Qed.
+
+  Lemma irrΣw : irr (LRSigW' ΣA) (LRSigW' ΣA').
+  Proof.
+    intros ??; split; intros [nfL nfR rL rR eq prop]; exists nfL nfR.
+    1-3,5-7: cbn in *; rewrite ?eqdom, ?eqcod, ?eqgrd in *; tea.
+    - now apply (snd (irrSigWPropEq _ _)).
+    - now apply (fst (irrSigWPropEq _ _)).
+  Qed.
+
+  End IrrΣw.
+
   Section IrrId.
   Context {l1 l2 Γ A B1 B2} (IA: [Γ ||-Id< l1 > A ≅ B1]) (IA': [Γ ||-Id< l2 > A ≅ B2])
     (ih: forall B2 (R2 : [Γ ||-< l2 > IdRedTy.tyL IA ≅ B2]), irr (IdRedTy.tyRed IA) R2)
@@ -178,6 +208,8 @@ Section Irrelevance.
       now eapply irrΣ.
     - intros IA ih ?? [IA' [? eqty eqlhs eqrhs]] ?; subst.
       now eapply irrId.
+    - intros ΣA ihdom ihcod ?? [ΣA' [? eqdom eqcod eqgrd]] ?; subst; cbn in *.
+      now eapply irrΣw.
   Qed.
 
 
@@ -227,6 +259,10 @@ Proof.
       apply (irrLR_rec (fun l lt _ => ih l lt) tyRed); now symmetry.
     + intros ??? ?%(irrLR_rec (fun l lt _ => ih l lt) tyRed) ?%(irrLR_rec (fun l lt _ => ih l lt) tyRed).
       apply (irrLR_rec (fun l lt _ => ih l lt) tyRed); now etransitivity.
+  - intros [] IHdom IHcod ?; cbn in *.
+    eapply LRSigW'; econstructor.
+    5: now eapply cumPolyRed.
+    all: tea.
 Qed.
 
 End Irrelevance.
