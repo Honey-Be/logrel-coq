@@ -597,6 +597,21 @@ Section WhClassification.
     all: now cbn in Hconv.
   Qed.
 
+  (** Graded fork: a canonical form at a graded type carries that type's grade. *)
+  Lemma lam_ty_grade {g gr} Γ A' t A B :
+    [Γ |-[de] tLambda g A' t : tProd gr A B] -> g = gr.
+  Proof.
+    intros (?&(?&[-> ??])&Hconv)%termGen'.
+    now eapply prod_ty_inj_grade in Hconv.
+  Qed.
+
+  Lemma pair_ty_grade {g gr} Γ A' B' a b A B :
+    [Γ |-[de] tPair g A' B' a b : tSig gr A B] -> g = gr.
+  Proof.
+    intros (?&[-> ????]&Hconv)%termGen'.
+    symmetry; now eapply sig_ty_inj_grade in Hconv.
+  Qed.
+
   Lemma nat_isNat Γ t:
     [Γ |-[de] t : tNat] ->
     whnf t ->

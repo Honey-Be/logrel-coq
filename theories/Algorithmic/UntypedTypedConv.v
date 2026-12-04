@@ -13,8 +13,8 @@ Section TypedToUntyped.
     `{!TypingSubst de}
     `{!TypeConstructorsInj de}.
 
-  Lemma whne_app_inv f g :
-  [tApp f⟨↑⟩ (tRel 0) ~ tApp g⟨↑⟩ (tRel 0)] ->
+  Lemma whne_app_inv {gr} f g :
+  [tApp gr f⟨↑⟩ (tRel 0) ~ tApp gr g⟨↑⟩ (tRel 0)] ->
   [f ~ g].
   Proof.
     inversion 1 ; subst.
@@ -56,9 +56,12 @@ Section TypedToUntyped.
 
     (** Comparison of two functions *)
     - intros * whf whg ? [[IHconv IHne]] [Hf Hg].
+      pose proof Hf as Hf'; pose proof Hg as Hg'.
       eapply fun_isFun in Hf ; tea.
       eapply fun_isFun in Hg ; tea.
       destruct Hf, Hg.
+      all: repeat match goal with H : [_ |-[de] tLambda _ _ _ : _] |- _ =>
+        apply lam_ty_grade in H end; subst.
       + split.
         2: intros Hne ; inversion Hne.
         econstructor.
@@ -87,9 +90,12 @@ Section TypedToUntyped.
 
     (** Comparison of two pairs *)
     - intros * whp whq ? [[IHconv IHne]] ? [[IHconv' IHne']] [Hp Hq].
+      pose proof Hp as Hp'; pose proof Hq as Hq'.
       eapply sig_isPair in Hp ; tea.
       eapply sig_isPair in Hq ; tea.
       destruct Hp, Hq.
+      all: repeat match goal with H : [_ |-[de] tPair _ _ _ _ _ : _] |- _ =>
+        apply pair_ty_grade in H end; subst.
       + split.
         2: intros Hne ; inversion Hne.
         econstructor.
@@ -532,7 +538,7 @@ Section UntypedToTyped.
 
       eapply neuFstCongAlg_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
       eapply IH in Hpre0 as [? [Hpost0]%dup].
-      eapply algo_conv_sound, FstCongUAlg_bridge in Hpost0 as (?&?&[Hconv [Hpre1 ]%dup]); eauto.
+      eapply algo_conv_sound, FstCongUAlg_bridge in Hpost0 as (?&?&?&[Hconv [Hpre1 ]%dup]); eauto.
       eapply red_compl_sig_r in Hconv as (?&?&[]).
       eapply convneu_conv in Hpre1 ; refold.
       2: symmetry ; econstructor ; tea ; boundary.
@@ -545,7 +551,7 @@ Section UntypedToTyped.
 
       eapply neuSndCongAlg_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
       eapply IH in Hpre0 as [? [Hpost0]%dup].
-      eapply algo_conv_sound, SndCongUAlg_bridge in Hpost0 as (?&?&[Hconv [Hpre1 ?]%dup]); eauto.
+      eapply algo_conv_sound, SndCongUAlg_bridge in Hpost0 as (?&?&?&[Hconv [Hpre1 ?]%dup]); eauto.
       eapply red_compl_sig_r in Hconv as (?&?&[]).
       eapply convneu_conv in Hpre1 ; refold.
       2: symmetry ; econstructor ; tea ; boundary.

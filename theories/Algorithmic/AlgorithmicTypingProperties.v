@@ -304,8 +304,8 @@ Section InferShape.
     now destruct H ; cbn in *.
   Qed.
 
-  Lemma infer_prod Γ A B f T : [Γ |-[de] f : tProd A B] -> [Γ |-[ta] f ▹h T] ->
-    ∑ A' B', T = tProd A' B'.
+  Lemma infer_prod {gr} Γ A B f T : [Γ |-[de] f : tProd gr A B] -> [Γ |-[ta] f ▹h T] ->
+    ∑ A' B', T = tProd gr A' B'.
   Proof.
     intros Hde [Hal Hal']%dup.
     eapply algo_infer_unique in Hal ; tea.
@@ -321,8 +321,8 @@ Section InferShape.
     destruct H ; cbn in * ; easy.
   Qed.
 
-  Lemma infer_sig Γ A B f T : [Γ |-[de] f : tSig A B] -> [Γ |-[ta] f ▹h T] ->
-    ∑ A' B', T = tSig A' B'.
+  Lemma infer_sig {gr} Γ A B f T : [Γ |-[de] f : tSig gr A B] -> [Γ |-[ta] f ▹h T] ->
+    ∑ A' B', T = tSig gr A' B'.
   Proof.
     intros Hde [Hal Hal']%dup.
     eapply algo_infer_unique in Hal ; tea.
