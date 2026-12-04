@@ -68,6 +68,7 @@ Section Properties.
       | NeType _, NeType _ => [Γ |- T ≅ T' : U]
       | @SigType gr A B, @SigType gr' A' B' => [× gr = gr', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']]
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A'], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
+      | @SigWType gr A B, @SigWType gr' A' B' => [× gr = gr', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']]
       | _, _ => False
     end.
 
@@ -95,6 +96,7 @@ Section Properties.
       | @SigType gr A B, @SigType gr' A' B' => [× gr = gr', [Γ |- A ≅ A' : U] & [Γ,, A |- B ≅ B' : U]]
 
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A' : U], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
+      | @SigWType gr A B, @SigWType gr' A' B' => [× gr = gr', [Γ |- A ≅ A' : U] & [Γ,, A |- B ≅ B' : U]]
       | _, _ => False
     end.
 
@@ -145,6 +147,21 @@ Section Properties.
   Qed.
 
 
+  (** Weak pairs: the annotations of each pair are convertible (as Σ types) to the type at which
+      the pairs are compared, and the components are convertible. *)
+  Definition pairW_hd_view (Γ : context) (gr : grade) (A B : term) {t t' : term}
+    (nft : isPairW t) (nft' : isPairW t') : Type :=
+    match nft, nft' with
+      | @PairWPairW gr0 A0 B0 a b, @PairWPairW gr1 A1 B1 a' b' =>
+        [× gr0 = gr, gr1 = gr,
+          [Γ |- tSigW gr A B ≅ tSigW gr A0 B0],
+          [Γ |- tSigW gr A B ≅ tSigW gr A1 B1],
+          [Γ |- a ≅ a' : A] &
+          [Γ |- b ≅ b' : B[a..]]]
+      | NePairW _, NePairW _ => [Γ |- t ≅ t' : tSigW gr A B]
+      | _, _ => False
+    end.
+
   Class TermConstructorsInj :=
   {
     univ_conv_inj (Γ : context) (T T' : term)
@@ -166,6 +183,11 @@ Section Properties.
       (nft : isId t) (nft' : isId t') :
       [Γ |- t ≅ t' : tId A x y] ->
       id_hd_view Γ A x y nft nft' ;
+
+    pairW_conv_inj (Γ : context) (gr : grade) (A B t t' : term)
+      (nft : isPairW t) (nft' : isPairW t') :
+      [Γ |- t ≅ t' : tSigW gr A B] ->
+      pairW_hd_view Γ gr A B nft nft' ;
 
     (* neu_conv_inj (Γ : context) (A t t' : term) :
       whne A -> whne t -> whne t' ->
@@ -220,6 +242,12 @@ Section Properties.
         [Γ |- y ≅ y' : A],
         [Γ |- e ≅ e' : tId A x y] &
         [Γ |- P[e .: y..] ≅ T]]
+    | @whne_tProdRec r gr C n u _, @whne_tProdRec r' gr' C' n' u' _ =>
+      ∑ A B, [× r' = r, gr' = gr,
+        [Γ,, tSigW gr A B |- C ≅ C'],
+        [Γ |- n ≅ n' : tSigW gr A B],
+        [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] &
+        [Γ |- C[n..] ≅ T]]
     | _, _ => False
   end.
 

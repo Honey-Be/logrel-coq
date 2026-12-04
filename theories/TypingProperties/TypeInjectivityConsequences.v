@@ -276,6 +276,78 @@ Section TypeConstructors.
     all: eassumption.
   Qed.
 
+  Corollary sigW_ty_inj {gr gr'} Γ A B  A' B' :
+    [Γ |- tSigW gr A B ≅ tSigW gr' A' B'] ->
+    [Γ |- A ≅ A'] × [Γ,, A |- B ≅ B'].
+  Proof.
+    intros Hty.
+    unshelve eapply ty_conv_inj in Hty.
+    1-2: constructor.
+    destruct Hty; now split.
+  Qed.
+
+  Corollary sigW_ty_inj_grade {gr gr'} Γ A B  A' B' :
+    [Γ |- tSigW gr A B ≅ tSigW gr' A' B'] -> gr = gr'.
+  Proof.
+    intros Hty.
+    unshelve eapply ty_conv_inj in Hty.
+    1-2: constructor.
+    now destruct Hty.
+  Qed.
+
+
+  Corollary conv_sigW_l {gr} Γ A B T :
+    isType T ->
+    [Γ |- tSigW gr A B ≅ T] ->
+    ∑ A' B', [× T = tSigW gr A' B', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']].
+  Proof.
+    unshelve eintros nfT [? Hconv%ty_conv_inj]%dup.
+    1-2: now gen_typing.
+    destruct nfT, Hconv; try subst.
+    eauto.
+  Qed.
+
+  Corollary red_compl_sigW_l {gr} Γ A B T :
+    [Γ |- tSigW gr A B ≅ T] ->
+    ∑ A' B', [× [Γ |- T ⤳* tSigW gr A' B'], [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']].
+  Proof.
+    intros [? [T' [? nfT]]%red_ty_complete_l]%dup.
+    2: now gen_typing.
+    assert [Γ |- tSigW gr A B ≅ T'] as Hconv by 
+      (etransitivity ; [eassumption|now eapply RedConvTyC]).
+    unshelve eapply ty_conv_inj in Hconv.
+    1-2: now gen_typing.
+    destruct nfT, Hconv; try subst.
+    do 2 eexists ; split.
+    all: eassumption.
+  Qed.
+
+  Corollary conv_sigW_r {gr} Γ A B T :
+    isType T ->
+    [Γ |- T ≅ tSigW gr A B] ->
+    ∑ A' B', [× T = tSigW gr A' B', [Γ |- A' ≅ A] & [Γ,, A' |- B' ≅ B]].
+  Proof.
+    unshelve eintros nfT [? Hconv%ty_conv_inj]%dup.
+    1-2: now gen_typing.
+    destruct nfT, Hconv; try subst.
+    eauto.
+  Qed.
+
+  Corollary red_compl_sigW_r {gr} Γ A B T :
+    [Γ |- T ≅ tSigW gr A B] ->
+    ∑ A' B', [× [Γ |- T ⤳* tSigW gr A' B'], [Γ |- A' ≅ A] & [Γ,, A' |- B' ≅ B]].
+  Proof.
+    intros [? [T' [? nfT]]%red_ty_complete_r]%dup.
+    2: now gen_typing.
+    assert [Γ |- T' ≅ tSigW gr A B] as Hconv by 
+      (etransitivity ; [now eapply TypeSym, RedConvTyC|eassumption]).
+    unshelve eapply ty_conv_inj in Hconv.
+    1-2: now gen_typing.
+    destruct nfT, Hconv; try subst.
+    do 2 eexists ; split.
+    all: eassumption.
+  Qed.
+
   Corollary id_ty_inj {Γ A A' x x' y y'} :
     [Γ |- tId A x y ≅ tId A' x' y'] ->
     [× [Γ |- A ≅ A'], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]].
@@ -356,6 +428,15 @@ Section TermConstructors.
     cbn in *; prod_hyp_splitter; now split.
   Qed.
 
+  Lemma sigW_tm_inj {gr} Γ A B A' B' :
+    [Γ |-[de] tSigW gr A B ≅ tSigW gr A' B' : U] ->
+    [Γ |-[de] A ≅ A' : U] × [Γ,,A |-[de] B ≅ B' : U].
+  Proof.
+    unshelve eintros ?%univ_conv_inj.
+    1-2: now econstructor.
+    cbn in *; prod_hyp_splitter; now split.
+  Qed.
+
   Lemma id_tm_inj Γ A x y A' x' y' :
     [Γ |-[de] tId A x y ≅ tId A' x' y' : U] ->
     [× [Γ |-[de] A ≅ A' : U], [Γ |-[de] x ≅ x' : A] & [Γ |-[de] y ≅ y' : A]].
@@ -376,6 +457,14 @@ Section TermConstructors.
 
   Lemma sig_tm_inj_grade {gr gr'} Γ A B A' B' :
     [Γ |-[de] tSig gr A B ≅ tSig gr' A' B' : U] -> gr' = gr.
+  Proof.
+    unshelve eintros ?%univ_conv_inj.
+    1-2: now econstructor.
+    cbn in *; prod_hyp_splitter; now subst.
+  Qed.
+
+  Lemma sigW_tm_inj_grade {gr gr'} Γ A B A' B' :
+    [Γ |-[de] tSigW gr A B ≅ tSigW gr' A' B' : U] -> gr' = gr.
   Proof.
     unshelve eintros ?%univ_conv_inj.
     1-2: now econstructor.
@@ -462,6 +551,23 @@ Section SubjectReduction.
     - apply termGen' in Hty as [? [[-> ????? h]]].
       econstructor; tea; econstructor; tea.
       all: now first [eapply TypeRefl |eapply TermRefl| eauto].
+    - apply termGen' in Hty as [? [[A0 [B0 [-> hA hB hC ht hu]]] Heq]].
+      eapply TermConv; [|exact Heq]; refold.
+      eapply TermProdRecCong; tea.
+      + now eapply TypeRefl.
+      + now eapply IHHred.
+      + now eapply TermRefl.
+    - apply termGen' in Hty as [? [[Aw [Bw [-> hAw hBw hC hp hu]]] Heq]].
+      apply termGen' in hp as [? [[-> hA hB ha hb] hΣ]].
+      pose proof (sigW_ty_inj_grade _ _ _ _ _ hΣ); subst gr'.
+      destruct (sigW_ty_inj _ _ _ _ _ hΣ) as [eA eB].
+      assert [Γ |- a ≅ a : A0] by now eapply TermRefl.
+      eapply TermConv; [|exact Heq]; refold.
+      eapply (TermProdRecBeta (A := Aw) (B := Bw) (A' := A0) (B' := B)); tea.
+      + now eapply TypeSym.
+      + now eapply wfTermConv.
+      + eapply wfTermConv; tea.
+        now eapply typing_subst1.
   Qed.
 
   Theorem subject_reduction_one_type Γ A A' :
