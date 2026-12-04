@@ -2,8 +2,11 @@
 
     [ext] keeps the computational content of a term.  An argument (of an application or
     of the first component of a pair) whose grade lies in E is replaced by [terased];
-    types, [refl], [emptyrec] become [terased]; [J] becomes its [refl] case (the target
-    never looks at equality proofs).  [natrec]'s successor case [hs] is a function of two
+    types and [emptyrec] become [terased].  [refl] becomes [tzero] and [J] becomes
+    [tnatrec (ext hr) terased (ext e)]: the target forces the equality proof (which
+    evaluates to [tzero]) and continues with the [refl] case.  Forcing the proof is what
+    the usage rule of [J] charges for, so the counting theorem (stage R5) needs it; the
+    erasure theorem does not care.  [natrec]'s successor case [hs] is a function of two
     arguments in the source; in the target it becomes a body with two bound variables,
     which applies [hs] to them, erasing the ones whose grade lies in E. *)
 From LogRel Require Import Utils Syntax.All.
@@ -29,9 +32,10 @@ Section Erasure.
     | tPair p _ _ a b => tprod (arg p (ext a)) (ext b)
     | tFst _ t => tfst (ext t)
     | tSnd _ t => tsnd (ext t)
-    | tIdElim _ _ _ hr _ _ => ext hr
+    | tIdElim _ _ _ hr _ e => tnatrec (ext hr) terased (ext e)
+    | tRefl _ _ => tzero
     | tSort _ | tProd _ _ _ | tNat | tEmpty | tEmptyElim _ _ | tSig _ _ _
-    | tId _ _ _ | tRefl _ _ => terased
+    | tId _ _ _ => terased
     end.
 
   Lemma tren_arg xi p w : tren xi (arg p w) = arg p (tren xi w).

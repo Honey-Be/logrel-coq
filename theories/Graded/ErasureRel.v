@@ -65,7 +65,8 @@ Section Rel.
     fun t v => exists PB, PF (tFst p t) PB /\ PB (tSnd p t) (tsnd v) /\
       (nE p -> PA (tFst p t) (tfst v)).
 
-  Definition IdRel : Rel := fun t _ => exists A' x', inhabited (RedClosureAlg t (tRefl A' x')).
+  Definition IdRel : Rel := fun t v =>
+    (exists A' x', inhabited (RedClosureAlg t (tRefl A' x'))) /\ treds v tzero.
 
   Inductive InterpExt (hasU : bool) (IU : term -> Prop) : term -> Rel -> Prop :=
   | I_univ : hasU = true -> InterpExt hasU IU U (fun A _ => IU A)
@@ -313,6 +314,7 @@ Section Rel.
       destruct Hv as (PB & HPB & Hb & Ha). exists PB. repeat split; auto.
       + eapply (H2 _ PB Hfst HPB); [exact Hsnd|apply treds_snd, Hr|exact Hb].
       + intros Hp. eapply IHInterpExt; [exact Hfst|apply treds_fst, Hr|auto].
+    - destruct Hv as [Hv1 Hv2]. split; [exact Hv1|eapply treds_trans; eassumption].
     - eapply IHInterpExt; [eapply typed_red_conv|..]; eassumption.
     - apply H0. eapply IHInterpExt; [eassumption|eassumption|]. apply H0, Hv.
   Qed.
@@ -346,7 +348,7 @@ Section Rel.
         apply (interp_conv_det _ _ _ _ (H1 _ _ Hfst' HPB') (H1 _ _ Hfst HPB) Hconv _ _ Hsnd').
         exact Hb.
       + intros Hp. eapply (IHInterpExt _ (tFst p t')); [exact Hfst|now apply redalg_fst|auto].
-    - destruct Hv as (A' & x' & [Hr']). exists A', x'. constructor. etransitivity; eassumption.
+    - destruct Hv as [(A' & x' & [Hr']) Hv]. split; [|exact Hv]. exists A', x'. constructor. etransitivity; eassumption.
     - eapply IHInterpExt; [eapply typed_red_conv|..]; eassumption.
     - apply H0. eapply IHInterpExt; [eassumption|eassumption|]. apply H0, Hv.
   Qed.

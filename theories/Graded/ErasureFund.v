@@ -348,20 +348,22 @@ Section Fund.
       apply I_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
     - (* refl *)
       cbn in HP |- *. apply (interp_id_inv R decode Δ true _ _ _ _ _ HP).
-      exists A[σ], x[σ]. constructor. reflexivity.
-    - (* J: the scrutinee reduces to refl, and the target is the refl case *)
+      split; [|apply tr_refl]. exists A[σ], x[σ]. constructor. reflexivity.
+    - (* J: the proof reduces to refl in the source and to [tzero] in the target *)
       apply gen_idelim in Hu as (g & d & Hle & Hr & He).
       assert (Hall : [Δ |-[de] (tIdElim A x P hr y e)[σ] : P[e .: y..][σ]])
         by (tysubst ltac:(now econstructor)).
       cbn in Hall |- *. pose proof Hall as Hall'.
       apply termGen' in Hall' as (? & [_ HA' Hx' HP' Hhr' Hy' He'] & _).
-      destruct (IHTypingDecl4 d He σ σ' Hσ) with (P := IdRel) as (A1 & x1 & [Hred]).
+      destruct (IHTypingDecl4 d He σ σ' Hσ) with (P := IdRel) as [(A1 & x1 & [Hred]) Hve].
       { eapply good_mono; [|exact Hg]. intros z Hz.
         eapply nE_le; [apply Hle|]. now apply nE_add_l. }
       { cbn. constructor. }
       assert (EP : P[e .: y..][σ] = P[up_term_term (up_term_term σ)][e[σ] .: y[σ]..]) by (now bsimpl).
       rewrite EP in HP, Hall.
       pose proof (J_motive_conv _ _ _ _ _ _ _ HA' Hx' HP' Hy' He' Hred) as Hc.
+      eapply I_texp; [exact HP|exact Hall|..].
+      { eapply treds_trans; [exact (treds_natrec _ _ _ _ Hve)|]. apply treds_one, ts_nr_zero. }
       eapply I_exp with (t' := hr[σ]); [exact HP|exact Hall|..].
       { etransitivity; [exact (redalg_idElim Hred)|]. apply redalg_one_step. constructor. }
       eapply IHTypingDecl2; [exact Hr|exact Hσ| |].
