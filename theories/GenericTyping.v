@@ -458,6 +458,10 @@ Section GenericTyping.
       [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ->
       [Γ |- a ≅ a' : A] ->
       [Γ |- b ≅ b' : B[a..]] ->
+      [Γ |- a : A] ->
+      [Γ |- b : B[a..]] ->
+      [Γ |- a' : A'] ->
+      [Γ |- b' : B'[a'..]] ->
       [Γ |- tPairW gr A B a b ≅ tPairW gr A' B' a' b' : tSigW gr A B] ;
   }.
 

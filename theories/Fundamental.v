@@ -801,9 +801,13 @@ Section Fundamental.
     FundTyEq Γ (tSigW gr A B) (tSigW gr A'' B'') ->
     FundTmEq Γ A a a' ->
     FundTmEq Γ B[a..] b b' ->
+    FundTm Γ A' a ->
+    FundTm Γ B'[a..] b ->
+    FundTm Γ A'' a' ->
+    FundTm Γ B''[a'..] b' ->
     FundTmEq Γ (tSigW gr A B) (tPairW gr A' B' a b) (tPairW gr A'' B'' a' b').
   Proof.
-    intros * [VΓ VA] [? VB] _ _ _ _ [? VΣ1] [? VΣ2] [?? Va] [?? Vb].
+    intros * [VΓ VA] [? VB] _ _ _ _ [? VΣ1] [? VΣ2] [?? Va] [?? Vb] _ _ _ _.
     assert (VB' : [Γ,, A ||-v<one> B | validSnoc VΓ VA]) by irrValid.
     assert (VΣ1' : [Γ ||-v<one> tSigW gr A B ≅ tSigW gr A' B' | VΓ]) by irrValid.
     assert (VΣ2' : [Γ ||-v<one> tSigW gr A B ≅ tSigW gr A'' B'' | VΓ]) by irrValid.

@@ -326,6 +326,12 @@ Section Definitions.
           [Γ |- tSigW gr A B ≅ tSigW gr A'' B''] ->
           [Γ |- a ≅ a' : A] ->
           [Γ |- b ≅ b' : B[a..]] ->
+          (* Each pair is well typed at its own annotations (without injectivity of Σ, this
+             does not follow from the conversions above). *)
+          [Γ |- a : A'] ->
+          [Γ |- b : B'[a..]] ->
+          [Γ |- a' : A''] ->
+          [Γ |- b' : B''[a'..]] ->
           [Γ |- tPairW gr A' B' a b ≅ tPairW gr A'' B'' a' b' : tSigW gr A B]
       | TermProdRecCong {Γ r gr A B C C' t t' u u'} :
           [Γ |- A] ->

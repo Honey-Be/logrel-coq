@@ -303,7 +303,7 @@ Section TypingWk.
     - intros * ????? ih ** ; rewrite <- !wk_sigW.
       constructor; eauto.
       eapply ih; constructor; tea; constructor; eauto.
-    - intros * _ ihA _ ihB _ ihA' _ ihB' _ ihA'' _ ihB'' _ ihc' _ ihc'' _ iha _ ihb Δ ρ HΔ.
+    - intros * _ ihA _ ihB _ ihA' _ ihB' _ ihA'' _ ihB'' _ ihc' _ ihc'' _ iha _ ihb _ iha1 _ ihb1 _ iha2 _ ihb2 Δ ρ HΔ.
       rewrite <- wk_sigW, <- !wk_pairW.
       assert [|-[de] Δ,, A⟨ρ⟩] by (constructor; tea; now eapply ihA).
       assert [|-[de] Δ,, A'⟨ρ⟩] by (constructor; tea; now eapply ihA').
@@ -319,6 +319,10 @@ Section TypingWk.
       + rewrite 2!wk_sigW; now eapply ihc''.
       + now eapply iha.
       + rewrite <- subst_ren_wk_up; now apply ihb.
+      + now eapply iha1.
+      + rewrite <- subst_ren_wk_up; now apply ihb1.
+      + now eapply iha2.
+      + rewrite <- subst_ren_wk_up; now apply ihb2.
     - intros * _ ihA _ ihB _ ihC _ iht _ ihu Δ ρ HΔ.
       erewrite (subst_ren_wk_up (A := tSigW gr A B)).
       assert [|- Δ ,, A⟨ρ⟩] by (constructor; eauto).
