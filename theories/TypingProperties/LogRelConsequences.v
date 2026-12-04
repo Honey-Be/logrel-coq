@@ -111,9 +111,9 @@ Section TypeConstructors.
     clear nfT nfT' HΓ; remember one as l eqn: e; revert e wfΓ.
     caseLR Hconv; cbn; try easy.
     - intros [] _ _; gtyping.
-    - intros RΠ _ ?; split. 1: now destruct RΠ.
+    - intros RΠ _ ?; split. 1: reflexivity. 1: now destruct RΠ.
       now unshelve eapply escapeEq, (instKripkeFamConv _ RΠ.(PolyRed.posRed)).
-    - intros RΣ _ ?; split. 1: now destruct RΣ.
+    - intros RΣ _ ?; split. 1: reflexivity. 1: now destruct RΣ.
       now unshelve eapply escapeEq, (instKripkeFam _ RΣ.(PolyRed.posRed)).
     - intros [] _ _; escape; now split.
   Qed.
@@ -253,6 +253,7 @@ Section TermConstructors.
     - intros [] **; cbn; gtyping.
     - intros []; cbn; intros -> ? [? [? [[-> ??] _]]%termGen']%dup [? [? [[-> ??] _]]%termGen']%dup.
       split.
+      + reflexivity.
       + eapply escapeEqzero; tea; symmetry.
         apply (instKripke wfΓ (PolyRed.shpRed polyRed)).
       + eapply stability1; [now symmetry|].
@@ -260,6 +261,7 @@ Section TermConstructors.
         apply (instKripkeFam wfΓ (PolyRed.posRed polyRed)).
     - intros []; cbn; intros -> ? [? [? [[-> ??] _]]%termGen']%dup [? [? [[-> ??] _]]%termGen']%dup.
       split.
+      + reflexivity.
       + eapply escapeEqzero; tea.
         apply (instKripke wfΓ (PolyRed.shpRed polyRed)).
       + eapply escapeEqzero; tea; [| now eapply stability1].
@@ -356,7 +358,7 @@ Section NeutralConv.
     assert (Rt : [emptyRed (l:=one) wfΓ| _ ||- t ≅ t' : _]) by now eapply irrLR.
     pose proof (whredtm_whnf (whredtmL Rt) (whnf_whne wt)).
     pose proof (whredtm_whnf (whredtmR Rt) (whnf_whne wt')).
-    now destruct Rt as [????? []]; cbn in *; subst.
+    now destruct Rt as [???? []]; cbn in *; subst.
   Qed.
 
   Lemma _neu_conv_inj (Γ : context) (A t t' : term) :
