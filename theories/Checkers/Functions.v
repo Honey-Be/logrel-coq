@@ -111,10 +111,10 @@ Section Views.
 
   Variant tm_view1 : term -> Type :=
     | tm_view1_type {t} : ty_entry t -> tm_view1 t
-    | tm_view1_fun A t : tm_view1 (tLambda A t)
+    | tm_view1_fun g A t : tm_view1 (tLambda g A t)
     | tm_view1_rel n : tm_view1 (tRel n)
     | tm_view1_nat {t} : nat_entry t -> tm_view1 t
-    | tm_view1_sig A B a b : tm_view1 (tPair A B a b)
+    | tm_view1_sig g A B a b : tm_view1 (tPair g A B a b)
     | tm_view1_id A x : tm_view1 (tRefl A x)
     | tm_view1_dest t (s : dest_entry) : tm_view1 (zip1 t s).
 
@@ -122,17 +122,17 @@ Section Views.
     match t with
     | tRel n => tm_view1_rel n
     | tSort s => tm_view1_type (eSort s)
-    | tProd A B => tm_view1_type (eProd A B)
-    | tLambda A t => tm_view1_fun A t
-    | tApp t u => tm_view1_dest t (eApp u)
+    | tProd g A B => tm_view1_type (eProd g A B)
+    | tLambda g A t => tm_view1_fun g A t
+    | tApp g t u => tm_view1_dest t (eApp g u)
     | tNat => tm_view1_type (eNat)
     | tZero => tm_view1_nat (eZero)
     | tSucc t => tm_view1_nat (eSucc t)
-    | tNatElim P hs hz t => tm_view1_dest t (eNatElim P hs hz)
+    | tNatElim gp gq P hs hz t => tm_view1_dest t (eNatElim gp gq P hs hz)
     | tEmpty => tm_view1_type (eEmpty)
     | tEmptyElim P t => tm_view1_dest t (eEmptyElim P)
-    | tSig A B => tm_view1_type (eSig A B)
-    | tPair A B a b => tm_view1_sig A B a b
+    | tSig g A B => tm_view1_type (eSig g A B)
+    | tPair g A B a b => tm_view1_sig g A B a b
     | tFst t => tm_view1_dest t eFst
     | tSnd t => tm_view1_dest t eSnd
     | tId A x y => tm_view1_type (eId A x y)
@@ -146,9 +146,9 @@ Section Views.
 
   Variant nf_view1 : term -> Type :=
     | nf_view1_type {t} : ty_entry t -> nf_view1 t
-    | nf_view1_fun A t : nf_view1 (tLambda A t)
+    | nf_view1_fun g A t : nf_view1 (tLambda g A t)
     | nf_view1_nat {t} : nat_entry t -> nf_view1 t
-    | nf_view1_sig A B a b : nf_view1 (tPair A B a b)
+    | nf_view1_sig g A B a b : nf_view1 (tPair g A B a b)
     | nf_view1_id A x : nf_view1 (tRefl A x)
     | nf_view1_ne {t} : ne_view1 t -> nf_view1 t.
 
@@ -156,17 +156,17 @@ Section Views.
     match t with
     | tRel n => nf_view1_ne (ne_view1_rel n)
     | tSort s => nf_view1_type (eSort s)
-    | tProd A B => nf_view1_type (eProd A B)
-    | tLambda A t => nf_view1_fun A t
-    | tApp t u => nf_view1_ne (ne_view1_dest t (eApp u))
+    | tProd g A B => nf_view1_type (eProd g A B)
+    | tLambda g A t => nf_view1_fun g A t
+    | tApp g t u => nf_view1_ne (ne_view1_dest t (eApp g u))
     | tNat => nf_view1_type (eNat)
     | tZero => nf_view1_nat (eZero)
     | tSucc t => nf_view1_nat (eSucc t)
-    | tNatElim P hs hz t => nf_view1_ne (ne_view1_dest t (eNatElim P hs hz))
+    | tNatElim gp gq P hs hz t => nf_view1_ne (ne_view1_dest t (eNatElim gp gq P hs hz))
     | tEmpty => nf_view1_type (eEmpty)
     | tEmptyElim P t => nf_view1_ne (ne_view1_dest t (eEmptyElim P))
-    | tSig A B => nf_view1_type (eSig A B)
-    | tPair A B a b => nf_view1_sig A B a b
+    | tSig g A B => nf_view1_type (eSig g A B)
+    | tPair g A B a b => nf_view1_sig g A B a b
     | tFst t => nf_view1_ne (ne_view1_dest t eFst)
     | tSnd t => nf_view1_ne (ne_view1_dest t eSnd)
     | tId A x y => nf_view1_type (eId A x y)
@@ -183,9 +183,9 @@ Section Views.
     match (build_nf_view1 t) with
     | nf_view1_type e => ty_view1_ty e
     | nf_view1_ne s => ty_view1_small s
-    | nf_view1_fun _ _ 
+    | nf_view1_fun _ _ _
     | nf_view1_nat _ 
-    | nf_view1_sig _ _ _ _ 
+    | nf_view1_sig _ _ _ _ _
     | nf_view1_id _ _ => ty_view1_anomaly
     end.
 
@@ -194,11 +194,11 @@ Section Views.
 
     Inductive nf_ty_view2 : term -> term -> Type :=
     | ty_sorts (s1 s2 : sort) : nf_ty_view2 (tSort s1) (tSort s2)
-    | ty_prods (A A' B B' : term) :
-        nf_ty_view2 (tProd A B) (tProd A' B')
+    | ty_prods (g g' : grade) (A A' B B' : term) :
+        nf_ty_view2 (tProd g A B) (tProd g' A' B')
     | ty_nats : nf_ty_view2 tNat tNat
     | ty_emptys : nf_ty_view2 tEmpty tEmpty
-    | ty_sigs (A A' B B' : term) : nf_ty_view2 (tSig A B) (tSig A' B')
+    | ty_sigs (g g' : grade) (A A' B B' : term) : nf_ty_view2 (tSig g A B) (tSig g' A' B')
     | ty_ids A A' x x' y y' : nf_ty_view2 (tId A x y) (tId A' x' y')
     | ty_neutrals (n n' : term) : nf_ty_view2 n n'
     | ty_mismatch (t u : term) : nf_ty_view2 t u
@@ -209,14 +209,14 @@ Section Views.
       (** Matching types *)
       | ty_view1_ty (eSort s1), ty_view1_ty (eSort s2) :=
           ty_sorts s1 s2 ;
-      | ty_view1_ty (eProd A B), ty_view1_ty (eProd A' B') :=
-          ty_prods A A' B B' ;
+      | ty_view1_ty (eProd g A B), ty_view1_ty (eProd g' A' B') :=
+          ty_prods g g' A A' B B' ;
       | ty_view1_ty eNat, ty_view1_ty eNat :=
           ty_nats;
       | ty_view1_ty eEmpty, ty_view1_ty eEmpty :=
           ty_emptys;
-      | ty_view1_ty (eSig A B), ty_view1_ty (eSig A' B') :=
-          ty_sigs A A' B B'
+      | ty_view1_ty (eSig g A B), ty_view1_ty (eSig g' A' B') :=
+          ty_sigs g g' A A' B B'
       | ty_view1_ty (eId A x y), ty_view1_ty (eId A' x' y') :=
           ty_ids A A' x x' y y'
       | ty_view1_small _, ty_view1_small _ :=
@@ -241,10 +241,10 @@ Section Views.
 
   Inductive nf_view3 : term -> term -> term -> Type :=
   | types {A A'} (s : sort) : nf_ty_view2 A A' -> nf_view3 (tSort s) A A'
-  | functions A B t t' : nf_view3 (tProd A B) t t'
+  | functions g A B t t' : nf_view3 (tProd g A B) t t'
   | zeros : nf_view3 tNat tZero tZero
   | succs t t' : nf_view3 tNat (tSucc t) (tSucc t')
-  | pairs A B t t' : nf_view3 (tSig A B) t t'
+  | pairs g A B t t' : nf_view3 (tSig g A B) t t'
   | refls A x y A' x' A'' x'' : nf_view3 (tId A x y) (tRefl A' x') (tRefl A'' x'')
   | neutrals (A n n' : term) : nf_view3 A n n'
   | mismatch (A t u : term) : nf_view3 A t u
@@ -255,7 +255,7 @@ Section Views.
     (** Matching typed *)
     | ty_view1_ty (eSort s) := types s (build_nf_ty_view2 t t') ;
     (** Functions *)
-    | ty_view1_ty (eProd A B) := functions A B _ _ ;
+    | ty_view1_ty (eProd g A B) := functions g A B _ _ ;
     (** Naturals *)
     | ty_view1_ty eNat with (build_nf_view1 t), (build_nf_view1 t') :=
       {
@@ -280,7 +280,7 @@ Section Views.
       | _, _ := anomaly _ _ _ ;
     }
     (** Pairs *)
-    | ty_view1_ty (eSig A B) := pairs A B _ _ ;
+    | ty_view1_ty (eSig g A B) := pairs g A B _ _ ;
     (** Identity witnesses *)
     | ty_view1_ty (eId A x y) with (build_nf_view1 t), (build_nf_view1 t') :=
       {
@@ -307,8 +307,8 @@ Section Views.
 
   Inductive ne_view2 : term -> term -> Type :=
     | ne_rels (n n' : nat) : ne_view2 (tRel n) (tRel n')
-    | ne_apps f u f' u' : ne_view2 (tApp f u) (tApp f' u')
-    | ne_nats n P hz hs n' P' hz' hs' : ne_view2 (tNatElim P hz hs n) (tNatElim P' hz' hs' n')
+    | ne_apps g f u g' f' u' : ne_view2 (tApp g f u) (tApp g' f' u')
+    | ne_nats gp gq n P hz hs gp' gq' n' P' hz' hs' : ne_view2 (tNatElim gp gq P hz hs n) (tNatElim gp' gq' P' hz' hs' n')
     | ne_emptys n P n' P' : ne_view2 (tEmptyElim P n) (tEmptyElim P' n')
     | ne_fsts p p' : ne_view2 (tFst p) (tFst p')
     | ne_snds p p' : ne_view2 (tSnd p) (tSnd p')
@@ -320,9 +320,9 @@ Section Views.
     build_ne_view2 t t' with (build_nf_view1 t), (build_nf_view1 t') := {
       | nf_view1_ne v, nf_view1_ne v' with v, v' := {
           | ne_view1_rel n, ne_view1_rel n' := ne_rels n n' ;
-          | ne_view1_dest f (eApp u), ne_view1_dest f' (eApp u') := ne_apps f u f' u' ;
-          | ne_view1_dest n (eNatElim P hz hs), ne_view1_dest n' (eNatElim P' hz' hs') :=
-              ne_nats n P hz hs n' P' hz' hs' ;
+          | ne_view1_dest f (eApp g u), ne_view1_dest f' (eApp g' u') := ne_apps g f u g' f' u' ;
+          | ne_view1_dest n (eNatElim gp gq P hz hs), ne_view1_dest n' (eNatElim gp' gq' P' hz' hs') :=
+              ne_nats gp gq n P hz hs gp' gq' n' P' hz' hs' ;
           | ne_view1_dest n (eEmptyElim P), ne_view1_dest n' (eEmptyElim P') :=
               ne_emptys n P n' P' ;
           | ne_view1_dest p eFst, ne_view1_dest p' eFst :=
@@ -340,23 +340,23 @@ Section Views.
 
   Inductive nf_view2 : term -> term -> Type :=
     | sorts2 (s1 s2 : sort) : nf_view2 (tSort s1) (tSort s2)
-    | prods2 (A A' B B' : term) :
-        nf_view2 (tProd A B) (tProd A' B')
+    | prods2 (g g' : grade) (A A' B B' : term) :
+        nf_view2 (tProd g A B) (tProd g' A' B')
     | nats2 : nf_view2 tNat tNat
     | emptys2 : nf_view2 tEmpty tEmpty
-    | sigs2 (A A' B B' : term) : nf_view2 (tSig A B) (tSig A' B')
+    | sigs2 (g g' : grade) (A A' B B' : term) : nf_view2 (tSig g A B) (tSig g' A' B')
     | ids2 A A' x x' y y' : nf_view2 (tId A x y) (tId A' x' y')
-    | lams2 A A' t t' : nf_view2 (tLambda A t) (tLambda A' t')
-    | lam_ne2 A t n' : nf_view2 (tLambda A t) n'
-    | ne_lam2 n A' t' : nf_view2 n (tLambda A' t')
+    | lams2 g g' A A' t t' : nf_view2 (tLambda g A t) (tLambda g' A' t')
+    | lam_ne2 g A t n' : nf_view2 (tLambda g A t) n'
+    | ne_lam2 n g' A' t' : nf_view2 n (tLambda g' A' t')
     | zeros2 : nf_view2 tZero tZero
     | succs2 t t' : nf_view2 (tSucc t) (tSucc t')
-    | pairs2 A A' B B' t t' u u' :
-        nf_view2 (tPair A B t u) (tPair A' B' t' u')
-    | pair_ne2 A B t u n' :
-        nf_view2 (tPair A B t u) n'
-    | ne_pair2 n A' B' t' u' :
-        nf_view2 n (tPair A' B' t' u')
+    | pairs2 g g' A A' B B' t t' u u' :
+        nf_view2 (tPair g A B t u) (tPair g' A' B' t' u')
+    | pair_ne2 g A B t u n' :
+        nf_view2 (tPair g A B t u) n'
+    | ne_pair2 n g' A' B' t' u' :
+        nf_view2 n (tPair g' A' B' t' u')
     | refls2 A A' x x' : nf_view2 (tRefl A x) (tRefl A' x')
     | neutrals2 (n n' : term) : nf_view2 n n'
     | mismatch2 (t u : term) : nf_view2 t u
@@ -369,8 +369,8 @@ Section Views.
       | nf_view1_type _ := mismatch2 _ _ ;
       | nf_view1_ne _ := mismatch2 _ _ ;
       | _ := anomaly2 _ _ } ;
-    | nf_view1_type (eProd A B) with (build_nf_view1 t') := {
-      | nf_view1_type (eProd A' B') := prods2 A A' B B' ;
+    | nf_view1_type (eProd g A B) with (build_nf_view1 t') := {
+      | nf_view1_type (eProd g' A' B') := prods2 g g' A A' B B' ;
       | nf_view1_type _ := mismatch2 _ _ ;
       | nf_view1_ne _ := mismatch2 _ _ ;
       | _ := anomaly2 _ _ } ;
@@ -384,8 +384,8 @@ Section Views.
       | nf_view1_type _ := mismatch2 _ _ ;
       | nf_view1_ne _ := mismatch2 _ _ ; 
       | _ := anomaly2 _ _ } ;
-    | nf_view1_type (eSig A B) with (build_nf_view1 t') := {
-      | nf_view1_type (eSig A' B') := sigs2 A A' B B' ;
+    | nf_view1_type (eSig g A B) with (build_nf_view1 t') := {
+      | nf_view1_type (eSig g' A' B') := sigs2 g g' A A' B B' ;
       | nf_view1_type _ := mismatch2 _ _ ;
       | nf_view1_ne _ := mismatch2 _ _ ;
       | _ := anomaly2 _ _ } ;
@@ -394,9 +394,9 @@ Section Views.
       | nf_view1_type _ := mismatch2 _ _ ;
       | nf_view1_ne _ := mismatch2 _ _ ;
       | _ := anomaly2 _ _ } ;
-    | nf_view1_fun A t with (build_nf_view1 t') := {
-      | nf_view1_fun A' t' := lams2 A A' t t' ;
-      | nf_view1_ne _ := lam_ne2 A t _ ; 
+    | nf_view1_fun g A t with (build_nf_view1 t') := {
+      | nf_view1_fun g' A' t' := lams2 g g' A A' t t' ;
+      | nf_view1_ne _ := lam_ne2 g A t _ ; 
       | _ := anomaly2 _ _ } ;
     | nf_view1_nat eZero with (build_nf_view1 t') := {
       | nf_view1_nat eZero := zeros2 ;
@@ -408,9 +408,9 @@ Section Views.
       | nf_view1_nat eZero := mismatch2 _ _ ;
       | nf_view1_ne _ := mismatch2 _ _ ; 
       | _ := anomaly2 _ _ } ;
-    | nf_view1_sig A B t u with (build_nf_view1 t') := {
-      | nf_view1_sig A' B' t' u' := pairs2 A A' B B' t t' u u' ;
-      | nf_view1_ne _ := pair_ne2 A B t u _ ; 
+    | nf_view1_sig g A B t u with (build_nf_view1 t') := {
+      | nf_view1_sig g' A' B' t' u' := pairs2 g g' A A' B B' t t' u u' ;
+      | nf_view1_ne _ := pair_ne2 g A B t u _ ; 
       | _ := anomaly2 _ _ } ;
     | nf_view1_id A x with (build_nf_view1 t') := {
       | nf_view1_id A' x' := refls2 A A' x x' ;
@@ -418,9 +418,9 @@ Section Views.
       | _ := anomaly2 _ _ } ;
     | nf_view1_ne _ with (build_nf_view1 t') := {
       | nf_view1_type _ := mismatch2 _ _ ;
-      | nf_view1_fun A' t' := ne_lam2 _ A' t' ;
+      | nf_view1_fun g' A' t' := ne_lam2 _ g' A' t' ;
       | nf_view1_nat _ := mismatch2 _ _ ;
-      | nf_view1_sig A' B' t' u' := ne_pair2 _ A' B' t' u' ;
+      | nf_view1_sig g' A' B' t' u' := ne_pair2 _ g' A' B' t' u' ;
       | nf_view1_id _ _ := mismatch2 _ _ ;
       | nf_view1_ne _ := neutrals2 _ _ ;
     }
@@ -451,17 +451,17 @@ Equations wh_red_stack : ∇(_ : term × stack), [False]⇒ term :=
   wh_red_stack (t,π) with (build_tm_view1 t) :=
   wh_red_stack (?(tRel n)       ,π)                           (tm_view1_rel n) := ret (zip (tRel n) π) ;
   wh_red_stack (?(zip1 t s)     ,π)                           (tm_view1_dest t s) := rec (t,cons s π) ;
-  wh_red_stack (?(tLambda A t)  ,nil)                         (tm_view1_fun A t) := ret (tLambda A t) ;
-  wh_red_stack (?(tLambda A t)  ,cons (eApp u) π)             (tm_view1_fun A t) := rec (t[u..], π) ;
-  wh_red_stack (_               ,cons _ _)                    (tm_view1_fun _ _) := undefined ;
+  wh_red_stack (?(tLambda g A t)  ,nil)                       (tm_view1_fun g A t) := ret (tLambda g A t) ;
+  wh_red_stack (?(tLambda g A t)  ,cons (eApp _ u) π)         (tm_view1_fun g A t) := rec (t[u..], π) ;
+  wh_red_stack (_               ,cons _ _)                    (tm_view1_fun _ _ _) := undefined ;
   wh_red_stack (t               ,nil)                         (tm_view1_nat _) := ret t ;
-  wh_red_stack (?(tZero)        ,cons (eNatElim _ hz _) π)    (tm_view1_nat eZero) := rec (hz,π) ;
-  wh_red_stack (?(tSucc t)      ,cons (eNatElim P hz hs) π)   (tm_view1_nat (eSucc t)) := rec (hs ,cons (eApp t) (cons (eApp (tNatElim P hz hs t)) π)) ;
+  wh_red_stack (?(tZero)        ,cons (eNatElim _ _ _ hz _) π)    (tm_view1_nat eZero) := rec (hz,π) ;
+  wh_red_stack (?(tSucc t)      ,cons (eNatElim gp gq P hz hs) π)   (tm_view1_nat (eSucc t)) := rec (hs ,cons (eApp gp t) (cons (eApp gq (tNatElim gp gq P hz hs t)) π)) ;
   wh_red_stack (t               ,cons _ _)                    (tm_view1_nat _) := undefined ;
-  wh_red_stack (?(tPair A B a b),nil)                         (tm_view1_sig A B a b) := ret (tPair A B a b) ;
-  wh_red_stack (?(tPair A B a b),cons eFst π)                 (tm_view1_sig A B a b) := rec (a , π) ;
-  wh_red_stack (?(tPair A B a b),cons eSnd π)                 (tm_view1_sig A B a b) := rec (b , π) ;
-  wh_red_stack (?(tPair A B a b),cons _ π)                    (tm_view1_sig A B a b) := undefined ;
+  wh_red_stack (?(tPair g A B a b),nil)                       (tm_view1_sig g A B a b) := ret (tPair g A B a b) ;
+  wh_red_stack (?(tPair g A B a b),cons eFst π)               (tm_view1_sig g A B a b) := rec (a , π) ;
+  wh_red_stack (?(tPair g A B a b),cons eSnd π)               (tm_view1_sig g A B a b) := rec (b , π) ;
+  wh_red_stack (?(tPair g A B a b),cons _ π)                  (tm_view1_sig g A B a b) := undefined ;
   wh_red_stack (?(tRefl A x)    ,nil)                         (tm_view1_id A x) := ret (tRefl A x) ;
   wh_red_stack (?(tRefl A x)    ,cons (eIdElim _ _ _ hr _) π) (tm_view1_id A x) := rec (hr, π) ;
   wh_red_stack (_               ,cons _ _)                    (tm_view1_id _ _) := undefined ;
@@ -540,14 +540,18 @@ Equations conv_ty_red : conv_stmt ty_red_state :=
   | (Γ;inp;T;T') with (build_nf_ty_view2 T T') :=
   {
     | ty_sorts s s' := ret (M:=M0) (eq_sort s s') ;
-    | ty_prods A A' B B' :=
+    | ty_prods g g' A A' B B' with g =? g' := {
+      | false := raise head_mismatch ;
+      | true :=
         rec (ty_state;Γ;tt;A;A') ;;
-        rec (ty_state;(Γ,,A);tt;B;B') ;
+        rec (ty_state;(Γ,,A);tt;B;B') } ;
     | ty_nats := ok ;
     | ty_emptys := ok ;
-    | ty_sigs A A' B B' :=
+    | ty_sigs g g' A A' B B' with g =? g' := {
+      | false := raise head_mismatch ;
+      | true :=
         rec (ty_state;Γ;tt;A;A') ;;
-        rec (ty_state;(Γ,,A);tt;B;B') ;
+        rec (ty_state;(Γ,,A);tt;B;B') } ;
       | ty_neutrals _ _ :=
           rec (ne_state;Γ;tt;T;T') ;; ok ;
     | ty_ids A A' x x' y y' :=
@@ -569,14 +573,18 @@ Equations conv_tm_red : conv_stmt tm_red_state :=
   | (Γ;A;t;u) with (build_nf_view3 A t u) :=
   {
     | types s (ty_sorts s1 s2) := undefined ;
-    | types s (ty_prods A A' B B') :=
+    | types s (ty_prods g g' A A' B B') with g =? g' := {
+      | false := raise head_mismatch ;
+      | true :=
       rec (tm_state;Γ;tSort s;A;A') ;;
-      rec (tm_state;Γ,,A;tSort s;B;B') ;
+      rec (tm_state;Γ,,A;tSort s;B;B') } ;
     | types _ ty_nats := ok ;
     | types _ ty_emptys := ok ;
-    | types s (ty_sigs A A' B B') :=
+    | types s (ty_sigs g g' A A' B B') with g =? g' := {
+      | false := raise head_mismatch ;
+      | true :=
         rec (tm_state;Γ;tSort s;A;A') ;;
-        rec (tm_state;Γ,,A;tSort s;B;B') ;
+        rec (tm_state;Γ,,A;tSort s;B;B') } ;
     | types s (ty_ids A A' x x' y y') :=
         rec (tm_state;Γ;tSort s;A;A') ;;
         rec (tm_state;Γ;A;x;x') ;;
@@ -585,12 +593,12 @@ Equations conv_tm_red : conv_stmt tm_red_state :=
         rec (ne_state;Γ;tt;t;u) ;; ok ;
     | types s (ty_mismatch _ _) := raise head_mismatch ;
     | types _ (ty_anomaly _ _) := undefined ;
-    | functions A B t u :=
-        rec (tm_state;Γ,,A;B;eta_expand t;eta_expand u) ;
+    | functions g A B t u :=
+        rec (tm_state;Γ,,A;B;eta_expand g t;eta_expand g u) ;
     | zeros := ok ;
     | succs t' u' :=
         rec (tm_state;Γ;tNat;t';u') ;
-    | pairs A B t u :=
+    | pairs g A B t u :=
         rec (tm_state;Γ;A;tFst t; tFst u) ;;
         rec (tm_state;Γ; B[(tFst t)..]; tSnd t; tSnd u) ;
     | refls A x y A' x' A'' x'' := ok ;
@@ -611,23 +619,27 @@ Equations conv_ne : conv_stmt ne_state :=
         | success d => ret d
         }
     } ;
-    | ne_apps n t n' t' =>
+    | ne_apps g n t g' n' t' with g =? g' := {
+      | false := raise destructor_mismatch ;
+      | true :=
       T ← rec (ne_red_state;Γ;tt;n;n') ;;
       match T with
-      | tProd A B =>
+      | tProd _ A B =>
         rec (tm_state;Γ;A;t;t') ;; ret B[t..]
       |  _ => undefined (** the whnf of the type of an applied neutral must be a Π type!*)
-      end ;
-    | ne_nats n P hz hs n' P' hz' hs' =>
+      end } ;
+    | ne_nats gp gq n P hz hs gp' gq' n' P' hz' hs' with andb (gp =? gp') (gq =? gq') := {
+      | false := raise destructor_mismatch ;
+      | true :=
       rn ← rec (ne_red_state;Γ;tt;n;n') ;;
       match rn with
       | tNat =>
           rec (ty_state;(Γ,,tNat);tt;P;P') ;;
           rec (tm_state;Γ;P[tZero..];hz;hz') ;;
-          rec (tm_state;Γ;elimSuccHypTy P;hs;hs') ;;
+          rec (tm_state;Γ;elimSuccHypTy gp gq P;hs;hs') ;;
           ret P[n..]
       | _ => undefined
-      end ;
+      end } ;
     | ne_emptys n P n' P' =>
       rn ← rec (ne_red_state;Γ;tt;n;n') ;;
       match rn with
@@ -639,13 +651,13 @@ Equations conv_ne : conv_stmt ne_state :=
     | ne_fsts n n' =>
       T ← rec (ne_red_state;Γ;tt;n;n') ;;
       match T with
-      | tSig A B => ret A
+      | tSig _ A B => ret A
       | _ => undefined (** the whnf of the type of a projected neutral must be a Σ type!*)
       end ;
     | ne_snds n n' =>
       T ← rec (ne_red_state;Γ;tt;n;n') ;;
       match T with
-      | tSig A B => ret B[(tFst n)..]
+      | tSig _ A B => ret B[(tFst n)..]
       | _ => undefined (** the whnf of the type of a projected neutral must be a Σ type!*)
       end ; 
     | ne_ids A x P hr y n A' x' P' hr' y' n' =>
@@ -713,34 +725,41 @@ Equations uconv_tm_red : (term × term) -> M unit :=
   {
     | sorts2 s s' :=
         ret (eq_sort s s') ;
-    | prods2 A A' B B' :=
+    | prods2 g g' A A' B B' with g =? g' := {
+      | false := raise head_mismatch ;
+      | true :=
         rec (tm_state,A,A') ;;
-        rec (tm_state,B,B') ;
+        rec (tm_state,B,B') } ;
     | nats2 := ok ;
     | emptys2 := ok ;
-    | sigs2 A A' B B' :=
+    | sigs2 g g' A A' B B' with g =? g' := {
+      | false := raise head_mismatch ;
+      | true :=
         rec (tm_state,A,A') ;;
-        rec (tm_state,B,B') ;
+        rec (tm_state,B,B') } ;
     | ids2 A A' x x' y y' :=
         rec (tm_state,A,A') ;;
         rec (tm_state,x,x') ;;
         rec (tm_state,y,y') ;
-    | lams2 _ _ t t' :=
-        rec (tm_state,t,t') ;
-    | lam_ne2 _ t t' :=
-        rec (tm_state,t,eta_expand t') ;
-    | ne_lam2 t _ t' :=
-        rec (tm_state,eta_expand t,t') ;
+    | lams2 g g' _ _ t t' with g =? g' := {
+      | false := raise head_mismatch ;
+      | true := rec (tm_state,t,t') } ;
+    | lam_ne2 g _ t t' :=
+        rec (tm_state,t,eta_expand g t') ;
+    | ne_lam2 t g _ t' :=
+        rec (tm_state,eta_expand g t,t') ;
     | zeros2 := ok ;
     | succs2 t t' :=
         rec (tm_state,t,t') ;
-    | pairs2 _ _ _ _ t t' u u' :=
+    | pairs2 g g' _ _ _ _ t t' u u' with g =? g' := {
+      | false := raise head_mismatch ;
+      | true :=
         rec (tm_state,t,t') ;;
-        rec (tm_state,u,u') ;
-    | pair_ne2 _ _ t u t' :=
+        rec (tm_state,u,u') } ;
+    | pair_ne2 _ _ _ t u t' :=
         rec (tm_state,t,tFst t') ;;
         rec (tm_state,u,tSnd t') ;
-    | ne_pair2 t _ _ t' u' :=
+    | ne_pair2 t _ _ _ t' u' :=
         rec (tm_state,tFst t, t') ;;
         rec (tm_state,tSnd t,u') ;
     | refls2 A A' x x' := 
@@ -759,15 +778,19 @@ Equations uconv_ne : (term × term) -> M unit :=
       | true := ok ;
     } ;
       
-  | ne_apps n t n' t' :=
+  | ne_apps g n t g' n' t' with g =? g' := {
+    | false := raise destructor_mismatch ;
+    | true :=
     rec (ne_state,n,n') ;;
-    rec (tm_state,t,t') ;
+    rec (tm_state,t,t') } ;
 
-  | ne_nats n P hz hs n' P' hz' hs' :=
+  | ne_nats gp gq n P hz hs gp' gq' n' P' hz' hs' with andb (gp =? gp') (gq =? gq') := {
+    | false := raise destructor_mismatch ;
+    | true :=
     rec (ne_state,n,n') ;;
     rec (tm_state,P,P') ;;
     rec (tm_state,hz,hz') ;;
-    rec (tm_state,hs,hs')
+    rec (tm_state,hs,hs') }
 
   | ne_emptys n P n' P' :=
     rec (ne_state,n,n') ;;
@@ -854,12 +877,12 @@ Equations typing_wf_ty : typing_stmt wf_ty_state :=
   typing_wf_ty (Γ;_;T) with (build_ty_view1 T) :=
   {
     | ty_view1_ty (eSort s) := ok ;
-    | ty_view1_ty (eProd A B) :=
+    | ty_view1_ty (eProd _ A B) :=
         rec (wf_ty_state;Γ;tt;A) ;;[M]
         rec (wf_ty_state;Γ,,A;tt;B) ;
     | ty_view1_ty (eNat) := ok ;
     | ty_view1_ty (eEmpty) := ok ;
-    | ty_view1_ty (eSig A B) :=
+    | ty_view1_ty (eSig _ A B) :=
         rA ← rec (wf_ty_state;Γ;tt;A) ;;
         rec (wf_ty_state;Γ,,A;tt;B) ;
     | ty_view1_ty (eId A x y) :=
@@ -883,7 +906,7 @@ Equations typing_wf_ty : typing_stmt wf_ty_state :=
           | success d := ret d
         } ;
     | tSort s := raise type_error ;
-    | tProd A B :=
+    | tProd g A B :=
         rA ← rec (inf_red_state;Γ;tt;A) ;;
         match rA with
         | tSort sA =>
@@ -894,16 +917,18 @@ Equations typing_wf_ty : typing_stmt wf_ty_state :=
             end
         | _ => raise type_error
         end ;
-    | tLambda A u :=
+    | tLambda g A u :=
         rec (wf_ty_state;Γ;tt;A) ;;[M]
         B ← rec (inf_state;Γ,,A;tt;u) ;;
-        ret (tProd A B) ;
-    | tApp f u :=
+        ret (tProd g A B) ;
+    | tApp g f u :=
       rf ← rec (inf_red_state;Γ;tt;f) ;;
       match rf with
-      | tProd A B =>
+      | tProd g' A B =>
+          if g =? g' then
           rec (check_state;Γ;A;u) ;;
           ret B[u..]
+          else raise type_error
       | _ => raise type_error
       end ;
     | tNat := ret U ;
@@ -914,13 +939,13 @@ Equations typing_wf_ty : typing_stmt wf_ty_state :=
         | tNat => ret tNat
         | _ => raise type_error
         end ;
-    | tNatElim P hz hs n :=
+    | tNatElim gp gq P hz hs n :=
       rn ← rec (inf_red_state;Γ;tt;n) ;;
       match rn with
       | tNat =>
           rec (wf_ty_state;(Γ,,tNat);tt;P) ;;
           rec (check_state;Γ;P[tZero..];hz) ;;
-          rec (check_state;Γ;elimSuccHypTy P;hs) ;;
+          rec (check_state;Γ;elimSuccHypTy gp gq P;hs) ;;
           ret P[n..]
       | _ => raise type_error
       end ;
@@ -933,7 +958,7 @@ Equations typing_wf_ty : typing_stmt wf_ty_state :=
             ret P[e..]
         | _ => raise type_error
         end ;
-    | tSig A B :=
+    | tSig g A B :=
       rA ← rec (inf_red_state;Γ;tt;A) ;;
       match rA with
       | tSort sA =>
@@ -944,22 +969,22 @@ Equations typing_wf_ty : typing_stmt wf_ty_state :=
           end
       | _ => raise type_error
       end ;
-    | tPair A B a b :=
+    | tPair g A B a b :=
       rec (wf_ty_state;Γ;tt;A) ;;
       rec (wf_ty_state;Γ,,A;tt;B) ;;
       rec (check_state;Γ;A; a) ;;
       rec (check_state;Γ;B[a..]; b) ;;
-      ret (tSig A B) ;
+      ret (tSig g A B) ;
     | tFst u :=
       rt ← rec (inf_red_state; Γ; tt; u) ;;
       match rt with
-      | tSig A B => ret A
+      | tSig _ A B => ret A
       | _ => raise type_error
       end ;
     | tSnd u :=
       rt ← rec (inf_red_state; Γ; tt; u) ;;
       match rt with
-      | tSig A B => ret (B[(tFst u)..])
+      | tSig _ A B => ret (B[(tFst u)..])
       | _ => raise type_error
       end ;
     | tId A x y :=
