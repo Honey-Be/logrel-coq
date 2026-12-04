@@ -36,13 +36,13 @@ Notation "[ m ~ n ]" := (UConvNeuAlg m n).
 Section PremisePreserve.
   Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!TypeReductionComplete de}.
 
-  Lemma LamCongUAlg_prem0_red Γ T A t A' t' :
-    [Γ |-[ de ] tLambda A t : T] × [Γ |-[ de ] tLambda A' t' : T] ->
-    ∑ A'' B, [× [T ⤳* tProd A'' B], [Γ ,, A'' |-[de] t : B] & [Γ ,, A'' |-[de] t' : B]].
+  Lemma LamCongUAlg_prem0_red {gr} Γ T A t A' t' :
+    [Γ |-[ de ] tLambda gr A t : T] × [Γ |-[ de ] tLambda gr A' t' : T] ->
+    ∑ A'' B, [× [T ⤳* tProd gr A'' B], [Γ ,, A'' |-[de] t : B] & [Γ ,, A'' |-[de] t' : B]].
   Proof.
     intros [[? [[B [->]] Hconv]]%termGen' [? [[B' [->]] Hconv']]%termGen'].
     eapply red_compl_prod_l in Hconv as (A''&B''&[Hred]).
-    edestruct prod_ty_inj.
+    edestruct (prod_ty_inj (gr:=gr) (gr':=gr)).
     {
      etransitivity ; tea.
      now eapply RedConvTyC.
@@ -54,12 +54,12 @@ Section PremisePreserve.
     - now econstructor ; [eapply stability1|..].
   Qed.
 
-  Lemma LamCongUAlg_prem0 Γ T A t A' t' :
-    [Γ |-[ de ] tLambda A t : T] × [Γ |-[ de ] tLambda A' t' : T] ->
-    ∑ B, [× [Γ ,, A |-[de] t : B], [Γ ,, A |- t' : B] & [Γ |-[de] tProd A B ≅ T]].
+  Lemma LamCongUAlg_prem0 {gr} Γ T A t A' t' :
+    [Γ |-[ de ] tLambda gr A t : T] × [Γ |-[ de ] tLambda gr A' t' : T] ->
+    ∑ B, [× [Γ ,, A |-[de] t : B], [Γ ,, A |- t' : B] & [Γ |-[de] tProd gr A B ≅ T]].
   Proof.
     intros [[? [[B [->]] Hconv]]%termGen' [? [[B' [->]] Hconv']]%termGen'].
-    edestruct prod_ty_inj.
+    edestruct (prod_ty_inj (gr:=gr) (gr':=gr)).
     {
      etransitivity ; [..|symmetry] ; [eapply Hconv'|eapply Hconv].
     }
@@ -69,11 +69,11 @@ Section PremisePreserve.
     now eapply stability1.
   Qed.
 
-  Lemma LamCongUAlg_concl Γ T A t A' t' B :
-    [Γ |-[ de ] tLambda A t : T] × [Γ |-[ de ] tLambda A' t' : T] ->
+  Lemma LamCongUAlg_concl {gr} Γ T A t A' t' B :
+    [Γ |-[ de ] tLambda gr A t : T] × [Γ |-[ de ] tLambda gr A' t' : T] ->
     [Γ ,, A |-[de] t ≅ t' : B] ->
-    [Γ |-[de] tProd A B ≅ T] ->
-    [Γ |-[de] tLambda A t ≅ tLambda A' t' : T].
+    [Γ |-[de] tProd gr A B ≅ T] ->
+    [Γ |-[de] tLambda gr A t ≅ tLambda gr A' t' : T].
   Proof.
     intros [[? []]%LamCongUAlg_prem0 [_ Ht']]%dup ??.
     econstructor ; tea.
@@ -86,9 +86,9 @@ Section PremisePreserve.
     now symmetry.
   Qed.
 
-  Lemma LamNeUAlg_prem0_red Γ T A t n' :
-    [Γ |-[ de ] tLambda A t : T] × [Γ |-[ de ] n' : T] ->
-    ∑ A'' B, [× [T ⤳* tProd A'' B], [Γ ,, A'' |- t : B] & [Γ ,, A'' |- eta_expand n' : B]].
+  Lemma LamNeUAlg_prem0_red {gr} Γ T A t n' :
+    [Γ |-[ de ] tLambda gr A t : T] × [Γ |-[ de ] n' : T] ->
+    ∑ A'' B, [× [T ⤳* tProd gr A'' B], [Γ ,, A'' |- t : B] & [Γ ,, A'' |- eta_expand gr n' : B]].
   Proof.
     intros [[? [[B [->]] Hconv]]%termGen' Hn].
     eapply red_compl_prod_l in Hconv as (A''&B''&[Hred]).
@@ -100,9 +100,9 @@ Section PremisePreserve.
       now eapply RedConvTyC.
   Qed.
 
-  Lemma LamNeUAlg_prem0 Γ T A t n' :
-    [Γ |-[ de ] tLambda A t : T] × [Γ |-[ de ] n' : T] ->
-    ∑ B, [× [Γ ,, A |-[de] t : B], [Γ ,, A |- eta_expand n' : B] & [Γ |-[de] tProd A B ≅ T]].
+  Lemma LamNeUAlg_prem0 {gr} Γ T A t n' :
+    [Γ |-[ de ] tLambda gr A t : T] × [Γ |-[ de ] n' : T] ->
+    ∑ B, [× [Γ ,, A |-[de] t : B], [Γ ,, A |- eta_expand gr n' : B] & [Γ |-[de] tProd gr A B ≅ T]].
   Proof.
     intros [[? [[B [->]] Hconv]]%termGen' ?].
 
@@ -111,11 +111,11 @@ Section PremisePreserve.
     now econstructor.
   Qed.
 
-  Lemma LamNeUAlg_concl Γ T A t n' B :
-    [Γ |-[ de ] tLambda A t : T] × [Γ |-[ de ] n' : T] ->
-    [Γ ,, A |-[de] t ≅ eta_expand n' : B] ->
-    [Γ |-[de] tProd A B ≅ T] ->
-    [Γ |-[de] tLambda A t ≅ n' : T].
+  Lemma LamNeUAlg_concl {gr} Γ T A t n' B :
+    [Γ |-[ de ] tLambda gr A t : T] × [Γ |-[ de ] n' : T] ->
+    [Γ ,, A |-[de] t ≅ eta_expand gr n' : B] ->
+    [Γ |-[de] tProd gr A B ≅ T] ->
+    [Γ |-[de] tLambda gr A t ≅ n' : T].
   Proof.
     intros [[? []]%LamNeUAlg_prem0 [_ Ht']]%dup ??.
     econstructor ; tea.
@@ -126,9 +126,9 @@ Section PremisePreserve.
     all: eapply prod_ty_inv ; boundary.
   Qed.
 
-  Lemma NeLamUAlg_prem0_red Γ T n A' t' :
-    [Γ |-[ de ] n : T] × [Γ |-[ de ] tLambda A' t' : T] ->
-    ∑ A'' B, [× [T ⤳* tProd A'' B], [Γ ,, A'' |- eta_expand n : B] & [Γ ,, A'' |- t' : B]].
+  Lemma NeLamUAlg_prem0_red {gr} Γ T n A' t' :
+    [Γ |-[ de ] n : T] × [Γ |-[ de ] tLambda gr A' t' : T] ->
+    ∑ A'' B, [× [T ⤳* tProd gr A'' B], [Γ ,, A'' |- eta_expand gr n : B] & [Γ ,, A'' |- t' : B]].
   Proof.
     intros [Hn [? [[B [->]] Hconv]]%termGen'].
     eapply red_compl_prod_l in Hconv as (A''&B''&[Hred]).
@@ -140,9 +140,9 @@ Section PremisePreserve.
     - now econstructor ; [eapply stability1 | ..].
   Qed.
 
-  Lemma NeLamUAlg_prem0 Γ T n A' t' :
-    [Γ |-[ de ] n : T] × [Γ |-[ de ] tLambda A' t' : T] ->
-    ∑ B, [× [Γ ,, A' |-[de] eta_expand n : B], [Γ ,, A' |- t' : B] & [Γ |-[de] tProd A' B ≅ T]].
+  Lemma NeLamUAlg_prem0 {gr} Γ T n A' t' :
+    [Γ |-[ de ] n : T] × [Γ |-[ de ] tLambda gr A' t' : T] ->
+    ∑ B, [× [Γ ,, A' |-[de] eta_expand gr n : B], [Γ ,, A' |- t' : B] & [Γ |-[de] tProd gr A' B ≅ T]].
   Proof.
     intros [? [? [[B [->]] Hconv]]%termGen'].
 
@@ -151,11 +151,11 @@ Section PremisePreserve.
     now econstructor.
   Qed.
 
-  Lemma NeLamUAlg_concl Γ T n A' t' B :
-    [Γ |-[ de ] n : T] × [Γ |-[ de ] tLambda A' t' : T] ->
-    [Γ ,, A' |-[de] eta_expand n ≅ t' : B] ->
-    [Γ |-[de] tProd A' B ≅ T] ->
-    [Γ |-[de] n ≅ tLambda A' t' : T].
+  Lemma NeLamUAlg_concl {gr} Γ T n A' t' B :
+    [Γ |-[ de ] n : T] × [Γ |-[ de ] tLambda gr A' t' : T] ->
+    [Γ ,, A' |-[de] eta_expand gr n ≅ t' : B] ->
+    [Γ |-[de] tProd gr A' B ≅ T] ->
+    [Γ |-[de] n ≅ tLambda gr A' t' : T].
   Proof.
     intros [[? []]%NeLamUAlg_prem0 [Ht _]]%dup ??.
     econstructor ; tea.
@@ -166,14 +166,14 @@ Section PremisePreserve.
     all: eapply prod_ty_inv ; boundary.
   Qed.
 
-  Lemma PairCongUAlg_prem0_red Γ T A B p q A' B' p' q' :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
-    ∑ A'' B'', [T ⤳* tSig A'' B''] × ([Γ |- p : A''] × [Γ |- p' : A'']).
+  Lemma PairCongUAlg_prem0_red {gr} Γ T A B p q A' B' p' q' :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
+    ∑ A'' B'', [T ⤳* tSig gr A'' B''] × ([Γ |- p : A''] × [Γ |- p' : A'']).
   Proof.
     intros [[? [[->] Hconv]]%termGen' [? [[->] Hconv']]%termGen'].
     eapply red_compl_sig_l in Hconv as (A''&B''&[Hred]).
 
-    edestruct sig_ty_inj.
+    edestruct (sig_ty_inj (gr:=gr) (gr':=gr)).
     {
       etransitivity ; tea.
       now eapply RedConvTyC.
@@ -184,11 +184,11 @@ Section PremisePreserve.
     - now econstructor.
   Qed.
 
-  Lemma PairCongUAlg_prem1_red Γ A B p q A' B' p' q' A'' B'' T :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
-    [T ⤳* tSig A'' B''] ->
+  Lemma PairCongUAlg_prem1_red {gr} Γ A B p q A' B' p' q' A'' B'' T :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
+    [T ⤳* tSig gr A'' B''] ->
     [Γ |-[de] p ≅ p' : A''] ->
-    [Γ |- q : B''[(tFst (tPair A B p q))..]] × [Γ |- q' : B''[(tFst (tPair A B p q))..]].
+    [Γ |- q : B''[(tFst (tPair gr A B p q))..]] × [Γ |- q' : B''[(tFst (tPair gr A B p q))..]].
   Proof.
     intros * [[? [[->] Hconv]]%termGen' [? [[->] Hconv']]%termGen'] ? ?.
     eapply (TypeTrans (B := T)), sig_ty_inj in Hconv as [].
@@ -198,7 +198,7 @@ Section PremisePreserve.
     
     assert [Γ |-[de] p' : A]
       by (econstructor ; tea ; etransitivity ; tea ; now symmetry).
-    assert [Γ |-[ de ] p ≅ tFst (tPair A B p q) : A] by
+    assert [Γ |-[ de ] p ≅ tFst (tPair gr A B p q) : A] by
       (econstructor ; symmetry ; now econstructor).
 
     split.
@@ -210,8 +210,8 @@ Section PremisePreserve.
     all: now symmetry.
   Qed.
 
-  Lemma PairCongUAlg_prem0 Γ T A B p q A' B' p' q' :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
+  Lemma PairCongUAlg_prem0 {gr} Γ T A B p q A' B' p' q' :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
     [Γ |- p : A] × [Γ |- p' : A].
   Proof.
     intros * [[? [[->] Hconv]]%termGen' [? [[->] Hconv']]%termGen'].
@@ -222,8 +222,8 @@ Section PremisePreserve.
     now symmetry.
   Qed.
 
-  Lemma PairCongUAlg_prem1 Γ T A B p q A' B' p' q' :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
+  Lemma PairCongUAlg_prem1 {gr} Γ T A B p q A' B' p' q' :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
     [Γ |-[de] p ≅ p' : A] ->
     [Γ |- q : B[p..]] × [Γ |- q' : B[p..]].
   Proof.
@@ -237,11 +237,11 @@ Section PremisePreserve.
     now symmetry.
   Qed.
 
-  Lemma PairCongUAlg_concl Γ T A B p q A' B' p' q' :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
+  Lemma PairCongUAlg_concl {gr} Γ T A B p q A' B' p' q' :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
     [Γ |-[de] p ≅ p' : A] ->
     [Γ |-[de] q ≅ q' : B[p..]] ->
-    [Γ |-[de] tPair A B p q ≅ tPair A' B' p' q' : T].
+    [Γ |-[de] tPair gr A B p q ≅ tPair gr A' B' p' q' : T].
   Proof.
     intros * [[? [[->] Hconv]]%termGen' [? [[->] Hconv']]%termGen'] ??.
     econstructor.
@@ -253,9 +253,9 @@ Section PremisePreserve.
     all: now symmetry.
   Qed.
 
-  Lemma PairNeUAlg_prem0_red Γ T A B p q n' :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] n' : T] ->
-    ∑ A'' B'', [T ⤳* tSig A'' B''] × ([Γ |- p : A''] × [Γ |- tFst n' : A'']).
+  Lemma PairNeUAlg_prem0_red {gr} Γ T A B p q n' :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] n' : T] ->
+    ∑ A'' B'', [T ⤳* tSig gr A'' B''] × ([Γ |- p : A''] × [Γ |- tFst n' : A'']).
   Proof.
     intros [[? [[->] [Hconv Hconv']%dup]]%termGen' ?].
     eapply red_compl_sig_l in Hconv as (?&?&[Hred]).
@@ -267,19 +267,19 @@ Section PremisePreserve.
       now eapply RedConvTyC.
   Qed.
 
-  Lemma PairNeUAlg_prem1_red Γ A B p q n' A'' B'' T :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] n' : T] ->
-    [T ⤳* tSig A'' B''] ->
+  Lemma PairNeUAlg_prem1_red {gr} Γ A B p q n' A'' B'' T :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] n' : T] ->
+    [T ⤳* tSig gr A'' B''] ->
     [Γ |-[de] p ≅ tFst n' : A''] ->
-    [Γ |- q : B''[(tFst (tPair A B p q))..]] × [Γ |- tSnd n' : B''[(tFst (tPair A B p q))..]].
+    [Γ |- q : B''[(tFst (tPair gr A B p q))..]] × [Γ |- tSnd n' : B''[(tFst (tPair gr A B p q))..]].
   Proof.
     intros * [[? [[->] Hconv]]%termGen'?] ? ?.
 
-    assert [Γ |-[de] T ≅ tSig A'' B''] by
+    assert [Γ |-[de] T ≅ tSig gr A'' B''] by
       (eapply RedConvTyC, subject_reduction_type ; boundary).
     eapply (TypeTrans (B := T)), sig_ty_inj in Hconv as [] ; tea.
     
-    assert [Γ |-[ de ] p ≅ tFst (tPair A B p q) : A] by
+    assert [Γ |-[ de ] p ≅ tFst (tPair gr A B p q) : A] by
       (econstructor ; symmetry ; now econstructor).
 
     split.
@@ -294,8 +294,8 @@ Section PremisePreserve.
       all: now symmetry.
   Qed.
 
-  Lemma PairNeUAlg_prem0 Γ T A B p q n' :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] n' : T] ->
+  Lemma PairNeUAlg_prem0 {gr} Γ T A B p q n' :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] n' : T] ->
     [Γ |- p : A] × [Γ |- tFst n' : A].
   Proof.
     intros * [[? [[->] Hconv]]%termGen' ?].
@@ -304,8 +304,8 @@ Section PremisePreserve.
     now symmetry.
   Qed.
 
-  Lemma PairNeUAlg_prem1 Γ T A B p q n' :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] n' : T] ->
+  Lemma PairNeUAlg_prem1 {gr} Γ T A B p q n' :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] n' : T] ->
     [Γ |-[de] p ≅ tFst n' : A] ->
     [Γ |- q : B[p..]] × [Γ |- tSnd n' : B[p..]].
   Proof.
@@ -321,11 +321,11 @@ Section PremisePreserve.
     boundary.
   Qed.
 
-  Lemma PairNeUAlg_concl Γ T A B p q n' :
-    [Γ |-[ de ] tPair A B p q : T] × [Γ |-[ de ] n' : T] ->
+  Lemma PairNeUAlg_concl {gr} Γ T A B p q n' :
+    [Γ |-[ de ] tPair gr A B p q : T] × [Γ |-[ de ] n' : T] ->
     [Γ |-[de] p ≅ tFst n' : A] ->
     [Γ |-[de] q ≅ tSnd n' : B[p..]] ->
-    [Γ |-[de] tPair A B p q ≅ n' : T].
+    [Γ |-[de] tPair gr A B p q ≅ n' : T].
   Proof.
     intros * [[? [[->] Hconv]]%termGen' ?] ??.
     econstructor ; tea.
@@ -337,9 +337,9 @@ Section PremisePreserve.
     all: now symmetry.
   Qed.
 
-  Lemma NePairUAlg_prem0_red Γ T n A' B' p' q' :
-    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
-    ∑ A'' B'', [T ⤳* tSig A'' B''] × ([Γ |- tFst n : A''] × [Γ |- p' : A'']).
+  Lemma NePairUAlg_prem0_red {gr} Γ T n A' B' p' q' :
+    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
+    ∑ A'' B'', [T ⤳* tSig gr A'' B''] × ([Γ |- tFst n : A''] × [Γ |- p' : A'']).
   Proof.
     intros [? [? [[->] [Hconv Hconv']%dup]]%termGen'].
     eapply red_compl_sig_l in Hconv as (?&?&[Hred]).
@@ -350,15 +350,15 @@ Section PremisePreserve.
     - now econstructor.
   Qed.
 
-  Lemma NePairUAlg_prem1_red Γ n A' B' p' q' A'' B'' T :
-    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
-    [T ⤳* tSig A'' B''] ->
+  Lemma NePairUAlg_prem1_red {gr} Γ n A' B' p' q' A'' B'' T :
+    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
+    [T ⤳* tSig gr A'' B''] ->
     [Γ |-[de] tFst n ≅ p' : A''] ->
     [Γ |- tSnd n : B''[(tFst n)..]] × [Γ |- q' : B''[(tFst n)..]].
   Proof.
     intros * [? [? [[->] Hconv]]%termGen'] ? ?.
 
-    assert [Γ |-[de] T ≅ tSig A'' B''] by
+    assert [Γ |-[de] T ≅ tSig gr A'' B''] by
       (eapply RedConvTyC, subject_reduction_type ; boundary).
     eapply (TypeTrans (B := T)), sig_ty_inj in Hconv as [] ; tea.
 
@@ -370,8 +370,8 @@ Section PremisePreserve.
       all: now symmetry.
   Qed.
 
-  Lemma NePairUAlg_prem0 Γ T n A' B' p' q' :
-    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
+  Lemma NePairUAlg_prem0 {gr} Γ T n A' B' p' q' :
+    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
     [Γ |- tFst n : A'] × [Γ |- p' : A'].
   Proof.
     intros * [? [? [[->] Hconv]]%termGen'].
@@ -380,8 +380,8 @@ Section PremisePreserve.
     now symmetry.
   Qed.
 
-  Lemma NePairUAlg_prem1 Γ T n A' B' p' q' :
-    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
+  Lemma NePairUAlg_prem1 {gr} Γ T n A' B' p' q' :
+    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
     [Γ |-[de] tFst n ≅ p' : A'] ->
     [Γ |- tSnd n : B'[p'..]] × [Γ |- q' : B'[p'..]].
   Proof.
@@ -396,11 +396,11 @@ Section PremisePreserve.
     boundary.
   Qed.
 
-  Lemma NePairUAlg_concl Γ T n A' B' p' q' :
-    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair A' B' p' q' : T] ->
+  Lemma NePairUAlg_concl {gr} Γ T n A' B' p' q' :
+    [Γ |-[ de ] n : T] × [Γ |-[ de ] tPair gr A' B' p' q' : T] ->
     [Γ |-[de] tFst n ≅ p' : A'] ->
     [Γ |-[de] tSnd n ≅ q' : B'[p'..]] ->
-    [Γ |-[de] n ≅ tPair A' B' p' q' : T].
+    [Γ |-[de] n ≅ tPair gr A' B' p' q' : T].
   Proof.
     intros * [? [? [[->] Hconv]]%termGen'] ??.
     econstructor ; tea.
@@ -414,12 +414,12 @@ Section PremisePreserve.
     all: now symmetry.
   Qed.
 
-  Lemma AppCongUAlg_bridge Γ T m n t u :
+  Lemma AppCongUAlg_bridge {gr} Γ T m n t u :
     [Γ |-[de] m ~ n : T] ->
-    well_typed Γ (tApp m t) × well_typed Γ (tApp n u) ->
+    well_typed Γ (tApp gr m t) × well_typed Γ (tApp gr n u) ->
     ∑ A B,
-      [Γ |-[de] T ≅ tProd A B] ×
-      [Γ |-[ de ] m ~ n : tProd A B].
+      [Γ |-[de] T ≅ tProd gr A B] ×
+      [Γ |-[ de ] m ~ n : tProd gr A B].
   Proof.
     intros Hal [[? [? [(A&B&[-> Hm])]]%termGen'] [? [? [(A'&B'&[->])]]%termGen']].
     unshelve epose proof (conv_neu_typing _ _ _ _ _ _ _) ; cycle -3 ; tea.
@@ -427,9 +427,9 @@ Section PremisePreserve.
     now econstructor.
   Qed.
 
-  Lemma NatElimCongUAlg_bridge Γ T P hz hs n P' hz' hs' n' :
+  Lemma NatElimCongUAlg_bridge {gp gq} Γ T P hz hs n P' hz' hs' n' :
     [Γ |-[de] n ~ n' : T] ->
-    well_typed Γ (tNatElim P hz hs n) × well_typed Γ (tNatElim P' hz' hs' n') ->
+    well_typed Γ (tNatElim gp gq P hz hs n) × well_typed Γ (tNatElim gp gq P' hz' hs' n') ->
     [Γ |-[de] T ≅ tNat] × [Γ |-[ de ] n ~ n' : tNat].
   Proof.
     intros ? [[? [? [[-> ??? Hn]]]%termGen'] [? [? [[->]]]%termGen']].
@@ -452,22 +452,22 @@ Section PremisePreserve.
   Lemma FstCongUAlg_bridge Γ T m n :
     [Γ |-[de] m ~ n : T] ->
     well_typed Γ (tFst m) × well_typed Γ (tFst n) ->
-    ∑ A B, [Γ |-[de] T ≅ tSig A B] × [Γ |-[ de ] m ~ n : tSig A B].
+    ∑ gr A B, [Γ |-[de] T ≅ tSig gr A B] × [Γ |-[ de ] m ~ n : tSig gr A B].
   Proof.
-    intros Hal [[? [? [(A&B&[-> Hm])]]%termGen'] [? [? [(A'&B'&[->])]]%termGen']].
+    intros Hal [[? [? [(gr&A&B&[-> Hm])]]%termGen'] [? [? [(gr'&A'&B'&[->])]]%termGen']].
     unshelve epose proof (conv_neu_typing _ _ _ _ _ _ _) ; cycle -3 ; tea.
-    do 2 eexists ; split ; tea.
+    do 3 eexists ; split ; tea.
     now econstructor.
   Qed.
 
   Lemma SndCongUAlg_bridge Γ T m n :
     [Γ |-[de] m ~ n : T] ->
     well_typed Γ (tSnd m) × well_typed Γ (tSnd n) ->
-    ∑ A B, [Γ |-[de] T ≅ tSig A B] × [Γ |-[ de ] m ~ n : tSig A B].
+    ∑ gr A B, [Γ |-[de] T ≅ tSig gr A B] × [Γ |-[ de ] m ~ n : tSig gr A B].
   Proof.
-    intros Hal [[? [? [(A&B&[-> Hm])]]%termGen'] [? [? [(A'&B'&[->])]]%termGen']].
+    intros Hal [[? [? [(gr&A&B&[-> Hm])]]%termGen'] [? [? [(gr'&A'&B'&[->])]]%termGen']].
     unshelve epose proof (conv_neu_typing _ _ _ _ _ _ _) ; cycle -3 ; tea.
-    do 2 eexists ; split ; tea.
+    do 3 eexists ; split ; tea.
     now econstructor.
   Qed.
 
@@ -745,7 +745,7 @@ Section UConvSound.
 
       eapply neuFstCongAlg_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
       eapply IH in Hpre0 as [? [Hpost0]%dup].
-      eapply FstCongUAlg_bridge in Hpost0 as (?&?&[? Hpre1]); eauto.
+      eapply FstCongUAlg_bridge in Hpost0 as (?&?&?&[? Hpre1]); eauto.
       eexists.
       now eapply neuFstCongAlg_concl.
 
@@ -753,7 +753,7 @@ Section UConvSound.
 
       eapply neuSndCongAlg_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
       eapply IH in Hpre0 as [? [Hpost0]%dup].
-      eapply SndCongUAlg_bridge in Hpost0 as (?&?&[? Hpre1]); eauto.
+      eapply SndCongUAlg_bridge in Hpost0 as (?&?&?&[? Hpre1]); eauto.
       eexists.
       now eapply neuSndCongAlg_concl.
 
