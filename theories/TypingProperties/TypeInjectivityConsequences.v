@@ -737,6 +737,13 @@ Section WhClassification.
     symmetry; now eapply sig_ty_inj_grade in Hconv.
   Qed.
 
+  Lemma pairW_ty_grade {g gr} Γ A' B' a b A B :
+    [Γ |-[de] tPairW g A' B' a b : tSigW gr A B] -> g = gr.
+  Proof.
+    intros (?&[-> ????]&Hconv)%termGen'.
+    now eapply sigW_ty_inj_grade in Hconv.
+  Qed.
+
   (** Graded fork: convertible canonical forms of a common type have equal grades. *)
   Lemma lam_conv_grade {g g'} Γ A t A' t' T :
     [Γ |-[de] tLambda g A t ≅ tLambda g' A' t' : T] -> g' = g.

@@ -14,6 +14,11 @@
       function and the scrutinee;
     - strong pairs use a meet ([p·γ ∧ δ], as in G4's [prodˢ]), since a strong pair
       is used through one projection; [fst^p] needs [p ≤ 1];
+    - weak pairs ([pairʷ^p], stage R2) add the usages: [p·γ + δ], since [prodrec] uses
+      both components at once;
+    - [prodrec^r_p C n u]: [u] binds the first component at grade [r·p] and the second
+      at [r], and the scrutinee is charged [r] times ([r·γ + δ]).  As in the earlier
+      development (and G4 without erased matches), [r] must lie outside E;
     - type annotations ([λ]'s domain, [pair]'s types, motives) are not counted;
     - subsumption: a usage may be replaced by a smaller one.
 
@@ -119,7 +124,13 @@ Section Usage.
       usage (vadd c (vadd d e)) (tId A x y)
   | u_refl A x : usage vzero (tRefl A x)
   | u_idelim g d A x P hr y e : usage g hr -> usage d e ->
-      usage (vadd d g) (tIdElim A x P hr y e).
+      usage (vadd d g) (tIdElim A x P hr y e)
+  | u_sigW gr d e A B : usage d A -> usage e B -> usage (vadd d (vtl e)) (tSigW gr A B)
+  | u_pairW gr g d A B a b : usage g a -> usage d b ->
+      usage (vadd (vmul (decode gr) g) d) (tPairW gr A B a b)
+  | u_prodrec r gr g d C n u : inE R (decode r) = false -> usage g n ->
+      usage (scons (decode r) (scons (decode r ⊙ decode gr) d)) u ->
+      usage (vadd (vmul (decode r) g) d) (tProdRec r gr C n u).
 
   Lemma usage_eq g d t : usage g t -> (forall x, d x = g x) -> usage d t.
   Proof. intros H E. eapply u_sub; [exact H|]. intros x; rewrite E; apply le_refl. Qed.
@@ -220,6 +231,25 @@ Section Usage.
     - exists g, d; split; [apply vle_refl|auto].
   Qed.
 
+  Lemma gen_pairW γ gr A B a b : usage γ (tPairW gr A B a b) ->
+    exists g d, vle γ (vadd (vmul (decode gr) g) d) /\ usage g a /\ usage d b.
+  Proof.
+    intros H; remember (tPairW gr A B a b) as T eqn:E; induction H; inversion E; subst.
+    - destruct (IHusage eq_refl) as (g' & d' & ? & ? & ?).
+      exists g', d'; split; eauto using vle_trans.
+    - exists g, d; split; [apply vle_refl|auto].
+  Qed.
+
+  Lemma gen_prodrec γ r gr C n u : usage γ (tProdRec r gr C n u) ->
+    exists g d, vle γ (vadd (vmul (decode r) g) d) /\ inE R (decode r) = false /\
+      usage g n /\ usage (scons (decode r) (scons (decode r ⊙ decode gr) d)) u.
+  Proof.
+    intros H; remember (tProdRec r gr C n u) as T eqn:E; induction H; inversion E; subst.
+    - destruct (IHusage eq_refl) as (g' & d' & ? & ? & ? & ?).
+      exists g', d'; split; eauto using vle_trans.
+    - exists g, d; split; [apply vle_refl|auto].
+  Qed.
+
   (** ** Renaming *)
 
   (** [ι] is a partial inverse of the renaming [ρ]: it recovers the source of every
@@ -252,7 +282,7 @@ Section Usage.
 
   Ltac push_case ι y :=
     unfold push, vadd, vmul, vmeet, vnr, vzero, vtl; destruct (ι y);
-    rewrite ?add_0_l, ?mul_0_r, ?meet_idem, ?nr_zero; try reflexivity.
+    rewrite ?add_0_l, ?mul_0_r, ?meet_idem, ?nr_zero, ?add_0_l; try reflexivity.
 
   Lemma usage_ren γ t : usage γ t ->
     forall ρ ι, RenInv ρ ι -> usage (push ι γ) (ren_term ρ t).
@@ -298,6 +328,15 @@ Section Usage.
     - eapply usage_eq; [apply u_refl|]. intros z; push_case ι z.
     - eapply usage_eq; [apply u_idelim; [apply (IHusage1 ρ ι Hρ)|apply (IHusage2 ρ ι Hρ)]|].
       intros z; push_case ι z.
+    - eapply usage_eq; [apply u_sigW; [apply (IHusage1 ρ ι Hρ)|apply (IHusage2 _ _ (RenInv_up _ _ Hρ))]|].
+      intros y. unfold push, vadd, vtl; cbn.
+      destruct (ι y); cbn; [reflexivity|]. now rewrite add_0_l.
+    - eapply usage_eq; [apply u_pairW; [apply (IHusage1 ρ ι Hρ)|apply (IHusage2 ρ ι Hρ)]|].
+      intros y; push_case ι y.
+    - eapply usage_eq; [eapply (u_prodrec _ _ _ (push ι d)); [assumption|apply (IHusage1 ρ ι Hρ)|]|].
+      + eapply usage_eq; [apply (IHusage2 _ _ (RenInv_up _ _ (RenInv_up _ _ Hρ)))|].
+        intros [|[|y]]; unfold push; cbn; [reflexivity|reflexivity|]. now destruct (ι y).
+      + intros y; push_case ι y.
   Qed.
 
   (** Shifting by [k]: the usage vector is shifted, the first [k] variables unused. *)
@@ -339,6 +378,12 @@ Section Usage.
     - subst. rewrite renRen_term. reflexivity.
     - reflexivity.
     - destruct x; [lia|reflexivity].
+  Qed.
+
+  Lemma up2_sk k a x : up_term_term (up_term_term (sk k a)) x = sk (S (S k)) a x.
+  Proof.
+    rewrite <- (up_sk (S k)). destruct x as [|x]; cbn; [reflexivity|].
+    unfold funcomp. now rewrite up_sk.
   Qed.
 
   Lemma sk0 a x : scons a tRel x = sk 0 a x.
@@ -461,6 +506,16 @@ Section Usage.
     - eapply usage_eq; [apply u_refl|]. intros z; apply tgt_zero.
     - eapply usage_eq; [apply u_idelim; [apply (IHusage1 kk aa dd Ha)|apply (IHusage2 kk aa dd Ha)]|].
       intros z. now rewrite tgt_add.
+    - rewrite (ext_term _ _ (up_sk kk aa)).
+      eapply usage_eq; [apply u_sigW; [apply (IHusage1 kk aa dd Ha)|apply (IHusage2 (S kk) aa dd Ha)]|].
+      intros y. rewrite tgt_add. unfold vadd. now rewrite tgt_vtl.
+    - eapply usage_eq; [apply u_pairW; [apply (IHusage1 kk aa dd Ha)|apply (IHusage2 kk aa dd Ha)]|].
+      intros y. rewrite tgt_add. unfold vadd. now rewrite tgt_mul.
+    - rewrite (ext_term _ _ (up2_sk kk aa)).
+      eapply usage_eq; [eapply (u_prodrec _ _ _ (tgt kk d dd)); [assumption|apply (IHusage1 kk aa dd Ha)|]|].
+      + eapply usage_eq; [apply (IHusage2 (S (S kk)) aa dd Ha)|].
+        intros y. rewrite tgt_scons. destruct y as [|y]; cbn; [reflexivity|]. now rewrite tgt_scons.
+      + intros y. rewrite tgt_add. unfold vadd. now rewrite tgt_mul.
   Qed.
 
   (** The case used by β: [t[a..]] for [t] of usage [p, γ] and [a] of usage [δ]. *)
@@ -470,6 +525,22 @@ Section Usage.
     intros Ht Ha. erewrite ext_term; [|apply sk0].
     eapply usage_eq; [apply (usage_subst _ _ Ht 0 a δ Ha)|].
     intros y; unfold tgt, rmv, shv, vadd, vmul; cbn. now rewrite Nat.sub_0_r.
+  Qed.
+
+  (** The case used by the β rule of [prodrec]: [u[b .: a..]] for [u] of usage
+      [q, p, γ] (variable 0 has grade [q], variable 1 grade [p]). *)
+  Lemma usage_subst2 p q γ δa δb u a b :
+    usage (scons q (scons p γ)) u -> usage δa a -> usage δb b ->
+    usage (vadd (vadd γ (vmul p δa)) (vmul q δb)) (subst_term (scons b (scons a tRel)) u).
+  Proof.
+    intros Hu Ha Hb.
+    pose proof (usage_subst _ _ (usage_subst _ _ Hu 1 a δa Ha) 0 b δb Hb) as H.
+    rewrite (compSubstSubst_term _ _ (scons b (scons a tRel))) in H.
+    2:{ intros [|[|x]]; cbn; unfold funcomp, sk; cbn; [apply rinstId'_term| |reflexivity].
+        rewrite renSubst_term. apply idSubst_term. intros y; reflexivity. }
+    eapply usage_eq; [exact H|].
+    intros y; unfold tgt, rmv, shv, vadd, vmul; cbn.
+    now rewrite !Nat.sub_0_r, mul_0_r, madd_0_r.
   Qed.
 
 End Usage.

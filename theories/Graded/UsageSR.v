@@ -6,7 +6,8 @@
     projection) is the grade of the λ (resp. pair) it meets; untyped reduction does
     not look at grades.  The other cases use the modality laws: [nr_base] and
     [nr_step] for the two ι rules of [natrec], and "constants have usage 0" for the
-    zero case and for [J] on [refl]. *)
+    zero case and for [J] on [refl].  The β rule of [prodrec] (stage R2) needs only the
+    semiring laws: [r·(p·γa + γb) + δ = (δ + (r·p)·γa) + r·γb]. *)
 From LogRel Require Import Utils Syntax.All DeclarativeTyping GenericTyping.
 From LogRel.TypingProperties Require Import DeclarativeProperties SubstConsequences
   TypeInjectivityConsequences NeutralConvProperties LogRelConsequences.
@@ -94,6 +95,22 @@ Section UsageSR.
       apply termGen' in Hty as (?&[-> ? ? ? ? ? He]&_).
       apply gen_idelim in Hu as (g & d & Hle & Hr & Hd).
       eapply u_sub; [eapply u_idelim; [exact Hr|eapply IHHred; [exact He|exact Hd]]|exact Hle].
+    - (* prodrec, scrutinee *)
+      apply termGen' in Hty as (?&(?&?&[-> ? ? ? Hn ?])&_).
+      apply gen_prodrec in Hu as (g & d & Hle & Hr & Hg & Hd).
+      eapply u_sub; [eapply u_prodrec; [exact Hr|eapply IHHred; [exact Hn|exact Hg]|exact Hd]|exact Hle].
+    - (* prodrec of a weak pair *)
+      apply termGen' in Hty as (?&(?&?&[-> ? ? ? Hp ?])&_).
+      pose proof (pairW_ty_grade _ _ _ _ _ _ _ Hp) as ->.
+      apply gen_prodrec in Hu as (g & d & Hle & Hr & Hg & Hd).
+      apply gen_pairW in Hg as (ga & gb & Hle' & Ha & Hb).
+      eapply u_sub; [eapply usage_subst2; [exact Hd|exact Ha|exact Hb]|].
+      intros x. eapply le_trans; [apply Hle|]. unfold vadd, vmul.
+      eapply le_trans; [apply add_mono; [apply mul_mono_l, Hle'|apply le_refl]|].
+      unfold vadd, vmul.
+      match goal with |- Modality.le _ ?a ?b => assert (a = b) as ->; [|apply le_refl] end.
+      rewrite mul_add_l, mul_assoc, (add_comm _ (d x)), !add_assoc.
+      now rewrite (add_comm _ (mul _ _ (gb x)) (d x)).
   Qed.
 
   Theorem usage_sr Γ A t u γ :
