@@ -38,6 +38,10 @@ Section Definitions.
       [ Γ |- x ≅ x' : A] ->
       [ Γ |- y ≅ y' : A] ->
       [ Γ |- tId A x y ≅h tId A' x' y']
+    | typeSigWCongAlg {Γ gr A B A' B'} :
+      [ Γ |- A ≅ A'] ->
+      [ Γ ,, A |- B ≅ B'] ->
+      [ Γ |- tSigW gr A B ≅h tSigW gr A' B']
     | typeNeuConvAlg {Γ M N T} :
       whne M ->
       whne N ->
@@ -77,6 +81,11 @@ Section Definitions.
       [Γ ,, A ,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) |- P ≅ P'] ->
       [Γ |- hr ≅ hr' : P[tRefl A x .: x..]] ->
       [Γ |- tIdElim A x P hr y e ~ tIdElim A' x' P' hr' y' e' ▹ P[e .: y..] ]
+    | neuProdRecCong {Γ r gr A B C C' n n' u u'} :
+      [Γ |- n ~h n' ▹ tSigW gr A B] ->
+      [Γ ,, tSigW gr A B |- C ≅ C'] ->
+      [Γ ,, A ,, B |- u ≅ u' : prodRecMotive gr A B C] ->
+      [Γ |- tProdRec r gr C n u ~ tProdRec r gr C' n' u' ▹ C[n..] ]
   (** **** Conversion of neutral terms at a type reduced to weak-head normal form*)
   with ConvNeuRedAlg : context -> term -> term -> term -> Type :=
     | neuConvRed {Γ m n A A'} :
@@ -129,6 +138,16 @@ Section Definitions.
       [Γ |- tId A x y ≅h tId A' x' y' : U]
     | termIdReflCong {Γ A A' A'' x x' y y'} :
       [Γ |- tRefl A x ≅h tRefl A' x' : tId A'' y y' ]
+    | termSigWCongAlg {Γ gr A B A' B'} :
+      [ Γ |- A ≅ A' : U] ->
+      [ Γ ,, A |- B ≅ B' : U] ->
+      [ Γ |- tSigW gr A B ≅h tSigW gr A' B' : U]
+    (** Weak pairs have no η rule: they are compared componentwise, like [refl]; the annotations
+        of a well-typed pair are convertible to its type, so they are not compared. *)
+    | termPairWCongAlg {Γ gr A B A' B' A'' B'' a a' b b'} :
+      [Γ |- a ≅ a' : A] ->
+      [Γ |- b ≅ b' : B[a..]] ->
+      [Γ |- tPairW gr A' B' a b ≅h tPairW gr A'' B'' a' b' : tSigW gr A B]
     | termNeuConvAlg {Γ m n T P} :
       [Γ |- m ~ n ▹ T] ->
       isPosType P ->
@@ -169,6 +188,10 @@ Section Definitions.
       [Γ |- x ◃ A] ->
       [Γ |- y ◃ A] ->
       [Γ |- tId A x y]
+    | wfTypeSigW {Γ gr A B} :
+      [Γ |- A ] ->
+      [Γ,, A |- B] ->
+      [Γ |- tSigW gr A B]
     | wfTypeUniv {Γ A} :
       ¬ isCanonical A ->
       [Γ |- A ▹h U] ->
@@ -242,6 +265,21 @@ Section Definitions.
       [Γ |- y ◃ A] ->
       [Γ |- e ◃ tId A x y] ->
       [Γ |- tIdElim A x P hr y e ▹ P[e .: y..]]
+    | infSigW {Γ} {gr A B} :
+      [ Γ |- A ▹h U] ->
+      [Γ ,, A |- B ▹h U ] ->
+      [ Γ |- tSigW gr A B ▹ U ]
+    | infPairW {Γ gr A B a b} :
+      [ Γ |- A] ->
+      [Γ ,, A |- B] ->
+      [Γ |- a ◃ A] ->
+      [Γ |- b ◃ B[a..]] ->
+      [Γ |- tPairW gr A B a b ▹ tSigW gr A B]
+    | infProdRec {Γ r gr A B C t u} :
+      [Γ |- t ▹h tSigW gr A B] ->
+      [Γ,, tSigW gr A B |- C] ->
+      [Γ,, A,, B |- u ◃ prodRecMotive gr A B C] ->
+      [Γ |- tProdRec r gr C t u ▹ C[t..]]
   (** **** Inference of a type reduced to weak-head normal form*)
   with InferRedAlg : context -> term -> term -> Type :=
     | infRed {Γ t A A'} :
@@ -334,6 +372,14 @@ with UConvRedAlg : term -> term -> Type :=
     [tId A x y ≅h tId A' x' y']
   | IdReflCongUAlg {A x A' x'} :
     [tRefl A x ≅h tRefl A' x']
+  | SigWCongUAlg {gr A B A' B'} :
+    [A ≅ A'] ->
+    [ B ≅ B'] ->
+    [tSigW gr A B ≅h tSigW gr A' B']
+  | PairWCongUAlg {gr A B a b A' B' a' b'} :
+    [a ≅ a'] ->
+    [b ≅ b'] ->
+    [tPairW gr A B a b ≅h tPairW gr A' B' a' b']
   | NeuConvUAlg {m n} :
     [m ~ n] ->
     [m ≅h n]
@@ -367,6 +413,11 @@ with UConvNeuAlg : term  -> term -> Type :=
     [P ≅ P'] ->
     [hr ≅ hr'] ->
     [tIdElim A x P hr y e ~ tIdElim A' x' P' hr' y' e']
+  | ProdRecCongUAlg {r gr C C' n n' u u'} :
+    [n ~ n'] ->
+    [C ≅ C'] ->
+    [u ≅ u'] ->
+    [tProdRec r gr C n u ~ tProdRec r gr C' n' u']
 
 where "[ A ≅ B ]" := (UConvAlg A B)
 and "[ A ≅h B ]" := (UConvRedAlg A B)
