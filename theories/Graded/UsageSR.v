@@ -26,6 +26,17 @@ Section UsageSR.
   Lemma vle_le g d x : vle g d -> Modality.le R (g x) (d x).
   Proof. intros H; apply H. Qed.
 
+  Lemma add_swap a b c : add R a (add R b c) = add R b (add R a c).
+  Proof. now rewrite <- add_assoc, (add_comm R a b), add_assoc. Qed.
+
+  Lemma add_perm5 a b c d e :
+    add R (add R a (add R b c)) (add R d e) = add R (add R (add R d a) b) (add R c e).
+  Proof.
+    rewrite !add_assoc.
+    rewrite (add_swap c d e), (add_swap b d), (add_swap a d).
+    reflexivity.
+  Qed.
+
   Theorem usage_sr_one Γ A t u γ :
     [Γ |-[de] t : A] -> usage γ t -> [t ⤳ u] -> usage γ u.
   Proof.
@@ -112,6 +123,30 @@ Section UsageSR.
       match goal with |- Modality.le _ ?a ?b => assert (a = b) as ->; [|apply le_refl] end.
       rewrite mul_add_l, mul_assoc, (add_comm _ (d x)), !add_assoc.
       now rewrite (add_comm _ (mul _ _ (gb x)) (d x)).
+    - (* listrec, scrutinee *)
+      apply termGen' in Hty as (?&[-> ? ? ? ? Hl]&_).
+      apply gen_listelim in Hu as (g & d & e & c & xx & Hle & Hx & Hc & Hn & Hh & He).
+      eapply u_sub; [eapply u_listelim; [exact Hn|exact Hh|eapply IHHred; [exact Hl|exact He]|exact Hx|exact Hc]|exact Hle].
+    - (* listrec, nil: [χ ≤ γ_nil] *)
+      apply gen_listelim in Hu as (g & d & e & c & xx & Hle & _ & [Hc1 _] & Hn & _ & He).
+      apply gen_nil in He.
+      eapply u_sub; [exact Hn|].
+      intros y. eapply le_trans; [apply Hle|]. unfold vadd, vmul.
+      eapply le_trans; [apply add_mono; [apply mul_mono_l, He|apply Hc1]|].
+      unfold vzero. rewrite mul_0_r, add_0_l. apply le_refl.
+    - (* listrec, cons: [x ≤ p], [x ≤ q + r·x] and [χ ≤ γ_cons + r·χ] *)
+      apply gen_listelim in Hu as (g & d & e & c & xx & Hle & [Hx1 [Hxp Hxq]] & [Hc1 Hc2] & Hn & Hh & He).
+      apply gen_cons in He as (eh & et & Hle' & Hhd & Htl).
+      eapply u_sub.
+      1: eapply u_app; [eapply u_app; [eapply u_app; [exact Hh|exact Hhd]|exact Htl]|].
+      1: eapply u_listelim with (c := c) (x := xx); [exact Hn|exact Hh|exact Htl|split; [exact Hx1|split; assumption]|split; assumption].
+      intros y. eapply le_trans; [apply Hle|]. unfold vadd, vmul.
+      eapply le_trans; [apply add_mono; [apply mul_mono_l, Hle'|apply Hc2]|].
+      unfold vadd, vmul. rewrite mul_add_l.
+      eapply le_trans.
+      1: apply add_mono; [apply add_mono; [apply mul_mono_r, Hxp|apply mul_mono_r, Hxq]|apply le_refl].
+      rewrite (mul_add_r R (et y)), (mul_add_l R (decode gr)), !(mul_assoc R (decode gr) xx (et y)).
+      rewrite add_perm5. apply le_refl.
   Qed.
 
   Theorem usage_sr Γ A t u γ :

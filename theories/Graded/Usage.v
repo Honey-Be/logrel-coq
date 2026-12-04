@@ -20,6 +20,14 @@
       at [r], and the scrutinee is charged [r] times ([r·γ + δ]).  As in the earlier
       development (and G4 without erased matches), [r] must lie outside E, and [r] must
       be allowed ([prA], G4's [Prodrec-allowed]);
+    - lists (stage I4): [List A] has the usage of [A], [nil] usage 0, [cons a l] the sum
+      of the usages of [a] and [l] (the element annotations are not counted);
+    - [listrec^{p,q,r} P n c l] (the step [c] takes the head at [p], the tail at [q] and
+      the induction hypothesis at [r]) has usage [x·e + χ], where [e] is the usage of the
+      scrutinee and [χ], [x] solve the inequalities of [NrGen.v] for the signature
+      [nil | cons] ([k = 0 :: [1]]): [χ ≤ γ_nil], [χ ≤ γ_cons + r·χ], [x ≤ 1], [x ≤ p],
+      [x ≤ q + r·x].  The rule takes any solution; the greatest one (an operator of
+      [NrGen.v]) is the most precise, and subsumption reaches every other;
     - type annotations ([λ]'s domain, [pair]'s types, motives) are not counted;
     - subsumption: a usage may be replaced by a smaller one.
 
@@ -104,6 +112,12 @@ Section Usage.
   Local Notation "p ⊓ q" := (meet R p q) (at level 40, left associativity).
   Local Notation "p ≼ q" := (Modality.le R p q) (at level 70).
 
+  (** The side conditions of [listrec] (see the header). *)
+  Definition LXSol (gp gq gr : grade) (x : M) : Prop :=
+    x ≼ one R /\ x ≼ decode gp /\ x ≼ decode gq ⊕ decode gr ⊙ x.
+  Definition LChiSol (gr : grade) (g d c : uvec) : Prop :=
+    vle c g /\ vle c (vadd d (vmul (decode gr) c)).
+
   Inductive usage : uvec -> term -> Prop :=
   | u_var x : usage (unitv x) (tRel x)
   | u_sub g d t : usage g t -> vle d g -> usage d t
@@ -134,7 +148,13 @@ Section Usage.
       usage (vadd (vmul (decode gr) g) d) (tPairW gr A B a b)
   | u_prodrec r gr g d C n u : prA r -> inE R (decode r) = false -> usage g n ->
       usage (scons (decode r) (scons (decode r ⊙ decode gr) d)) u ->
-      usage (vadd (vmul (decode r) g) d) (tProdRec r gr C n u).
+      usage (vadd (vmul (decode r) g) d) (tProdRec r gr C n u)
+  | u_list c A : usage c A -> usage c (tList A)
+  | u_nil A : usage vzero (tNil A)
+  | u_cons g d A hd tl : usage g hd -> usage d tl -> usage (vadd g d) (tCons A hd tl)
+  | u_listelim gp gq gr g d e c x A P hn hc l :
+      usage g hn -> usage d hc -> usage e l -> LXSol gp gq gr x -> LChiSol gr g d c ->
+      usage (vadd (vmul x e) c) (tListElim gp gq gr A P hn hc l).
 
   Lemma usage_eq g d t : usage g t -> (forall x, d x = g x) -> usage d t.
   Proof. intros H E. eapply u_sub; [exact H|]. intros x; rewrite E; apply le_refl. Qed.
@@ -254,6 +274,32 @@ Section Usage.
     - exists g, d; split; [apply vle_refl|auto].
   Qed.
 
+  Lemma gen_nil γ A : usage γ (tNil A) -> vle γ vzero.
+  Proof.
+    intros H; remember (tNil A) as T eqn:E; induction H; inversion E; subst.
+    - eapply vle_trans; eauto.
+    - apply vle_refl.
+  Qed.
+
+  Lemma gen_cons γ A hd tl : usage γ (tCons A hd tl) ->
+    exists g d, vle γ (vadd g d) /\ usage g hd /\ usage d tl.
+  Proof.
+    intros H; remember (tCons A hd tl) as T eqn:E; induction H; inversion E; subst.
+    - destruct (IHusage eq_refl) as (g' & d' & ? & ? & ?).
+      exists g', d'; split; eauto using vle_trans.
+    - exists g, d; split; [apply vle_refl|auto].
+  Qed.
+
+  Lemma gen_listelim γ gp gq gr A P hn hc l : usage γ (tListElim gp gq gr A P hn hc l) ->
+    exists g d e c x, vle γ (vadd (vmul x e) c) /\ LXSol gp gq gr x /\ LChiSol gr g d c /\
+      usage g hn /\ usage d hc /\ usage e l.
+  Proof.
+    intros H; remember (tListElim gp gq gr A P hn hc l) as T eqn:E; induction H; inversion E; subst.
+    - destruct (IHusage eq_refl) as (g' & d' & e' & c' & x' & ? & ? & ? & ? & ? & ?).
+      exists g', d', e', c', x'; split; eauto using vle_trans.
+    - exists g, d, e, c, x; split; [apply vle_refl|auto].
+  Qed.
+
   (** ** Renaming *)
 
   (** [ι] is a partial inverse of the renaming [ρ]: it recovers the source of every
@@ -341,6 +387,16 @@ Section Usage.
       + eapply usage_eq; [apply (IHusage2 _ _ (RenInv_up _ _ (RenInv_up _ _ Hρ)))|].
         intros [|[|y]]; unfold push; cbn; [reflexivity|reflexivity|]. now destruct (ι y).
       + intros y; push_case ι y.
+    - now apply u_list, (IHusage ρ ι Hρ).
+    - eapply usage_eq; [apply u_nil|]. intros z; push_case ι z.
+    - eapply usage_eq; [apply u_cons; [apply (IHusage1 ρ ι Hρ)|apply (IHusage2 ρ ι Hρ)]|].
+      intros z; push_case ι z.
+    - eapply usage_eq; [eapply (u_listelim _ _ _ _ _ _ (push ι c));
+        [apply (IHusage1 ρ ι Hρ)|apply (IHusage2 ρ ι Hρ)|apply (IHusage3 ρ ι Hρ)|exact H2|]|].
+      + destruct H3 as [Hc1 Hc2]; split; intros z; unfold push, vadd, vmul.
+        * destruct (ι z); [apply Hc1|apply le_refl].
+        * destruct (ι z); [apply Hc2|]. rewrite mul_0_r, add_0_l. apply le_refl.
+      + intros z; push_case ι z.
   Qed.
 
   (** Shifting by [k]: the usage vector is shifted, the first [k] variables unused. *)
@@ -519,6 +575,17 @@ Section Usage.
       eapply usage_eq; [eapply (u_prodrec _ _ _ (tgt kk d dd)); [assumption|assumption|apply (IHusage1 kk aa dd Ha)|]|].
       + eapply usage_eq; [apply (IHusage2 (S (S kk)) aa dd Ha)|].
         intros y. rewrite tgt_scons. destruct y as [|y]; cbn; [reflexivity|]. now rewrite tgt_scons.
+      + intros y. rewrite tgt_add. unfold vadd. now rewrite tgt_mul.
+    - now apply u_list, (IHusage kk aa dd Ha).
+    - eapply usage_eq; [apply u_nil|]. intros z; apply tgt_zero.
+    - eapply usage_eq; [apply u_cons; [apply (IHusage1 kk aa dd Ha)|apply (IHusage2 kk aa dd Ha)]|].
+      intros z. now rewrite tgt_add.
+    - eapply usage_eq; [eapply (u_listelim _ _ _ _ _ _ (tgt kk c dd));
+        [apply (IHusage1 kk aa dd Ha)|apply (IHusage2 kk aa dd Ha)|apply (IHusage3 kk aa dd Ha)|exact H2|]|].
+      + destruct H3 as [Hc1 Hc2]; split.
+        * now apply tgt_mono.
+        * intros z. eapply le_trans; [apply (tgt_mono _ _ _ _ Hc2)|].
+          rewrite tgt_add. unfold vadd. rewrite tgt_mul. apply le_refl.
       + intros y. rewrite tgt_add. unfold vadd. now rewrite tgt_mul.
   Qed.
 
