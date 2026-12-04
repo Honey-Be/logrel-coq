@@ -84,7 +84,7 @@ Coercion PolyRed.toPack : PolyRed >-> PolyRedPack.
 
 Module ParamRedTy.
 Section ParamRedTy.
-  Context {T : term -> term -> term} `{ta : tag}
+  Context {T : grade -> term -> term -> term} `{ta : tag}
     `{!WfContext ta} `{!WfType ta} `{!Typing ta}
     `{!ConvType ta} `{!ConvTerm ta} `{!ConvNeuConv ta}
     `{!RedType ta} `{!RedTerm ta}
@@ -96,10 +96,11 @@ Section ParamRedTy.
       domR : term ;
       codL : term ;
       codR : term ;
-      redL : ParamRedTyPack.ParamTy (T:=T) Γ A domL codL ;
-      redR : ParamRedTyPack.ParamTy (T:=T) Γ B domR codR ;
+      grd : grade ;
+      redL : ParamRedTyPack.ParamTy (T:=T) Γ A grd domL codL ;
+      redR : ParamRedTyPack.ParamTy (T:=T) Γ B grd domR codR ;
       eqdom : [Γ |- domL ≅ domR];
-      eq : [Γ |- T domL codL ≅ T domR codR] ;
+      eq : [Γ |- T grd domL codL ≅ T grd domR codR] ;
       polyRed :> PolyRed@{i j k l} Γ l domL domR codL codR
     }.
 
@@ -108,7 +109,7 @@ Section ParamRedTy.
     ParamRedTy@{i j k l}.
   Proof.
     exists (ParamRedTyPack.domL PA) (ParamRedTyPack.domR PA)
-      (ParamRedTyPack.codL PA) (ParamRedTyPack.codR PA).
+      (ParamRedTyPack.codL PA) (ParamRedTyPack.codR PA) (ParamRedTyPack.grd PA).
     - eapply ParamRedTyPack.redL.
     - eapply ParamRedTyPack.redR.
     - eapply ParamRedTyPack.eqdom.
@@ -119,7 +120,7 @@ Section ParamRedTy.
   Definition toPack@{i j k l} (PA : ParamRedTy@{i j k l}) :
     ParamRedTyPack@{k} (T:=T) Γ A B.
   Proof.
-    exists (domL PA) (domR PA) (codL PA) (codR PA).
+    exists (domL PA) (domR PA) (codL PA) (codR PA) (grd PA).
     - now eapply redL.
     - now eapply redR.
     - apply eqdom.
@@ -145,7 +146,8 @@ Section ParamRedTy.
   Proof. destruct PA, PAad; reflexivity. Qed.
 
   Definition outTyL (PA : ParamRedTy)  := ParamRedTyPack.outTy (toPack PA).
-  Definition outTyR (PA : ParamRedTy)  := T PA.(domR) PA.(codR).
+  Definition outTyR (PA : ParamRedTy)  := T PA.(grd) PA.(domR) PA.(codR).
+
 
 End ParamRedTy.
 
