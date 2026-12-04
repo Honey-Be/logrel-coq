@@ -51,6 +51,10 @@ Section Definitions.
           [Γ |- x : A] ->
           [Γ |- y : A] ->
           [Γ |- tId A x y]
+      | wfTypeSigW {Γ} {gr A B} :
+          [ Γ |- A ] ->
+          [Γ ,, A |- B ] ->
+          [ Γ |- tSigW gr A B ]
       | wfTypeUniv {Γ} {A} :
           [ Γ |- A : U ] -> 
           [ Γ |- A ]
@@ -127,6 +131,23 @@ Section Definitions.
           [Γ |- y : A] ->
           [Γ |- e : tId A x y] ->
           [Γ |- tIdElim A x P hr y e : P[e .: y..]]
+      | wfTermSigW {Γ} {gr A B} :
+        [ Γ |- A : U] ->
+        [Γ ,, A |- B : U ] ->
+        [ Γ |- tSigW gr A B : U ]
+      | wfTermPairW {Γ} {gr A B a b} :
+        [Γ |- A] ->
+        [Γ,, A |- B] ->
+        [Γ |- a : A] ->
+        [Γ |- b : B[a..]] ->
+        [Γ |- tPairW gr A B a b : tSigW gr A B]
+      | wfTermProdRec {Γ r gr A B C t u} :
+        [Γ |- A] ->
+        [Γ,, A |- B] ->
+        [Γ,, tSigW gr A B |- C] ->
+        [Γ |- t : tSigW gr A B] ->
+        [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
+        [Γ |- tProdRec r gr C t u : C[t..]]
       | wfTermConv {Γ} {t A B} :
           [ Γ |- t : A ] -> 
           [ Γ |- A ≅ B ] -> 
@@ -149,6 +170,11 @@ Section Definitions.
           [Γ |- x ≅ x' : A] ->
           [Γ |- y ≅ y' : A] ->
           [Γ |- tId A x y ≅ tId A' x' y' ]
+      | TypeSigWCong {Γ} {gr A B C D} :
+          [ Γ |- A] ->
+          [ Γ |- A ≅ B] ->
+          [ Γ ,, A |- C ≅ D] ->
+          [ Γ |- tSigW gr A C ≅ tSigW gr B D]
       | TypeRefl {Γ} {A} : 
           [ Γ |- A ] ->
           [ Γ |- A ≅ A]
@@ -281,6 +307,37 @@ Section Definitions.
         [Γ |- x ≅ y : A] ->
         [Γ |- x ≅ z : A] ->
         [Γ |- tIdElim A x P hr y (tRefl A' z) ≅ hr : P[tRefl A' z .: y..]]
+      | TermSigWCong {Γ} {gr A A' B B'} :
+          [ Γ |- A : U] ->
+          [ Γ |- A ≅ A' : U ] ->
+          [ Γ ,, A |- B ≅ B' : U ] ->
+          [ Γ |- tSigW gr A B ≅ tSigW gr A' B' : U ]
+      | TermPairWCong {Γ gr A A' A'' B B' B'' a a' b b'} :
+          [Γ |- A] ->
+          [Γ |- A ≅ A'] ->
+          [Γ |- A ≅ A''] ->
+          [Γ,, A |- B ≅ B'] ->
+          [Γ,, A |- B ≅ B''] ->
+          [Γ |- a ≅ a' : A] ->
+          [Γ |- b ≅ b' : B[a..]] ->
+          [Γ |- tPairW gr A' B' a b ≅ tPairW gr A'' B'' a' b' : tSigW gr A B]
+      | TermProdRecCong {Γ r gr A B C C' t t' u u'} :
+          [Γ |- A] ->
+          [Γ,, A |- B] ->
+          [Γ,, tSigW gr A B |- C ≅ C'] ->
+          [Γ |- t ≅ t' : tSigW gr A B] ->
+          [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] ->
+          [Γ |- tProdRec r gr C t u ≅ tProdRec r gr C' t' u' : C[t..]]
+      | TermProdRecBeta {Γ r gr A B C A' B' a b u} :
+          [Γ |- A] ->
+          [Γ,, A |- B] ->
+          [Γ,, tSigW gr A B |- C] ->
+          [Γ |- A ≅ A'] ->
+          [Γ,, A |- B ≅ B'] ->
+          [Γ |- a : A] ->
+          [Γ |- b : B[a..]] ->
+          [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
+          [Γ |- tProdRec r gr C (tPairW gr A' B' a b) u ≅ u[b .: a..] : C[(tPairW gr A' B' a b)..]]
       | TermRefl {Γ} {t A} :
           [ Γ |- t : A ] -> 
           [ Γ |- t ≅ t : A ]
@@ -370,6 +427,12 @@ Section Definitions.
       [Γ |- y ≅ y' : A] ->
       [Γ |- e ~ e' : tId A x y] ->
       [Γ |- tIdElim A x P hr y e ~ tIdElim A' x' P' hr' y' e' : P[e .: y..]]
+
+  | neuConvProdRec {r gr A B C C' n n' u u'} :
+      [Γ,, tSigW gr A B |- C ≅ C'] ->
+      [Γ |- n ~ n' : tSigW gr A B] ->
+      [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] ->
+      [Γ |- tProdRec r gr C n u ~ tProdRec r gr C' n' u' : C[n..]]
 
   | neuConvConv {A B n n'} :
       [Γ |- n ~ n' : A] ->
@@ -528,6 +591,11 @@ Definition termGenData (Γ : context) (t T : term) : Type :=
     | tRefl A x => [× T = tId A x x, [Γ |- A] & [Γ |- x : A]]
     | tIdElim A x P hr y e => 
       [× T = P[e .: y..], [Γ |- A], [Γ |- x : A], [Γ,, A,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) |- P], [Γ |- hr : P[tRefl A x .: x..]], [Γ |- y : A] & [Γ |- e : tId A x y]]
+    | tSigW gr A B => [× T = U, [Γ |- A : U] & [Γ ,, A |- B : U]]
+    | tPairW gr A B a b =>
+     [× T = tSigW gr A B, [Γ |- A], [Γ,, A |- B], [Γ |- a : A] & [Γ |- b : B[a..]]]
+    | tProdRec r gr C t u => ∑ A B,
+      [× T = C[t..], [Γ |- A], [Γ,, A |- B], [Γ,, tSigW gr A B |- C], [Γ |- t : tSigW gr A B] & [Γ,, A,, B |- u : prodRecMotive gr A B C]]
   end.
 
 (* Use `termGen` from later on instead after this file. *)
@@ -564,6 +632,17 @@ Proof.
     split ; now econstructor.
 Qed.
 
+Lemma sigW_ty_inv {gr} Γ A B :
+  [Γ |- tSigW gr A B] ->
+  [Γ |- A] × [Γ,, A |- B].
+Proof.
+  intros Hty.
+  inversion Hty ; subst ; refold.
+  - easy.
+  - eapply _termGen in H as (?&[]&_) ; subst.
+    split ; now econstructor.
+Qed.
+
 Lemma id_ty_inv Γ A x y :
   [Γ |- tId A x y] ->
   [× [Γ |- A], [Γ |- x : A] & [Γ |- y : A]].
@@ -580,6 +659,6 @@ Lemma neutral_ty_inv Γ A :
 Proof.
   intros Hty Hne.
   inversion Hty ; subst ; refold.
-  1-6: inversion Hne.
+  1-7: inversion Hne.
   easy.
 Qed.
