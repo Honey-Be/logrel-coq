@@ -216,7 +216,7 @@ Qed.
         1-3: reflexivity.
         now econstructor.
     - intros_bn.
-      1-3: now econstructor.
+      1-2: now econstructor.
       now do 2 econstructor.
     - intros * tyA convA.
       pose proof convA as hA%bn_conv_sound.
@@ -238,9 +238,8 @@ Qed.
       assert [Γ |-[de] tList A ≅ tList A'] by now constructor.
       revert tyA convA convhd convtl; intros_bn.
       + now econstructor.
-      + now econstructor.
       + eapply wfTermConv; [|now eapply TypeSym].
-        econstructor.
+        econstructor; tea.
         * eapply wfTermConv; [|eassumption]; boundary.
         * eapply wfTermConv; [|eassumption]; boundary.
       + econstructor; try reflexivity.
@@ -502,10 +501,10 @@ Qed.
       by now eapply elimConsHypTy_conv.
     pose proof bun_conv_ne_conv_conv as [A1 [redT eA1]]%red_compl_list_r.
     econstructor; tea.
-    + eexists; eapply wfTermListElim; tea; boundary.
+    + eexists; eapply wfTermListElim; tea; refold; boundary.
     + eexists; eapply wfTermListElim; tea.
-      * eapply wfTermConv; [|eassumption]; boundary.
-      * eapply wfTermConv; [|eassumption]; boundary.
+      * eapply wfTermConv; [|eassumption]; refold; boundary.
+      * eapply wfTermConv; [|eassumption]; refold; boundary.
       * eapply wfTermConv; tea.
     + eapply (neuListElimCong (A'' := A1)).
       * econstructor; tea.
@@ -542,6 +541,10 @@ Module IntermediateTypingProperties.
     TypingProperties (ta := bni) := {}.
   Proof.
     all: unfold_bni.
+    - gen_typing.
+    - gen_typing.
+    - gen_typing.
+    - gen_typing.
     - gen_typing.
     - gen_typing.
     - gen_typing.
@@ -621,6 +624,10 @@ Module IntermediateTypingProperties.
         symmetry.
         now eapply algo_conv_sound in bun_conv_ty.
       + now do 2 econstructor.
+    - intros * [].
+      split; tea.
+      1-2: now econstructor.
+      now do 2 econstructor.
   Qed.
 
   #[export, refine] Instance ConvTermIntProperties
@@ -711,6 +718,33 @@ Module IntermediateTypingProperties.
       + eapply wfTermConv; [now constructor| now eapply TypeSym].
       + econstructor.
         1-3: reflexivity.
+        now econstructor.
+    - intros; now eapply (convtm_list (ta := bn)).
+    - intros * tyA convA.
+      pose proof convA as hA%bn_conv_sound.
+      assert [Γ |-[de] A'] by boundary.
+      destruct convA.
+      split; tea.
+      + now econstructor.
+      + now econstructor.
+      + eapply wfTermConv; [now econstructor|].
+        constructor. now eapply TypeSym.
+      + econstructor; try reflexivity.
+        now econstructor.
+    - intros * tyA convA convhd convtl.
+      pose proof convA as hA%bn_conv_sound.
+      pose proof convhd as hhd%bn_conv_sound.
+      pose proof convtl as htl%bn_conv_sound.
+      assert [Γ |-[de] A'] by boundary.
+      assert [Γ |-[de] tList A ≅ tList A'] by now constructor.
+      destruct convA, convhd, convtl.
+      split; tea.
+      + now econstructor.
+      + eapply wfTermConv; [|now eapply TypeSym].
+        econstructor; tea.
+        * eapply wfTermConv; [|eassumption]; boundary.
+        * eapply wfTermConv; [|eassumption]; boundary.
+      + econstructor; try reflexivity.
         now econstructor.
   Qed.
 
@@ -808,6 +842,48 @@ Module IntermediateTypingProperties.
              eapply TypeRefl, stability; tea.
           -- eassumption.
           -- eassumption.
+      + eapply TypeRefl.
+        now eapply typing_subst1.
+    - intros * tyA convA convP convhn convhc [].
+      pose proof convA as hA%bn_conv_sound.
+      pose proof convP as hP%bn_conv_sound.
+      pose proof convhn as hhn%bn_conv_sound.
+      pose proof convhc as hhc%bn_conv_sound.
+      assert [Γ |-[de] A] by assumption.
+      assert [Γ |-[de] A'] by boundary.
+      assert [Γ |-[de] tList A] by now constructor.
+      assert [Γ |-[de] tList A ≅ tList A'] as hLA by now constructor.
+      eapply algo_conv_sound in bun_conv_ne_conv as hnn ; tea.
+      assert [Γ |-[de] n ~ n' : tList A] as hnnL by now econstructor.
+      assert [Γ |-[de] n ≅ n' : tList A] as hnnc by now eapply conv_neu_sound.
+      assert [Γ |-[de] n : tList A] by boundary.
+      assert [Γ |-[de] n' : tList A] by boundary.
+      assert [Γ,, tList A |-[de] P] by boundary.
+      assert [Γ,, tList A |-[de] P'] by boundary.
+      assert [|-[de] Γ,, tList A' ≅ Γ,, tList A]
+        by (eapply conv_ccons; [eapply ctx_refl; boundary|now eapply TypeSym]).
+      assert [Γ,, tList A' |-[de] P'] by (eapply stability; tea).
+      assert [Γ |-[de] P[(tNil A)..] ≅ P'[(tNil A')..]].
+      {
+        eapply typing_subst1; [|exact hP].
+        eapply TermNilCong; tea. now eapply TypeRefl.
+      }
+      assert [Γ |-[de] elimConsHypTy gp gq gr A P ≅ elimConsHypTy gp gq gr A' P']
+        by now eapply elimConsHypTy_conv.
+      pose proof bun_conv_ne_conv_conv as [A1 [redT eA1]]%red_compl_list_r.
+      econstructor; tea.
+      + eexists; eapply wfTermListElim; tea; refold; boundary.
+      + eexists; eapply wfTermListElim; tea.
+        * eapply wfTermConv; [|eassumption]; refold; boundary.
+        * eapply wfTermConv; [|eassumption]; refold; boundary.
+        * eapply wfTermConv; tea.
+      + eapply (neuListElimCong (A'' := A1)).
+        * econstructor; tea.
+          2: constructor.
+          now eapply redty_red.
+        * destruct convP; eassumption.
+        * destruct convhn; eassumption.
+        * destruct convhc; eassumption.
       + eapply TypeRefl.
         now eapply typing_subst1.
   Qed.
@@ -915,6 +991,26 @@ Module IntermediateTypingProperties.
       econstructor; tea.
       2: now eapply redalg_prodRec.
       now eapply (wfTermProdRec (A := A) (B := B)).
+    - intros * ????? convA%bn_conv_sound.
+      econstructor.
+      + boundary.
+      + eapply wfTermListElim; tea.
+        eapply wfTermConv; [now econstructor|].
+        eapply TypeListCong; now eapply TypeSym.
+      + eapply redalg_one_step; constructor.
+    - intros * ????? convA%bn_conv_sound ??.
+      assert [Γ |-[de] tList A ≅ tList A'] by now eapply TypeListCong.
+      econstructor.
+      + boundary.
+      + eapply wfTermListElim; tea.
+        eapply wfTermConv; [|now eapply TypeSym].
+        econstructor; tea.
+        all: eapply wfTermConv; [eassumption|eassumption].
+      + eapply redalg_one_step; constructor.
+    - intros * ???? [].
+      econstructor; tea.
+      1: now eapply wfTermListElim.
+      now eapply redalg_listElim.
     - intros * [] [].
       econstructor ; tea.
       econstructor ; tea.
