@@ -51,24 +51,24 @@ Export PolyRedPack(PolyRedPack, Build_PolyRedPack, PolyRedPackAdequate, Build_Po
 
 Module ParamRedTyPack.
 
-  Record ParamTy {T : term -> term -> term}
+  Record ParamTy {T : grade -> term -> term -> term}
     `{ta : tag} `{WfContext ta} `{WfType ta} `{ConvType ta} `{RedType ta}
-    {Γ : context} {A dom cod : term} := {
-      red : [Γ |- A :⤳*: T dom cod];
+    {Γ : context} {A : term} {g : grade} {dom cod : term} := {
+      red : [Γ |- A :⤳*: T g dom cod];
       domTy : [Γ |- dom] ;
       codTy : [Γ,, dom |- cod] ;
   }.
 
   Arguments ParamTy {_ _ _ _ _ _}.
 
-  Definition whred {T : term -> term -> term}
+  Definition whred {T : grade -> term -> term -> term}
     `{ta : tag} `{WfContext ta} `{WfType ta} `{ConvType ta} `{RedType ta}
-    {Γ : context} {A dom cod : term} :
-    (forall a b, isType (T a b)) ->
-    ParamTy (T:=T) Γ A dom cod -> [Γ |- A ↘ ].
+    {Γ : context} {A : term} {g : grade} {dom cod : term} :
+    (forall g a b, isType (T g a b)) ->
+    ParamTy (T:=T) Γ A g dom cod -> [Γ |- A ↘ ].
   Proof. intros h []; econstructor; tea; apply h. Defined.
 
-  Record ParamRedTyPack {T : term -> term -> term}
+  Record ParamRedTyPack {T : grade -> term -> term -> term}
     `{ta : tag} `{WfContext ta}
     `{WfType ta} `{ConvType ta} `{RedType ta}
     {Γ : context} {A B : term}
@@ -77,10 +77,11 @@ Module ParamRedTyPack.
     domR : term ;
     codL : term ;
     codR : term ;
-    redL : ParamTy (T:=T) Γ A domL codL ;
-    redR : ParamTy (T:=T) Γ B domR codR ;
+    grd : grade ;
+    redL : ParamTy (T:=T) Γ A grd domL codL ;
+    redR : ParamTy (T:=T) Γ B grd domR codR ;
     eqdom : [Γ |- domL ≅ domR];
-    eq : [Γ |- T domL codL ≅ T domR codR];
+    eq : [Γ |- T grd domL codL ≅ T grd domR codR];
 
     polyRed : PolyRedPack Γ domL domR codL codR ;
   }.
@@ -88,25 +89,25 @@ Module ParamRedTyPack.
 
   Arguments ParamRedTyPack {_ _ _ _ _ _}.
 
-  Definition outTy {T : term -> term -> term}
+  Definition outTy {T : grade -> term -> term -> term}
     `{ta : tag} `{WfContext ta}
     `{WfType ta} `{ConvType ta} `{RedType ta}
     {Γ : context} {A B : term} (PA : ParamRedTyPack (T:=T) Γ A B) :=
-    T PA.(domL) PA.(codL).
+    T PA.(grd) PA.(domL) PA.(codL).
 
   Arguments outTy {_ _ _ _ _ _ _ _ _} _ /.
 
-  Definition whredL0 {T : term -> term -> term}
+  Definition whredL0 {T : grade -> term -> term -> term}
     `{ta : tag} `{WfContext ta} `{WfType ta} `{ConvType ta} `{RedType ta}
     {Γ : context} {A B : term} :
-    (forall a b, isType (T a b)) ->
+    (forall g a b, isType (T g a b)) ->
     ParamRedTyPack (T:=T) Γ A B -> [Γ |- A ↘ ].
   Proof. intros h []; now eapply whred. Defined.
 
-  Definition whredR0 {T : term -> term -> term}
+  Definition whredR0 {T : grade -> term -> term -> term}
     `{ta : tag} `{WfContext ta} `{WfType ta} `{ConvType ta} `{RedType ta}
     {Γ : context} {A B : term} :
-    (forall a b, isType (T a b)) ->
+    (forall g a b, isType (T g a b)) ->
     ParamRedTyPack (T:=T) Γ A B -> [Γ |- B ↘ ].
   Proof. intros h []; now eapply whred. Defined.
 

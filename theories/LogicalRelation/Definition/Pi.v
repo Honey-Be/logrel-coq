@@ -28,7 +28,7 @@ Inductive isLRFun `{ta : tag} `{WfContext ta}
     (forall {Δ a b} (ρ : Δ ≤ Γ) (h : [ |- Δ ])
       (ha : [ ΠA.(PolyRedPack.shpRed) ρ h | Δ ||- a ≅ b : ΠA.(PiRedTyPack.domL)⟨ρ⟩ ]),
       [ΠA.(PolyRedPack.posRed) ρ h ha | Δ ||- t[a .: (ρ >> tRel)] ≅ t[b .: (ρ >> tRel)] : ΠA.(PiRedTyPack.codL)[a .: (ρ >> tRel)]]) ->
-  isLRFun ΠA (tLambda A' t)
+  isLRFun ΠA (tLambda ΠA.(PiRedTyPack.grd) A' t)
 | NeLRFun : forall f : term, [Γ |- f ~ f : PiRedTyPack.outTy ΠA] -> isLRFun ΠA f.
 
 Module PiRedTmEq.
@@ -39,7 +39,7 @@ Module PiRedTmEq.
     {Γ A B} (ΠA : PiRedTyPack Γ A B) (nfL nfR : term) Δ a b :=
     forall (ρ : Δ ≤ Γ) (h : [ |- Δ ])
       (hab : [ΠA.(PolyRedPack.shpRed) ρ h | Δ ||- a ≅ b : ΠA.(domL)⟨ρ⟩ ] ),
-      [ ΠA.(PolyRedPack.posRed) ρ h hab | Δ ||- tApp nfL⟨ρ⟩ a ≅ tApp nfR⟨ρ⟩ b : _ ].
+      [ ΠA.(PolyRedPack.posRed) ρ h hab | Δ ||- tApp ΠA.(grd) nfL⟨ρ⟩ a ≅ tApp ΠA.(grd) nfR⟨ρ⟩ b : _ ].
 
   Arguments appRed /.
 

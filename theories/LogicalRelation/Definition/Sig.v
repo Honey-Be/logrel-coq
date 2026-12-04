@@ -32,7 +32,7 @@ Inductive isLRPair `{ta : tag} `{WfContext ta}
   (rsnd : forall {Δ} (ρ : Δ ≤ Γ) (h : [ |- Δ ]),
       [ΣA.(PolyRedPack.posRed) ρ h (rfst ρ h) | Δ ||- b⟨ρ⟩ ≅ b⟨ρ⟩ : (SigRedTyPack.codL ΣA)[a⟨ρ⟩ .: (ρ >> tRel)] ]),
 
-  isLRPair ΣA (tPair A' B' a b)
+  isLRPair ΣA (tPair (SigRedTyPack.grd ΣA) A' B' a b)
 
 | NeLRPair : forall p : term, [Γ |- p ~ p : SigRedTyPack.outTy ΣA] -> isLRPair ΣA p.
 
