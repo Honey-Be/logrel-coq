@@ -196,6 +196,57 @@ Section ConvPosNormalising.
         1-2: now econstructor.
         substify.
         now bsimpl.
+    - destruct t ; cbn in * ; try solve [congruence].
+      destruct u ; cbn in * ; try solve [congruence].
+      inversion Heqt' ; subst ; clear Heqt'.
+      inversion Hequ' ; subst ; clear Hequ'.
+      edestruct IHHconv as (T&Hne&(A1&B1&[red hA1 hB1])%red_compl_sigW_r) ; tea.
+      1-2: reflexivity.
+      eapply redty_sound, credalg_str in red as (T'&e&?).
+      destruct T' ; cbn in * ; try solve [congruence].
+      inversion e ; subst ; clear e.
+      assert [|- Γ] by boundary.
+      assert [|- Γ,, A,, B] by boundary.
+      assert [|- Γ,, A] by boundary.
+      assert [Γ |- A] by boundary.
+      assert [Γ,, A |- B] by boundary.
+      assert (hT1 : [Γ |- T'1⟨ρ⟩]) by boundary.
+      assert [|- Γ,, T'1⟨ρ⟩] by now constructor.
+      assert (hT2 : [Γ,, T'1⟨ρ⟩ |- T'2⟨upRen_term_term ρ⟩]) by boundary.
+      assert [|- Γ,, T'1⟨ρ⟩,, T'2⟨upRen_term_term ρ⟩] by now constructor.
+      assert (hΣ : [Γ |- tSigW g T'1⟨ρ⟩ T'2⟨upRen_term_term ρ⟩ ≅ tSigW g A B]) by now constructor.
+      assert (hTΔ : [Δ |- T ≅ tSigW g T'1 T'2])
+        by (eapply subject_reduction_type; tea; boundary).
+      assert (hΣΔ : [Δ |- tSigW g T'1 T'2]) by boundary.
+      assert (hT1Δ : [Δ |- T'1]) by now eapply ty_str.
+      assert [|- Δ,, T'1] by now constructor.
+      assert (hT2Δ : [Δ,, T'1 |- T'2]).
+      1:{ eapply (ty_str (wk_up T'1 ρ)); tea.
+          }
+      assert [|- Δ,, T'1,, T'2] by now constructor.
+      assert [|- Δ,, tSigW g T'1 T'2] by now constructor.
+      assert (hCΣ : [Γ,, tSigW g A B |- t1⟨upRen_term_term ρ⟩]) by boundary.
+      eexists (t1[t2..]) ; split.
+      + eapply neuConvProdRec.
+        * eapply (ty_conv_str (wk_up (tSigW g T'1 T'2) ρ)); tea.
+          rewrite !wk_up_ren_on.
+          eapply stability1; [..|exact c]; tea.
+        * eapply neuConvConv; tea.
+        * eapply (tm_conv_str (wk_up T'2 (wk_up T'1 ρ))); tea.
+          replace (t3⟨wk_up T'2 (wk_up T'1 ρ)⟩) with (t3⟨upRen_term_term (upRen_term_term ρ)⟩) by now bsimpl.
+          replace (u3⟨wk_up T'2 (wk_up T'1 ρ)⟩) with (u3⟨upRen_term_term (upRen_term_term ρ)⟩) by now bsimpl.
+          replace ((prodRecMotive g T'1 T'2 t1)⟨wk_up T'2 (wk_up T'1 ρ)⟩)
+            with (prodRecMotive g T'1⟨ρ⟩ T'2⟨upRen_term_term ρ⟩ t1⟨upRen_term_term ρ⟩)
+            by (unfold prodRecMotive, pairWVars; now bsimpl).
+          replace (T'2⟨wk_up T'1 ρ⟩) with (T'2⟨upRen_term_term ρ⟩) by now bsimpl.
+          eapply TermConv; refold.
+          1: eapply stability; [exact c0|].
+          1: econstructor; [econstructor; [now eapply ctx_refl| exact hA1]| exact hB1].
+          eapply TypeSym, prodRecMotive_conv_annot; tea.
+          eapply TypeRefl; eapply stability1; [..|exact hCΣ]; tea.
+          all: now constructor.
+      + replace (t1[t2..]⟨ρ⟩) with (t1⟨upRen_term_term ρ⟩[(t2⟨ρ⟩)..]) by now bsimpl.
+        eapply TypeRefl; eapply typing_subst1; [now eapply boundary_neu_conv_l| exact hCΣ].
     - edestruct IHHconv as (?&[]); tea.
       eexists ; split ; tea.
       now etransitivity.
@@ -267,6 +318,7 @@ Section Consistency.
     - intros [? [[? [? []]]]]%termGen'; eauto.
     - intros [? [[? [? []]]]]%termGen'; eauto.
     - intros [? [[?]]]%termGen'; eauto.
+    - intros [? [[? [? [? ? ? ? ht ?]]] ?]]%termGen'; eauto.
   Qed.
 
   Lemma wty_norm {Γ t A} : [Γ |- t : A] ->
