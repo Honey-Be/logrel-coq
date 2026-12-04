@@ -62,11 +62,11 @@ Section Properties.
 
     match nfT, nfT' with
       | @UnivType s, @UnivType s' => s = s'
-      | @ProdType A B, @ProdType A' B' => [Γ |- A' ≅ A] × [Γ,, A' |- B ≅ B']
+      | @ProdType gr A B, @ProdType gr' A' B' => [× gr' = gr, [Γ |- A' ≅ A] & [Γ,, A' |- B ≅ B']]
       | NatType, NatType => True
       | EmptyType, EmptyType => True
       | NeType _, NeType _ => [Γ |- T ≅ T' : U]
-      | @SigType A B, @SigType A' B' => [Γ |- A ≅ A'] × [Γ,, A |- B ≅ B']
+      | @SigType gr A B, @SigType gr' A' B' => [× gr = gr', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']]
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A'], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
       | _, _ => False
     end.
@@ -88,11 +88,12 @@ Section Properties.
   Definition univ_hd_view (Γ : context) {T T' : term} (nfT : isType T) (nfT' : isType T') : Type :=
     match nfT, nfT' with
       | @UnivType s, @UnivType s' => False
-      | @ProdType A B, @ProdType A' B' => [Γ |- A' ≅ A : U] × [Γ,, A' |- B ≅ B' : U]
+      | @ProdType gr A B, @ProdType gr' A' B' => [× gr' = gr, [Γ |- A' ≅ A : U] & [Γ,, A' |- B ≅ B' : U]]
       | NatType, NatType => True
       | EmptyType, EmptyType => True
       | NeType _, NeType _ => [Γ |- T ≅ T' : U]
-      | @SigType A B, @SigType A' B' => [Γ |- A ≅ A' : U] × [Γ,, A |- B ≅ B' : U]
+      | @SigType gr A B, @SigType gr' A' B' => [× gr = gr', [Γ |- A ≅ A' : U] & [Γ,, A |- B ≅ B' : U]]
+
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A' : U], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
       | _, _ => False
     end.
@@ -195,12 +196,12 @@ Section Properties.
   Definition ne_view (Γ : context) (T : term) {n n' : term} (ne : whne n) (ne' : whne n') : Type :=
   match ne, ne' with
     | @whne_tRel v, @whne_tRel v' => ∑ T', [× v' = v, in_ctx Γ v T' & [Γ |- T' ≅ T] ]
-    | @whne_tApp t u _, @whne_tApp t' u' _ => ∑ A B, [× [Γ |- t ≅ t' : tProd A B], [Γ |- u ≅ u' : A] & [Γ |- B[u..] ≅ T]]
-    | @whne_tNatElim P hz hs n _, @whne_tNatElim P' hz' hs' n' _ =>
-      [× [Γ |- n ≅ n' : tNat],
+    | @whne_tApp gr t u _, @whne_tApp gr' t' u' _ => ∑ A B, [× gr' = gr, [Γ |- t ≅ t' : tProd gr A B], [Γ |- u ≅ u' : A] & [Γ |- B[u..] ≅ T]]
+    | @whne_tNatElim gp gq P hz hs n _, @whne_tNatElim gp' gq' P' hz' hs' n' _ =>
+      [× gp' = gp, gq' = gq, [Γ |- n ≅ n' : tNat],
         [Γ ,, tNat |- P ≅ P'],
         [Γ |- hz ≅ hz' : P[tZero..]],
-        [Γ |- hs ≅ hs' : elimSuccHypTy P] &
+        [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P] &
         [Γ |- P[n..] ≅ T]]
 
     | @whne_tEmptyElim P e _, @whne_tEmptyElim P' e' _ =>
@@ -208,8 +209,9 @@ Section Properties.
         [Γ |- e ≅ e' : tEmpty] &
         [Γ |- P[e..] ≅ T]]
         
-    | @whne_tFst p _, @whne_tFst p' _ => ∑ A B, [Γ |- p ≅ p' : tSig A B] × [Γ |- A ≅ T]
-    | @whne_tSnd p _, @whne_tSnd p' _ => ∑ A B, [Γ |- p ≅ p' : tSig A B] × [Γ |- B[(tFst p)..] ≅ T]
+    | @whne_tFst p _, @whne_tFst p' _ => ∑ gr A B, [Γ |- p ≅ p' : tSig gr A B] × [Γ |- A ≅ T]
+    | @whne_tSnd p _, @whne_tSnd p' _ => ∑ gr A B, [Γ |- p ≅ p' : tSig gr A B] × [Γ |- B[(tFst p)..] ≅ T]
+
     | @whne_tIdElim A x P hr y e _, @whne_tIdElim A' x' P' hr' y' e' _ =>
       [× [Γ |- A ≅ A'],
         [Γ |- x ≅ x' : A],
