@@ -49,7 +49,7 @@ Proof.
     split.
     all: intros * [Hconcl []]%dup.
     all: unfold graph.
-    all: simp _uconv uconv_tm ; cbn.
+    all: simp _uconv uconv_tm ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     all: repeat (match goal with |- orec_graph _ _ _ => patch_rec_ret ; econstructor end) ; cbn.
     1-2: now eapply wh_red_complete_whnf_ty ; eauto.
     2-3: now eapply wh_red_complete_whnf_tm ; eauto.
@@ -62,7 +62,7 @@ Proof.
   - split.
     all: intros.
     all: unfold graph.
-    all: simp _uconv uconv_tm_red ; cbn.
+    all: simp _uconv uconv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     all: econstructor.
 
   - intros * ? [IHA_ty IHA_tm] ? [IHB_ty IHB_tm].
@@ -70,7 +70,7 @@ Proof.
 
     + intros ? [Hconcl]%dup.
       unfold graph.
-      simp _uconv uconv_tm_red ; cbn.
+      simp _uconv uconv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
 
       eapply typePiCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
       econstructor ; [now eapply IHA_ty|..] ; cbn.
@@ -81,9 +81,9 @@ Proof.
 
   + intros * [(?&[->]& _)%termGen' (?&[->]& _)%termGen'].
     unfold graph.
-    simp _uconv uconv_tm_red ; cbn.
+    simp _uconv uconv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
 
-    assert ([Γ |-[ de ] tProd A B : U] × [Γ |-[ de ] tProd A' B' : U]) as
+    assert ([Γ |-[ de ] tProd gr A B : U] × [Γ |-[ de ] tProd gr A' B' : U]) as
       [[Hpre0 []]%termPiCongAlg_prem0%dup]%dup.
     {
       split ; now econstructor.
@@ -98,13 +98,13 @@ Proof.
   - split.
     all: intros.
     all: unfold graph.
-    all: simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    all: simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     all: now constructor.
 
   - split.
     all: intros.
     all: unfold graph.
-    all: simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    all: simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     all: now constructor.
 
   - intros * ? [_ IH_tm].
@@ -112,7 +112,7 @@ Proof.
     
     intros * [(?&[->]&?)%termGen' (?&[->]&?)%termGen'].
     unfold graph.
-    simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
 
     assert ([Γ |-[ de ] tSucc t : tNat] × [Γ |-[ de ] tSucc t' : tNat]) as ?%termSuccCongAlg_prem0.
     {
@@ -125,7 +125,7 @@ Proof.
   - split.
     all: intros.
     all: unfold graph.
-    all: simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    all: simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     all: now constructor.
 
   - intros * ? [_ IH_tm].
@@ -133,7 +133,7 @@ Proof.
 
     intros * Hconcl.
     unfold graph.
-    simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
 
     eapply LamCongUAlg_prem0 in Hconcl as (?&[]); tea.
     patch_rec_ret ; econstructor ; [now eapply IH_tm|..].
@@ -144,7 +144,7 @@ Proof.
 
     intros * [Hconcl]%dup.
     unfold graph.
-    simp _uconv uconv_tm_red build_nf_view2.
+    simp _uconv uconv_tm_red build_nf_view2 ; rewrite ?grade_eqb_refl ; cbn.
     unshelve erewrite whne_nf_view1 ; tea ; cbn.
     eapply LamNeUAlg_prem0 in Hconcl as (?&[]); tea.
     patch_rec_ret ; econstructor ; [now eapply IH_tm|..].
@@ -155,7 +155,7 @@ Proof.
 
     intros * [Hconcl]%dup.
     unfold graph.
-    simp _uconv uconv_tm_red build_nf_view2.
+    simp _uconv uconv_tm_red build_nf_view2 ; rewrite ?grade_eqb_refl ; cbn.
     unshelve erewrite whne_nf_view1 ; tea ; cbn.
     eapply NeLamUAlg_prem0 in Hconcl as (?&[]); tea.
     patch_rec_ret ; econstructor ; [now eapply IH_tm|..].
@@ -166,7 +166,7 @@ Proof.
 
     + intros ? [Hconcl]%dup.
       unfold graph.
-      simp _uconv uconv_tm_red ; cbn.
+      simp _uconv uconv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
 
       eapply typeSigCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
       econstructor ; [now eapply IHA_ty|..] ; cbn.
@@ -178,9 +178,9 @@ Proof.
     
     + intros * [(?&[->]& _)%termGen' (?&[->]& _)%termGen'].
       unfold graph.
-      simp _uconv uconv_tm_red ; cbn.
+      simp _uconv uconv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
 
-      assert ([Γ |-[ de ] tSig A B : U] × [Γ |-[ de ] tSig A' B' : U]) as
+      assert ([Γ |-[ de ] tSig gr A B : U] × [Γ |-[ de ] tSig gr A' B' : U]) as
         [[Hpre0 []]%termSigCongAlg_prem0%dup]%dup.
       {
         split ; now econstructor.
@@ -196,7 +196,7 @@ Proof.
     split_tm.
     intros * [Hconcl [[Hty]%dup]]%dup.
     unfold graph.
-    simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
 
     eapply PairCongUAlg_prem0 in Hconcl as [Hpre0 []]%dup ; tea.
     econstructor ; [now eapply IHp|..] ; cbn.
@@ -209,7 +209,7 @@ Proof.
     split_tm.
     intros * [Hconcl [[Hty]%dup]]%dup.
     unfold graph.
-    simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     unshelve erewrite whne_nf_view1 ; tea ; cbn.
     eapply PairNeUAlg_prem0 in Hconcl as [Hpre0 []]%dup ; tea.
     econstructor ; [now eapply IHp|..] ; cbn.
@@ -222,7 +222,7 @@ Proof.
     split_tm.
     intros * [Hconcl [[Hty]%dup]]%dup.
     unfold graph.
-    simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     unshelve erewrite whne_nf_view1 ; tea ; cbn.
     eapply NePairUAlg_prem0 in Hconcl as [Hpre0 []]%dup ; tea.
     econstructor ; [now eapply IHp|..] ; cbn.
@@ -236,7 +236,7 @@ Proof.
     
     + intros ? [Hconcl]%dup.
       unfold graph.
-      simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+      simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
       eapply typeIdCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
       econstructor ; [now eapply IHA_ty|..] ; cbn.
       eapply implem_uconv_graph, uconv_sound_decl in IHA_ty as [[Hpost0]%dup _]; tea.
@@ -249,7 +249,7 @@ Proof.
       
     + intros * [(?&[->]& _)%termGen' (?&[->]& _)%termGen'].
       unfold graph.
-      simp _uconv uconv_tm_red ; cbn.
+      simp _uconv uconv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
 
       assert ([Γ |-[ de ] tId A x y : U] × [Γ |-[ de ] tId A' x' y' : U]) as
         [[Hpre0 []]%termIdCongAlg_prem0%dup]%dup.
@@ -270,7 +270,7 @@ Proof.
     split_tm.
     intros.
     unfold graph.
-    simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
   
   - intros * []%algo_uconv_wh IH.
@@ -278,7 +278,7 @@ Proof.
 
     + intros ? Hconcl.
       unfold graph.
-      simp _uconv uconv_tm_red build_nf_view2.
+      simp _uconv uconv_tm_red build_nf_view2 ; rewrite ?grade_eqb_refl ; cbn.
       repeat (unshelve erewrite ! whne_nf_view1 ; tea ; cbn).
       eapply typeNeuConvAlg_prem2 in Hconcl ; tea.
       patch_rec_ret ; econstructor ; [now eapply IH|..] ; cbn.
@@ -286,7 +286,7 @@ Proof.
 
     + intros ? ? Hconcl.
       unfold graph.
-      simp _uconv uconv_tm_red build_nf_view2.
+      simp _uconv uconv_tm_red build_nf_view2 ; rewrite ?grade_eqb_refl ; cbn.
       repeat (unshelve erewrite ! whne_nf_view1 ; tea ; cbn).
       eapply termNeuConvAlg_prem0 in Hconcl ; tea.
       patch_rec_ret ; econstructor ; [now eapply IH|..] ; cbn.
@@ -294,13 +294,13 @@ Proof.
 
   - intros.
     unfold graph.
-    simp _uconv uconv_ne ; cbn.
-    rewrite Nat.eqb_refl ; cbn.
+    simp _uconv uconv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+    rewrite ?Nat.eqb_refl ; cbn.
     now econstructor.
 
   - intros * ? IHm ? [_ IHt] ? [Hconcl]%dup.
     unfold graph.
-    simp _uconv uconv_ne ; cbn.
+    simp _uconv uconv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     eapply neuAppCongAlg_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
     econstructor ; [now eapply IHm|..] ; cbn.
     eapply implem_uconv_graph, uconv_sound_decl in IHm as [? Hpost0] ; tea.
@@ -311,7 +311,7 @@ Proof.
 
   - intros * ? IH ? [IHP] ? [_ IHz] ? [_ IHs] ? [Hconcl]%dup.
     unfold graph.
-    simp _uconv uconv_ne ; cbn.
+    simp _uconv uconv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     eapply neuNatElimCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
     econstructor ; [now eapply IH|..] ; cbn.
     eapply implem_uconv_graph, uconv_sound_decl in IH as [? Hpost0] ; tea.
@@ -329,7 +329,7 @@ Proof.
     
   - intros * ? IH ? [IHP] ? [Hconcl]%dup.
     unfold graph.
-    simp _uconv uconv_ne ; cbn.
+    simp _uconv uconv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     eapply neuEmptyElimCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
     econstructor ; [now eapply IH|..] ; cbn.
     eapply implem_uconv_graph, uconv_sound_decl in IH as [? Hpost0] ; tea.
@@ -340,21 +340,21 @@ Proof.
 
   - intros * ? IH ? [Hconcl]%dup.
     unfold graph.
-    simp _uconv uconv_ne ; cbn.
+    simp _uconv uconv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     eapply neuFstCongAlg_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
     patch_rec_ret ; econstructor ; [now eapply IH|..] ; cbn.
     now constructor.
 
   - intros * ? IH ? [Hconcl]%dup.
     unfold graph.
-    simp _uconv uconv_ne ; cbn.
+    simp _uconv uconv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     eapply neuSndCongAlg_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
     patch_rec_ret ; econstructor ; [now eapply IH|..] ; cbn.
     now constructor.
 
   - intros * ? IH ? [IHP] ? [_ IHe] ? [Hconcl]%dup.
     unfold graph.
-    simp _uconv uconv_ne ; cbn.
+    simp _uconv uconv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     eapply neuIdElimCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
     econstructor ; [now eapply IH|..] ; cbn.
     eapply implem_uconv_graph, uconv_sound_decl in IH as [? Hpost0] ; tea.
