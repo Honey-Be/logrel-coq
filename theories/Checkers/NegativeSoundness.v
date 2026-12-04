@@ -58,6 +58,11 @@ Section ConvSoundNeg.
     | intros ?%sig_ty_inj_grade; congruence
     | intros ?%prod_tm_inj_grade; congruence
     | intros ?%sig_tm_inj_grade; congruence
+    | intros ?%sigW_ty_inj_grade; congruence
+    | intros ?%sigW_tm_inj_grade; congruence
+    | let H := fresh "H" in let Hv := fresh "Hv" in
+      intros H; pose proof (pairW_conv_inj _ _ _ _ _ _ PairWPairW PairWPairW H) as Hv;
+      cbn in Hv; prod_hyp_splitter; congruence
     | let H := fresh "H" in
       intros [? H%neuConvGen]; cbn in H; prod_hyp_splitter; congruence ].
 
@@ -74,6 +79,35 @@ Section ConvSoundNeg.
     | _ => idtac
     end.
 
+  (** Moving the motive and the branch of a weak Σ eliminator along a conversion of
+      the weak Σ type (graded fork). *)
+  Lemma prodRec_conv_transport {Γ gr A B A' B' C C' u u'} :
+    [Γ |-[de] tSigW gr A' B' ≅ tSigW gr A B] ->
+    [Γ,, tSigW gr A' B' |-[de] C ≅ C'] ->
+    [Γ,, A',, B' |-[de] u ≅ u' : prodRecMotive gr A' B' C] ->
+    [Γ,, tSigW gr A B |-[de] C ≅ C'] × [Γ,, A,, B |-[de] u ≅ u' : prodRecMotive gr A B C].
+  Proof.
+    intros eΣ HC Hu.
+    assert [Γ |-[de] tSigW gr A B] as HΣ by boundary.
+    assert [Γ |-[de] tSigW gr A' B'] as HΣ' by boundary.
+    pose proof HΣ as [HA HB]%sigW_ty_inv.
+    pose proof HΣ' as [HA' HB']%sigW_ty_inv.
+    assert [Γ |-[de] tSigW gr A B ≅ tSigW gr A' B'] as eΣ' by (now symmetry).
+    pose proof eΣ' as [eA eB]%sigW_ty_inj.
+    assert [Γ,, tSigW gr A B |-[de] C ≅ C'] as HC2.
+    { eapply stability ; [eassumption|].
+      eapply conv_ccons ; tea.
+      eapply ctx_refl ; boundary. }
+    split ; [exact HC2|].
+    eapply TermConv.
+    + eapply stability ; [eassumption|].
+      eapply conv_ccons ; [eapply conv_ccons|] ; tea.
+      eapply ctx_refl ; boundary.
+    + assert [Γ,, tSigW gr A B |-[de] C] by boundary.
+      eapply TypeSym, (prodRecMotive_conv_annot (C := C) (C' := C)) ; tea.
+      now eapply TypeRefl.
+  Qed.
+
   Lemma _implem_conv_neg_sound :
     funrec _conv conv_sound_pre conv_sound_type.
   Proof.
@@ -82,7 +116,7 @@ Section ConvSoundNeg.
 
     6: simp conv_ne_red ; cbn.
     5: simp conv_ne ; destruct (build_ne_view2 _ _) eqn:e ; cbn ; try easy.
-    4: simp conv_tm_red ; destruct (build_nf_view3 _ _ _) as [??? [] | | | | | | | | ]  eqn:e ;
+    4: simp conv_tm_red ; destruct (build_nf_view3 _ _ _) as [??? [] | | | | | | | | | ]  eqn:e ;
       cbn ; try easy.
     3: simp conv_tm ; cbn.
     2: simp conv_ty_red ; cbn ; destruct (build_nf_ty_view2 _ _) eqn:e ; cbn.
@@ -138,6 +172,16 @@ Section ConvSoundNeg.
       split ; [easy|..].
       intros [|] ? Hty'' ; cbn in * ; [easy|..].
       now intros []%id_ty_inj.
+
+    - destruct pre as [_ _ [pre [[]]%typeSigWCongAlg_prem0%dup]%dup].
+      split ; [easy|..].
+      intros [|] Hty ? ; cbn in *.
+      2: now intros []%sigW_ty_inj.
+      eapply implem_tconv_graph, algo_conv_sound in Hty ; tea.
+      eapply dup in pre as [pre ?%typeSigWCongAlg_prem1] ; tea.
+      split ; [easy|..].
+      intros [|] ? Hty' ; [easy|..].
+      now intros []%sigW_ty_inj.
 
     - eapply ty_view2_neutral_can in e as [].
       destruct pre as [?%not_can_whne ?%not_can_whne pre] ; tea.
@@ -211,6 +255,17 @@ Section ConvSoundNeg.
       intros [|] ? Hty'' ; cbn in * ; [easy|..].
       now intros []%id_tm_inj.
 
+    - destruct s.
+      destruct pre as [??? [pre [[]]%termSigWCongAlg_prem0%dup]%dup].
+      split ; [easy|..].
+      intros [|] Hty ? ; cbn in *.
+      2:now intros []%sigW_tm_inj.
+      eapply implem_tconv_graph, algo_conv_sound in Hty ; tea.
+      eapply dup in pre as [pre ?%termSigWCongAlg_prem1] ; tea.
+      split ; [easy|..].
+      intros [|] ? Hty' ; [easy|..].
+      now intros []%sigW_tm_inj.
+
     - destruct pre as [??? [pre [[]]%termNeuConvAlg_prem0%dup]%dup] ; tea.
       eapply whnf_view3_ty_neutral_can in e as [?%not_can_whne ?%not_can_whne] ; tea.
       split ; [now split|..].
@@ -274,6 +329,18 @@ Section ConvSoundNeg.
         eapply Hnty.
         now econstructor.
 
+    - destruct pre as [??? [pre [[]]%termPairWCongAlg_prem0%dup]%dup].
+      split ; [easy|..].
+      intros [|] Hty ? ; cbn in *.
+      2:{ intros Hpw ; pose proof (pairW_conv_inj _ _ _ _ _ _ PairWPairW PairWPairW Hpw) as Hv.
+          cbn in Hv ; prod_hyp_splitter ; now eauto. }
+      eapply implem_tconv_graph, algo_conv_sound in Hty ; tea.
+      eapply dup in pre as [pre ?%termPairWCongAlg_prem1] ; tea.
+      split ; [easy|..].
+      intros [|] ? Hty' ; [easy|..].
+      intros Hpw ; pose proof (pairW_conv_inj _ _ _ _ _ _ PairWPairW PairWPairW Hpw) as Hv.
+      cbn in Hv ; prod_hyp_splitter ; now eauto.
+
     - destruct pre as [??? [pre [[]]%termNeuConvAlg_prem0%dup]%dup] ; tea.
       eapply whnf_view3_neutrals_can in e as [Wa Wn Wn'] ; tea.
       split.
@@ -288,11 +355,14 @@ Section ConvSoundNeg.
     - destruct pre as [w ?? []].
       eapply type_isType in w.
       2: boundary.
-      unshelve eapply mismatch_hd_view in e as [(?&?&[->])|(?&?&?&?&?&[->])] ; tea.
+      unshelve eapply mismatch_hd_view in e as [(?&?&[->])|[(?&?&?&?&?&[->])|(?&?&?&?&?&[->])]] ; tea.
       + unshelve eintros ?%nat_conv_inj ; tea.
         now rewrite e in H.
 
       + unshelve eintros ?%id_conv_inj ; tea.
+        now rewrite e in H.
+
+      + unshelve eintros ?%pairW_conv_inj ; tea.
         now rewrite e in H.
 
     - destruct (Nat.eqb_spec n n') ; cbn.
@@ -442,6 +512,37 @@ Section ConvSoundNeg.
       + eexists ; split ; gen_typing.
       + now erewrite <- !wk1_ren_on.
 
+    - destruct pre as [[wn wn'] [pre [[] ]%neuProdRecCong_prem0%dup]%dup] ; eauto.
+      inversion wn ; inversion wn' ; subst.
+      split ; [easy|..].
+      intros [T|] ; cbn.
+      2:{ intros ? Hneg [? (?&?&?&?&?&[[= <- <- <-] HC' Hn' Hu' ?])%neuConvGen].
+          apply Hneg ; eexists ; split ; [eassumption|constructor]. }
+
+      intros [Hpost]%implem_tconv_graph ; tea.
+      eapply algo_conv_sound in Hpost as Hconv ; tea.
+      destruct T ; cbn ; try easy.
+      destruct (grade_eqb _ _) eqn:Hg0 ; cbn ; try easy.
+      apply grade_eqb_true in Hg0 ; subst.
+      eapply dup in pre as [pre [ []]%neuProdRecCong_prem1%dup] ; eauto.
+      split ; [easy|..].
+      intros [|] ; cbn.
+      2:{ intros ? Hneg [? (?&?&?&?&?&[[= <- <- <-] HC' Hn' Hu' ?])%neuConvGen].
+          apply Hneg.
+          eapply prodRec_conv_transport ; [|eassumption|eassumption].
+          eapply conv_neu_typing ; [eassumption|].
+          now eapply boundary_neu_conv_r. }
+
+      intros [HC]%implem_tconv_graph%algo_conv_sound%dup ; tea.
+      eapply neuProdRecCong_prem2, dup in HC as [HC []] ; eauto.
+      split ; [easy|..].
+      intros [|] ; cbn ; [easy|..].
+      intros ? Hneg [? (?&?&?&?&?&[[= <- <- <-] HC' Hn' Hu' ?])%neuConvGen].
+      apply Hneg.
+      eapply prodRec_conv_transport ; [|eassumption|eassumption].
+      eapply conv_neu_typing ; [eassumption|].
+      now eapply boundary_neu_conv_r.
+
     - intros [? ?%neuConvGen].
       destruct t ; cbn in * ; try solve [easy].
       all: prod_hyp_splitter ; subst.
@@ -517,6 +618,28 @@ Section TypingSoundNeg.
   | (check_state;Γ;T;t) => [Γ |-[de] T]
   end.
 
+
+  (** Moving the branch of a weak Σ eliminator along a conversion of the weak Σ type
+      (graded fork). *)
+  Lemma prodRec_ty_transport {Γ gr A B A' B' C u} :
+    [Γ |-[de] tSigW gr A B ≅ tSigW gr A' B'] ->
+    [Γ,, tSigW gr A B |-[de] C] ->
+    [Γ,, A',, B' |-[de] u : prodRecMotive gr A' B' C] ->
+    [Γ,, A,, B |-[de] u : prodRecMotive gr A B C].
+  Proof.
+    intros eΣ HC Hu.
+    assert [Γ |-[de] tSigW gr A B] as HΣ by boundary.
+    assert [Γ |-[de] tSigW gr A' B'] as HΣ' by boundary.
+    pose proof HΣ as [HA HB]%sigW_ty_inv.
+    pose proof HΣ' as [HA' HB']%sigW_ty_inv.
+    pose proof eΣ as [eA eB]%sigW_ty_inj.
+    eapply wfTermConv.
+    + eapply stability ; [eassumption|].
+      eapply conv_ccons ; [eapply conv_ccons|] ; tea.
+      eapply ctx_refl ; boundary.
+    + eapply TypeSym, (prodRecMotive_conv_annot (C := C) (C' := C)) ; tea.
+      now eapply TypeRefl.
+  Qed.
 
   Lemma _implem_typing_sound_neg :
     funrec (typing conv) typing_sound_neg_pre typing_sound_neg_type.
@@ -777,6 +900,82 @@ Section TypingSoundNeg.
       intros [|] ; cbn ; try easy.
       intros _ IH ? (?&[]&?)%termGen' ; now eauto.
 
+    - split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+      intros Hty%implem_typing_sound _ ; cbn in * ; tea.
+      destruct x ; cbn.
+      2: shelve.
+      all: eintros ? (?&[-> ?%infer_U]&?)%termGen' ; tea ; congruence.
+      Unshelve.
+      destruct s.
+      split.
+      1: econstructor ; [..|eapply algo_typing_sound_generic in Hty] ; gen_typing.
+
+      intros [|].
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+      intros Hty'%implem_typing_sound _ ; cbn in * ; tea.
+      destruct x ; cbn ; try easy.
+      all: eintros ? (?&[-> ? ?%infer_U]&?)%termGen' ; tea ; congruence.
+
+    - split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+      intros HA%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HA ; tea.
+      split ; [gen_typing|..].
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+      intros HB%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HB ; tea ; [..|gen_typing].
+      split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+      intros Ha%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in Ha ; tea.
+      split.
+      1: now eapply typing_subst1.
+      intros [|] ; cbn ; try easy.
+      intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+    - split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&(?&?&[])&?)%termGen' ; now eapply IH.
+      intros Hn%implem_typing_sound _ ; tea ; cbn in *.
+      destruct x ; cbn.
+      all: try solve [eintros ? (?&(?&?&[? ? ? ? (?&?&?)%infer_sigW ?])&?)%termGen' ; tea ; congruence].
+      destruct (grade_eqb _ _) eqn:Hg ; cbn.
+      2:{
+        apply grade_eqb_false in Hg.
+        eintros ? (?&(?&?&[? ? ? ? (?&?&?)%infer_sigW ?])&?)%termGen' ; tea ; congruence.
+      }
+      apply grade_eqb_true in Hg ; subst.
+      eapply dup in Hn as [Hn Hn'%algo_typing_sound_generic] ; tea.
+      match type of Hn' with [?Δ |-[de] _ : ?T] => assert [Δ |-[de] T] as HΣ by boundary end.
+      pose proof HΣ as [HA HB]%sigW_ty_inv.
+      split ; [gen_typing|..].
+      intros [|] ; cbn.
+      2:{
+        intros _ IH ? (?&(A0&B0&[? ? ? HC0 Hn0 ?])&?)%termGen'.
+        eapply IH.
+        eapply algo_infer_unique in Hn ; tea.
+        now eapply stability1 ; [..|eassumption].
+      }
+      intros HC%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HC ; tea ; [..|gen_typing].
+      split.
+      1: now eapply prodRecMotive_ty.
+      intros [|] ; cbn ; try easy.
+      intros _ IH ? (?&(A0&B0&[? ? ? HC0 Hn0 Hu0])&?)%termGen'.
+      eapply IH.
+      eapply algo_infer_unique in Hn ; tea.
+      now eapply prodRec_ty_transport.
+
     - intros ? (?&(?&[?? i])&?)%termGen' ; subst.
       eapply ctx_access_complete in i.
       congruence.
@@ -829,6 +1028,16 @@ Section TypingSoundNeg.
 
     - split ; tea.
       intros [|] ; cbn.
+      2: intros ?? []%sigW_ty_inv ; eauto.
+      intros HA%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HA ; tea.
+      split.
+      1: gen_typing.
+      intros [|] ; cbn ; try easy.
+      intros ?? []%sigW_ty_inv ; eauto.
+
+    - split ; tea.
+      intros [|] ; cbn.
       + intros ?%implem_typing_sound _ ; tea ; cbn in *.
         destruct x ; cbn ; try easy.
         all: eintros ?%infer_U_ty ; tea ; congruence.
@@ -839,7 +1048,7 @@ Section TypingSoundNeg.
 
     - intros Hty.
       inversion Hty ; subst ; refold.
-      1-6: now inversion He.
+      1-7: now inversion He.
       eapply build_ty_view1_anomaly in He as [n i].
       eapply n, Uterm_isType ; tea.
       now apply whnf_can_whne.

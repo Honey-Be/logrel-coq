@@ -366,6 +366,24 @@ Section InferShape.
     destruct Hal; subst; now do 2 eexists.
   Qed.
 
+  Lemma infer_sigW {gr} Γ A B f T : [Γ |-[de] f : tSigW gr A B] -> [Γ |-[ta] f ▹h T] ->
+    ∑ A' B', T = tSigW gr A' B'.
+  Proof.
+    intros Hde [Hal Hal']%dup.
+    eapply algo_infer_unique in Hal ; tea.
+    2: boundary.
+    assert (isType T).
+    {
+      eapply type_isType.
+      1: boundary.
+      now inversion Hal'.
+    }
+    unshelve eapply ty_conv_inj in Hal ; tea.
+    1: constructor.
+    destruct H ; cbn in * ; try easy.
+    destruct Hal; subst; now do 2 eexists.
+  Qed.
+
   Lemma infer_U_ty Γ A T : [Γ |-[de] A] -> [Γ |-[ta] A ▹h T] -> T = U.
   Proof.
     intros Hde Hal.
