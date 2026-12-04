@@ -116,3 +116,4 @@ theories/Decidability.v
 
 theories/Graded/Modality.v
 theories/Graded/Usage.v
+theories/Graded/UsageSR.v
