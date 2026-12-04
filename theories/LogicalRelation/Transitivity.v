@@ -394,6 +394,75 @@ Section Transitivity.
 
   End transId.
 
+  Section transList.
+  Context (LAB : [Γ ||-List<l1> A ≅ B]) (LBC : [Γ ||-List<l2> B ≅ C])
+    (ihpar: forall l2 C (RBC : [Γ ||-< l2 > ListRedTy.parR LAB ≅ C]), trans (ListRedTy.parRed LAB) RBC)
+    ( eqpar: ListRedTy.parL LBC = ListRedTy.parR LAB ).
+
+  Arguments ListRedTy.outTy _ /.
+
+  Let irrLR_eq {l l' A0 A0' B0 B0'} (R : [Γ ||-<l> A0 ≅ B0]) (R' : [Γ ||-<l'> A0' ≅ B0']) (e : A0 = A0') {t u} :
+    [R | Γ ||- t ≅ u : _] -> [R' | Γ ||- t ≅ u : _].
+  Proof. subst; now apply irrLR. Qed.
+
+  Definition transList_RBC : [Γ ||-<l2> ListRedTy.parR LAB ≅ ListRedTy.parR LBC].
+  Proof. rewrite <- eqpar; exact (ListRedTy.parRed LBC). Defined.
+
+  Definition transList : [Γ ||-List<l1> A ≅ C].
+  Proof.
+    unshelve refine {| ListRedTy.parL := ListRedTy.parL LAB ; ListRedTy.parR := ListRedTy.parR LBC ;
+      ListRedTy.redL := ListRedTy.redL LAB ; ListRedTy.redR := ListRedTy.redR LBC ;
+      ListRedTy.parRed := (ihpar _ _ transList_RBC).(transRed) |}.
+    - etransitivity; [apply (ListRedTy.eq LAB)|].
+      rewrite <- eqpar; apply (ListRedTy.eq LBC).
+    - pose proof (ListRedTy.parPER LAB); constructor.
+      + intros ?? ?%(irrLR _ (ListRedTy.parRed LAB)); eapply (irrLR (ListRedTy.parRed LAB)); now symmetry.
+      + intros ??? ?%(irrLR _ (ListRedTy.parRed LAB)) ?%(irrLR _ (ListRedTy.parRed LAB)).
+        eapply (irrLR (ListRedTy.parRed LAB)); now etransitivity.
+  Defined.
+
+  Definition transListRedTmEq :
+    (forall t u, ListRedTmEq LAB t u -> forall v, ListRedTmEq LBC u v -> ListRedTmEq transList t v) ×
+    (forall t u, ListPropEq LAB t u -> forall v, ListPropEq LBC u v -> ListPropEq transList t v).
+  Proof.
+    pose proof (escapeEq (ListRedTy.parRed LAB)) as HparAB.
+    pose proof (ListRedTy.eq LAB) as HeqAB.
+    apply ListRedEqInduction; cbn.
+    - intros * redL redR eq prop ih ? Ruv.
+      set (Rtu := Build_ListRedTmEq (LA := ListRedTy.toPack LAB) _ _ redL redR eq prop).
+      pose proof (equ := whredtm_det (whredtmR Rtu) (whredtmL Ruv)); cbn in equ; subst.
+      depelim Ruv; cbn in *.
+      eapply (Build_ListRedTmEq nfL nfR).
+      + tea.
+      + eapply redtmwf_conv; [eassumption|]; rewrite ?eqpar; now symmetry.
+      + etransitivity; [eassumption|].
+        eapply convtm_conv; [eassumption|]; rewrite ?eqpar; now symmetry.
+      + now eapply ih.
+    - intros * ???? ? h; inversion h as [| |?? [?? whz%convneu_whne]]; subst.
+      2: inversion whz.
+      constructor; tea.
+      etransitivity; [exact HparAB|]; rewrite <- eqpar; tea.
+    - intros * ???? hd ? ih ? h; inversion h as [| |?? [?? whz%convneu_whne]]; subst.
+      2: inversion whz.
+      constructor; tea.
+      + etransitivity; [exact HparAB|]; rewrite <- eqpar; tea.
+      + eapply (irrLR (transRed (ihpar _ _ transList_RBC))).
+        eapply (transRedTm (ihpar _ _ transList_RBC)); tea.
+        eapply irrLR_eq; [|tea]; exact eqpar.
+      + now eapply ih.
+    - intros ?? [?? conv] ? h; inversion h as [ | |??  []]; subst.
+      1,2: symmetry in conv; eapply convneu_whne in conv; inversion conv.
+      do 2 constructor; tea.
+      1: eapply ty_conv; [exact tyR0|]; cbn; rewrite eqpar; now symmetry.
+      etransitivity; [exact conv|].
+      eapply convneu_conv; [exact conv0|]; cbn; rewrite eqpar; now symmetry.
+  Qed.
+
+  Definition transLRList : trans (LRList' LAB) (LRList' LBC).
+  Proof. exists (LRList' transList). intros; now eapply transListRedTmEq. Qed.
+
+  End transList.
+
   End TransitivityLemmas.
 
   Arguments trans : clear implicits.
@@ -468,6 +537,8 @@ Section Transitivity.
     - intros IAB ihty ???? [IBC []]; cbn in *; subst.
       eapply transLRId; eauto.
     - intros ΣAB ? ihdom ihcod ??? [ΣBC []]; cbn in *; subst; eapply transLRΣw; eauto.
+    - intros LAB ihpar ???? [LBC []]; cbn in *; subst.
+      eapply transLRList; eauto.
   Qed.
 
   Theorem transLR0@{i j k l i' j' k' l' v}  {Γ l2 A B C} (RAB : [Γ ||-<zero> A ≅ B]) (RBC : [Γ ||-<l2> B ≅ C]) :
