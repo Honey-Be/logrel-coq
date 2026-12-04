@@ -13,6 +13,28 @@ Set Universe Polymorphism.
 
 Import DeclarativeTypingProperties.
 
+(** Graded fork: whnfs of a weak Σ type are weak pairs or neutrals. *)
+Section PairWView.
+  Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
+
+  Lemma sigW_isPairW Γ t {gr A B} :
+    [Γ |-[de] t : tSigW gr A B] ->
+    whnf t ->
+    isPairW t.
+  Proof.
+    intros Hty wh; destruct wh.
+    all: try now econstructor.
+    all: eapply termGen' in Hty; cbn in *.
+    all: exfalso.
+    all: prod_hyp_splitter ; try easy; subst.
+    all:
+      match goal with
+        H : [_ |-[de] _ ≅ tSigW _ _ _] |- _ => unshelve eapply ty_conv_inj in H as Hconv
+      end; try econstructor.
+    all: now cbn in Hconv.
+  Qed.
+End PairWView.
+
 Section ConversionTerminates.
   Import AlgorithmicTypedConvData.
   Context
@@ -186,11 +208,38 @@ Proof.
     destruct wu' ; cbn ; eauto.
     now unshelve erewrite (whne_nf_view1 _) ; cbn.
 
+  - intros * ?? ?? * wu' [Hconcl []]%dup.
+    apply compute_domain.
+    simp _conv conv_tm_red build_nf_view3 build_nf_ty_view2.
+    eapply Uterm_isType in wu' ; tea.
+    destruct wu' ; cbn ; try exact I ; grade_case.
+    2: now unshelve erewrite (whne_ty_view1 _) ; cbn.
+
+    eapply termSigWCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+
+    intros Hpost0%implem_tconv_graph%algo_conv_sound ; eauto.
+    eapply termSigWCongAlg_prem1 in Hpost0 ; eauto.
+
+  - intros * ?? ?? * wu' [Hconcl []]%dup.
+    apply compute_domain.
+    simp _conv conv_tm_red build_nf_view3.
+    eapply sigW_isPairW in wu' ; tea.
+    destruct wu' ; cbn ; try exact I.
+    2: now unshelve erewrite (whne_nf_view1 _) ; cbn.
+    grade_case.
+
+    eapply termPairWCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+
+    intros Hpost0%implem_tconv_graph%algo_conv_sound ; eauto.
+    eapply termPairWCongAlg_prem1 in Hpost0 ; eauto.
+
   - intros * Hpos Hm IH ? wu' [Hconcl []]%dup. 
     apply compute_domain.
     simp _conv conv_tm_red build_nf_view3.
     eapply dnf_whnf in Hm.
-    destruct Hpos as [[]| | | |].
+    destruct Hpos as [[]| | | | |].
     + eapply Uterm_isType in wu' ; tea.
       cbn ; simp build_nf_ty_view2.
       unshelve erewrite whne_ty_view1 ; tea.
@@ -218,6 +267,15 @@ Proof.
       eapply IH ; tea.
       split ; now eexists.
     + eapply id_isId in wu' ; tea.
+      cbn ; simp build_nf_view3.
+      unshelve erewrite whne_nf_view1 ; tea.
+      destruct wu' ; try solve [cbn ; easy].
+      unshelve erewrite whne_nf_view1 ; tea.
+      cbn.
+      split ; [..|now intros [] ; cbn].
+      eapply IH ; tea.
+      split ; now eexists.
+    + eapply sigW_isPairW in wu' ; tea.
       cbn ; simp build_nf_view3.
       unshelve erewrite whne_nf_view1 ; tea.
       destruct wu' ; try solve [cbn ; easy].
@@ -363,6 +421,29 @@ Proof.
 
     intros ?%implem_tconv_graph%algo_conv_sound ; eauto.
 
+  - intros * Hn ? ?? ?? * wu' [Hconcl]%dup.
+    apply compute_domain.
+    simp _conv conv_ne build_ne_view2 ; cbn.
+    unshelve erewrite (whne_nf_view1) ; tea ; cbn.
+    destruct (whne_ne_view1 wu') as [|? []] ; cbn in * ; try easy ; grade_case.
+    inversion wu' ; subst.
+
+    eapply neuProdRecCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+
+    intros [Hpost1]%implem_tconv_graph ; eauto.
+    1: now eapply dnf_whnf in Hn as [].
+    eapply dnf_det in Hn.
+    2: now eapply algo_conv_dnorm in Hpost1.
+    subst ; cbn ; rewrite grade_eqb_refl ; cbn.
+    eapply algo_conv_sound in Hpost1 as [? Hpost1]%dup ; eauto.
+    eapply neuProdRecCong_prem1 in Hpost1 as [[]]%dup ; eauto.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+
+    intros [Hpost2]%implem_tconv_graph%algo_conv_sound%dup ; eauto.
+    eapply neuProdRecCong_prem2 in Hpost2 as [[]]%dup ; eauto.
+    now split ; [eauto | intros [] ; cbn].
+
   - intros * Hn ? ? ? * wu' [Hconcl []]%dup.
     apply compute_domain.
     simp _conv conv_ne_red ; cbn.
@@ -456,11 +537,24 @@ Proof.
     intros Hpost1%implem_tconv_graph%algo_conv_sound ; eauto.
     eapply typeIdCongAlg_prem2 in Hpost1 ; eauto.
     
+  - intros * ? ? ? ? * wB' [Hconcl]%dup.
+    apply compute_domain.
+    simp _conv conv_ty_red.
+    destruct wB'.
+    all: simp build_nf_ty_view2 ; cbn ; try easy ; grade_case.
+    2: now unshelve erewrite (whne_ty_view1 _) ; cbn.
+
+    eapply typeSigWCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+
+    intros Hpost0%implem_tconv_graph%algo_conv_sound ; eauto.
+    eapply typeSigWCongAlg_prem1 in Hpost0 ; eauto.
+
   - intros * ?%dnf_whnf ? ?? * wB' [Hconcl]%dup.
     apply compute_domain.
     simp _conv conv_ty_red build_nf_ty_view2.
     destruct wB' ; cbn.
-    1-6: now unshelve erewrite whne_ty_view1 ; cbn.
+    1-7: now unshelve erewrite whne_ty_view1 ; cbn.
     do 2 (unshelve erewrite whne_ty_view1 ; tea) ; cbn.
 
     eapply typeNeuConvAlg_prem2 in Hconcl as [Hpre0 []]%dup ; eauto.
@@ -726,6 +820,51 @@ Proof.
     1: split; cycle -1.
     all: eapply IH; cbn; tea; try easy; left; cbn; do 2 constructor.
   - split.
+    1: apply IH; cbn; try easy; left; cbn; now do 2 econstructor.
+    intros [[]|]; cbn; try easy.
+    intros Hn%implem_typing_sound%algo_typing_sound_generic ; tea; split.
+    set (Γ' := _ ,, _); assert [|-[de] Γ'] by (econstructor; tea; destruct s; now econstructor).
+    1: apply IH; cbn; try easy; left; cbn; now do 2 econstructor.
+    intros [[]|]; cbn; try easy.
+  - split.
+    1: apply IH; cbn; try easy; left; cbn; now do 2 econstructor.
+    intros [[]|]; cbn; try easy.
+    intros HA%implem_typing_sound%algo_typing_sound_generic ; tea.
+    set (Γ' := _ ,, _); assert [|-[de] Γ'] by (econstructor; tea; destruct s; now econstructor).
+    split.
+    1: apply IH; cbn; try easy; left; cbn; now do 2 econstructor.
+    intros [[]|]; cbn; try easy.
+    intros HB%implem_typing_sound%algo_typing_sound_generic ; tea; split.
+    1: apply IH ; cbn ; tea; left; cbn; now do 2 econstructor.
+    intros [[]|]; cbn; try easy.
+    intros Ha%implem_typing_sound%algo_typing_sound_generic ; tea; split.
+    match goal with
+    | _ : [ ?Γ |-[de] _ : _] |- _ => assert [Γ|-[de] B[a..]] by now eapply typing_subst1
+    end.
+    1: apply IH ; cbn ; tea; left; cbn; now do 2 econstructor.
+    intros [[]|]; cbn; easy.
+  - split.
+    1: apply IH; cbn; try easy; left; cbn; now do 2 econstructor.
+    intros [t|]; cbn; try easy.
+    intros Hn%implem_typing_sound%algo_typing_sound_generic ; tea.
+    destruct t; cbn; try easy.
+    destruct (grade_eqb _ _) eqn:Hg ; cbn ; [|easy].
+    apply grade_eqb_true in Hg ; subst.
+    match type of Hn with [?Δ |-[de] _ : ?T] =>
+      assert [Δ |-[de] T] as HΣ by boundary ;
+      assert [|-[de] Δ,, T] by gen_typing end.
+    pose proof HΣ as [HA HB]%sigW_ty_inv.
+    match type of HB with [?Δ' |-[de] ?B'] => assert [|-[de] Δ',, B'] by (econstructor ; tea ; econstructor ; tea) end.
+    split.
+    1: apply IH; cbn; try easy; left; cbn; now do 2 econstructor.
+    intros [|] ; cbn ; [|easy].
+    intros HC%implem_typing_sound%algo_typing_sound_generic ; tea.
+    split.
+    2: intros [|]; cbn; easy.
+    apply IH ; cbn ; try easy.
+    1: left ; cbn ; now do 2 econstructor.
+    now eapply prodRecMotive_ty.
+  - split.
     + apply IH ; cbn ; try easy.
       1: now right ; cbn.
     + intros [|] ; cbn ; [|easy].
@@ -773,6 +912,15 @@ Proof.
     1: split; [|easy].
     all: eapply IH; cbn; tea; try easy.
     all: left; do 2 constructor.
+  - split.
+    1: apply IH; cbn; try easy; left; cbn; now do 2 econstructor.
+    intros [|] ; cbn ; try easy.
+    intros ?%implem_typing_sound%algo_typing_sound_generic ; tea.
+    split.
+    2: intros []; now cbn.
+    apply IH ; cbn ; try easy.
+    1: left ; cbn ; now do 2 econstructor.
+    now econstructor.
   - split; cycle -1.
     1: intros [t|]; cbn; [|easy]; intros hA%implem_typing_sound%algo_typing_sound_generic; tea.
     1: destruct t; cbn; try easy.
