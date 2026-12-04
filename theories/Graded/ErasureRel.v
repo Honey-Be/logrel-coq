@@ -15,6 +15,9 @@
     - [Id A x y]: the source evaluates to [refl]; the target is not looked at.
     - [U]: the source is a small type ([IU]); the target is not looked at.
     - [Empty]: nothing is related.
+    - [List A] (stage I4): both sides evaluate to lists of the same length ([RList]):
+      [nil] to [tlnil], and [cons h tl] to [tlcons vh vtl] with [h] related to [vh] at [A]
+      and [tl] to [vtl] at [List A].
 
     Properties: determinism ([interp_det], on well-typed terms), invariance under type
     conversion ([interp_conv]), closure under expansion of the source ([interp_exp]) and
@@ -43,6 +46,15 @@ Section TypingHelpers.
 
   Lemma tm_conv_red Γ t t' A : [Γ |-[de] t : A] -> [t ⤳* t'] -> [Γ |-[de] t ≅ t' : A].
   Proof. intros; now eapply RedConvTeC, subject_reduction. Qed.
+
+  (** The head and tail of a [cons], at the list type it is checked against. *)
+  Lemma cons_tm_inv Γ A' h tl A :
+    [Γ |-[de] tCons A' h tl : tList A] -> [Γ |-[de] h : A] × [Γ |-[de] tl : tList A].
+  Proof.
+    intros (?&[-> ? Hh Htl]&Hconv)%termGen'.
+    pose proof (list_ty_inj Hconv) as HA.
+    split; eapply wfTermConv; tea.
+  Qed.
 
   (** The components of a weak pair, at the type it is checked against. *)
   Lemma pairW_tm_inv Γ g p A' B' a b A B :
@@ -88,6 +100,12 @@ Section Rel.
   Definition IdRel : Rel := fun t v =>
     (exists A' x', inhabited (RedClosureAlg t (tRefl A' x'))) /\ treds v tzero.
 
+  (** Lists: both sides evaluate to lists of the same length, elementwise related. *)
+  Inductive RList (PA : Rel) : Rel :=
+  | rl_nil t v A' : [t ⤳* tNil A'] -> treds v tlnil -> RList PA t v
+  | rl_cons t v A' h tl vh vtl : [t ⤳* tCons A' h tl] -> treds v (tlcons vh vtl) ->
+      PA h vh -> RList PA tl vtl -> RList PA t v.
+
   Inductive InterpExt (hasU : bool) (IU : term -> Prop) : term -> Rel -> Prop :=
   | I_univ : hasU = true -> InterpExt hasU IU U (fun A _ => IU A)
   | I_nat : InterpExt hasU IU tNat RNat
@@ -111,7 +129,8 @@ Section Rel.
       InterpExt hasU IU A PA ->
       (forall a, [Δ |-[de] a : A] -> exists PB, PF a PB) ->
       (forall a PB, [Δ |-[de] a : A] -> PF a PB -> InterpExt hasU IU B[a..] PB) ->
-      InterpExt hasU IU (tSigW p A B) (SigWRel p PA PF).
+      InterpExt hasU IU (tSigW p A B) (SigWRel p PA PF)
+  | I_list A PA : InterpExt hasU IU A PA -> InterpExt hasU IU (tList A) (RList PA).
 
   Definition Interp0 : term -> Rel -> Prop := InterpExt false (fun _ => False).
   Definition IU1 : term -> Prop := fun A => exists P, Interp0 A P.
@@ -129,6 +148,32 @@ Section Rel.
     intros Hr H. destruct H as [t v' H1 H2|t v' t'' v'' H1 H2 H3].
     - eapply rn_z; [exact H1|eapply treds_trans; eassumption].
     - eapply rn_s; [exact H1|eapply treds_trans; eassumption|exact H3].
+  Qed.
+
+  Lemma rlist_exp PA t t' v : [t ⤳* t'] -> RList PA t' v -> RList PA t v.
+  Proof.
+    intros Hr H. destruct H.
+    - eapply rl_nil; [etransitivity; eassumption|eassumption].
+    - eapply rl_cons; [etransitivity; eassumption|eassumption..].
+  Qed.
+
+  Lemma rlist_texp PA t v v' : treds v v' -> RList PA t v' -> RList PA t v.
+  Proof.
+    intros Hr H. destruct H.
+    - eapply rl_nil; [eassumption|eapply treds_trans; eassumption].
+    - eapply rl_cons; [eassumption|eapply treds_trans; eassumption|eassumption..].
+  Qed.
+
+  (** [RList] is monotone in the element relation, on well-typed lists. *)
+  Lemma rlist_mono A PA PA' :
+    (forall h w, [Δ |-[de] h : A] -> PA h w -> PA' h w) ->
+    forall t v, [Δ |-[de] t : tList A] -> RList PA t v -> RList PA' t v.
+  Proof.
+    intros Hmono t v Ht H. induction H.
+    - eapply rl_nil; eassumption.
+    - pose proof (subject_reduction_raw _ _ _ _ H Ht) as Hc.
+      destruct (cons_tm_inv _ _ _ _ _ Hc) as [Hh Htl].
+      eapply rl_cons; eauto.
   Qed.
 
   Section Props.
@@ -224,6 +269,18 @@ Section Rel.
     - injection E as -> -> ->. exists PA, PF. repeat split; auto.
   Qed.
 
+  Lemma interp_list_inv A P : I (tList A) P ->
+    exists PA, I A PA /\ (forall t v, P t v <-> RList PA t v).
+  Proof.
+    intros H. remember (tList A) as T eqn:E. revert A E.
+    induction H; intros; try discriminate.
+    - subst; match goal with Hw : whne _ |- _ => inversion Hw end.
+    - subst. nored.
+    - destruct (IHInterpExt _ E) as (PA & H1 & H2).
+      exists PA. split; auto. intros. rewrite <- H0. apply H2.
+    - injection E as ->. exists PA. split; auto. tauto.
+  Qed.
+
   Lemma interp_pi_inv p A B P : I (tProd p A B) P -> PiData p A B P.
   Proof.
     intros H. remember (tProd p A B) as T eqn:E. revert p A B E.
@@ -303,6 +360,10 @@ Section Rel.
         exists g', A', B', a, b, va, vb, PB. repeat split; auto.
         * apply (H2 a PB Hta HPB PB' (Hfam' a PB' Hta HPB') _ _ Htb), Hb.
         * intros Hp. apply (IHInterpExt PA' HA' a va Hta), Ha, Hp.
+    - apply interp_list_inv in HQ as (PA' & HA' & HQ).
+      rewrite HQ. split; eapply rlist_mono; try eassumption; intros h w Hh.
+      + apply (IHInterpExt PA' HA' h w Hh).
+      + apply (IHInterpExt PA' HA' h w Hh).
   Qed.
 
   (** *** Invariance under type conversion *)
@@ -355,6 +416,9 @@ Section Rel.
         assert (Ha' : [Δ |-[de] a : A]) by (eapply wfTermConv; [eassumption|now eapply TypeSym]).
         eapply H2; [exact Ha'|eassumption|].
         eapply ty_conv_subst1; [now eapply TermRefl|eassumption].
+    - apply red_compl_list_l in HC as (A' & [HrC HA']).
+      eapply interp_reds; [eapply redty_red; eassumption|].
+      constructor. now eapply IHInterpExt.
   Qed.
 
   Corollary interp_conv_det A B P Q : I A P -> I B Q -> [Δ |-[de] A ≅ B] ->
@@ -384,6 +448,7 @@ Section Rel.
     - destruct Hv as (g' & A' & B' & a & b & va & vb & PB & Hr' & Hv & Hrest).
       exists g', A', B', a, b, va, vb, PB. split; [exact Hr'|split; [|exact Hrest]].
       eapply treds_trans; eassumption.
+    - eapply rlist_texp; eassumption.
   Qed.
 
   (** *** Expansion of the source *)
@@ -421,6 +486,7 @@ Section Rel.
     - destruct Hv as (g' & A' & B' & a & b & va & vb & PB & [Hr'] & Hrest).
       exists g', A', B', a, b, va, vb, PB. split; [|exact Hrest].
       constructor. etransitivity; eassumption.
+    - eapply rlist_exp; eassumption.
   Qed.
 
   End Props.
