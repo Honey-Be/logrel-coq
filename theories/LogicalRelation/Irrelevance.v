@@ -65,31 +65,32 @@ Section Irrelevance.
     (ihcod: forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ]) (ha : [PolyRed.shpRed ΠA ρ h | Δ ||- a ≅ b : _ ]) B2
       (R2 : [Δ ||-< l2 > (ParamRedTy.codL ΠA)[a .: ρ >> tRel] ≅ B2]), irr (PolyRed.posRed ΠA ρ h ha) R2)
     (eqdom: ParamRedTy.domL ΠA' = ParamRedTy.domL ΠA)
-    (eqcod: ParamRedTy.codL ΠA' = ParamRedTy.codL ΠA).
+    (eqcod: ParamRedTy.codL ΠA' = ParamRedTy.codL ΠA)
+    (eqgrd: ParamRedTy.grd ΠA' = ParamRedTy.grd ΠA).
 
   Lemma irrIsLRFun : forall t, isLRFun ΠA' t <≈> isLRFun ΠA t.
   Proof.
     destruct ΠA, ΠA'; cbn in *; subst.
-    intros ? ; split ; intros [|]; constructor; tea; cbn in *.
-    1,2: unshelve (intros; eapply ihcod;  apply e); tea; now eapply ihdom.
+    intros ? ; split ; intros [???? app|]; cbn in *; constructor; tea; cbn in *.
+    1,2: unshelve (intros; eapply ihcod;  apply app); tea; now eapply ihdom.
   Qed.
 
   Lemma irrPiRedTm0 {t} : PiRedTm ΠA' t <≈> PiRedTm ΠA t.
   Proof.
     split; intros [? red]; econstructor.
     2,4: now eapply irrIsLRFun.
-    all: revert red; cbn; now rewrite eqdom, eqcod.
+    all: revert red; cbn; now rewrite eqdom, eqcod, eqgrd.
   Defined.
 
   Lemma irrΠ : irr (LRPi' ΠA) (LRPi' ΠA').
   Proof.
     intros ?? ; split ; intros [rL rR].
     - exists (snd irrPiRedTm0 rL) (snd irrPiRedTm0 rR); cbn.
-      1: now rewrite eqdom, eqcod.
+      1: now rewrite eqdom, eqcod, eqgrd.
       intros; destruct ΠA, ΠA'; cbn in *; subst.
       (unshelve eapply ihcod, eqApp); tea; now eapply ihdom.
     - exists (fst irrPiRedTm0 rL) (fst irrPiRedTm0 rR); cbn.
-      1: now rewrite <-eqdom, <-eqcod.
+      1: now rewrite <-eqdom, <-eqcod, <-eqgrd.
       intros; destruct ΠA, ΠA'; cbn in *; subst.
       (unshelve eapply ihcod, eqApp); tea; now eapply ihdom.
   Qed.
@@ -102,12 +103,13 @@ Section Irrelevance.
     (ihcod: forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ]) (ha : [PolyRed.shpRed ΣA ρ h | Δ ||- a ≅ b : _]) B2
       (R2 : [Δ ||-< l2 > (ParamRedTy.codL ΣA)[a .: ρ >> tRel] ≅ B2]), irr (PolyRed.posRed ΣA ρ h ha) R2)
     (eqdom: ParamRedTy.domL ΣA' = ParamRedTy.domL ΣA)
-    (eqcod: ParamRedTy.codL ΣA' = ParamRedTy.codL ΣA).
+    (eqcod: ParamRedTy.codL ΣA' = ParamRedTy.codL ΣA)
+    (eqgrd: ParamRedTy.grd ΣA' = ParamRedTy.grd ΣA).
 
   Lemma irrIsLRPair : forall t, isLRPair ΣA' t <≈> isLRPair ΣA t.
   Proof.
     destruct ΣA, ΣA'; cbn in *; subst.
-    intros ? ; split ; intros [|].
+    intros ? ; split ; intros [|]; cbn in *.
     2,4: constructor; tea; cbn in *.
     1,2: unshelve eapply PairLRPair; tea; cbn in *.
     1,2: now unshelve (intros; now eapply ihdom).
@@ -117,7 +119,7 @@ Section Irrelevance.
   Lemma irrRedSigTm0 : forall t, SigRedTm ΣA' t <≈> SigRedTm ΣA t.
   Proof.
     intros; split; intros [? red ?%irrIsLRPair]; econstructor; tea.
-    all: revert red; cbn; now rewrite eqdom, eqcod.
+    all: revert red; cbn; now rewrite eqdom, eqcod, eqgrd.
   Defined.
 
   Lemma irrΣ : irr (LRSig' ΣA) (LRSig' ΣA').
@@ -167,11 +169,12 @@ Section Irrelevance.
     - intros neA ?? [neB [? eq]] _; subst; intros ??; split; cbn.
       + intros []; econstructor; now rewrite eq.
       + intros [??]; econstructor; now rewrite eq in *.
-    - intros ΠA ihdom ihcod ?? [ΠA' [? eqdom eqcod]] ?; subst; cbn in *.
+    - intros ΠA ihdom ihcod ?? [ΠA' [? eqdom eqcod eqgrd]] ?; subst; cbn in *.
       now eapply irrΠ.
     - intros NA ?? [NA' ?] ?; subst; intros ??; split; now cbn.
     - intros EA ?? [EA' ?] ?; subst; intros ??; split; now cbn.
-    - intros ΣA ihdom ihcod ?? [ΣA' [? eqdom eqcod]] ?; subst; cbn in *.
+    - intros ΣA ihdom ihcod ?? [ΣA' [? eqdom eqcod eqgrd]] ?; subst; cbn in *.
+
       now eapply irrΣ.
     - intros IA ih ?? [IA' [? eqty eqlhs eqrhs]] ?; subst.
       now eapply irrId.

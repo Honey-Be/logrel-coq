@@ -258,6 +258,12 @@ Section Inversions.
     now eapply lrefl.
   Qed.
 
+  Definition pigrd (A : term) :=
+    match A with | tProd gr _ _ => gr | _ => 0 end.
+
+  Definition siggrd (A : term) :=
+    match A with | tSig gr _ _ => gr | _ => 0 end.
+
   Definition pidom (A : term) :=
     match A with | tProd gr dom _ => dom | _ => A end.
 
@@ -283,10 +289,11 @@ Section Inversions.
   Definition invLRTyEqL {Γ l A B A'} (lr : [Γ ||-<l> A ≅ B]) (w : isType A') :=
     match w return Type with
     | UnivType => ∑ (h : [Γ ||-U<l> A ≅ B]), lr = LRU_ h
-    | ProdType => ∑ (h : [Γ ||-Π<l> A ≅ B]), [× lr = LRPi' h, h.(ParamRedTy.domL) = pidom A' & h.(ParamRedTy.codL) = picod A']
+    | ProdType => ∑ (h : [Γ ||-Π<l> A ≅ B]), [× lr = LRPi' h, h.(ParamRedTy.domL) = pidom A', h.(ParamRedTy.codL) = picod A' & h.(ParamRedTy.grd) = pigrd A']
     | NatType => ∑ (h : [Γ ||-Nat A ≅ B]), lr = LRNat_ l h
     | EmptyType => ∑ (h : [Γ ||-Empty A ≅ B]), lr = LREmpty_ l h
-    | SigType => ∑ (h : [Γ ||-Σ<l> A ≅ B]), [× lr = LRSig' h, h.(ParamRedTy.domL) = sigdom A' & h.(ParamRedTy.codL) = sigcod A']
+    | SigType => ∑ (h : [Γ ||-Σ<l> A ≅ B]), [× lr = LRSig' h, h.(ParamRedTy.domL) = sigdom A', h.(ParamRedTy.codL) = sigcod A' & h.(ParamRedTy.grd) = siggrd A']
+
     | IdType => ∑ (h : [Γ||-Id<l> A ≅ B]), [× lr = LRId' h, h.(IdRedTy.tyL) = idparam A', h.(IdRedTy.lhsL) = idlhs A' & h.(IdRedTy.rhsL) = idrhs A']
     | NeType _ => ∑ (h : [Γ ||-ne A ≅ B]), lr = LRne_ l h × h.(neRedTy.tyL) = A'
     end.
