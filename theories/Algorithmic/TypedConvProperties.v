@@ -51,6 +51,8 @@ Section ConvWk.
       econstructor.
       1: eauto.
       now eapply IHB.
+    - intros * ? IHA *; cbn.
+      econstructor. now eapply IHA.
     - intros.
       econstructor.
       3: easy.
@@ -110,6 +112,21 @@ Section ConvWk.
         now rewrite wk_prodRecMotive.
       + now bsimpl.
       + reflexivity.
+    - intros * ? IHn ? IHP ? IHhn ? IHhc *.
+      cbn.
+      eapply convne_meta_conv ; [econstructor|..] ; refold.
+      + now eapply IHn.
+      + now eapply (IHP _ (wk_up (tList A) ρ)).
+      + eapply convtm_meta_conv.
+        * eapply IHhn.
+        * now bsimpl.
+        * reflexivity.
+      + eapply convtm_meta_conv.
+        * eapply IHhc.
+        * now rewrite wk_elimConsHypTy, wk_up_ren_on.
+        * reflexivity.
+      + now bsimpl.
+      + reflexivity.
     - intros.
       econstructor.
       + eauto.
@@ -160,6 +177,11 @@ Section ConvWk.
       econstructor.
       1: now eapply IHa.
       rewrite <- subst_ren_wk_up; now eapply IHb.
+    - intros * ? IHA *; cbn.
+      econstructor. now eapply IHA.
+    - intros; cbn; now econstructor.
+    - intros * ? IHh ? IHt *; cbn.
+      econstructor; [now eapply IHh|now eapply IHt].
     - intros.
       econstructor.
       + eauto.
@@ -256,6 +278,8 @@ Proof.
   - intros * _ * _ * _ * ? ? ? _ ? _ * Hconv.
     inversion Hconv; now subst.
   - intros * ?????? * Hconv.
+    inversion Hconv; now subst.
+  - intros Γ gp gq gr A A' A'' P P' hn hn' hc hc' n n' Hn IHn HP IHP Hhn IHhn Hhc IHhc A1 u1 Hconv.
     inversion Hconv; now subst.
   - intros * ? IH ???? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
@@ -395,6 +419,9 @@ Section AlgoConvConv.
       eapply stability ; tea.
       destruct ihA.
       now boundary.
+    - intros * ? ihA ? h **.
+      econstructor.
+      now eapply ihA.
     - intros * ?? ? IHM **.
       edestruct IHM as [[? []]] ; tea.
       now econstructor.
@@ -511,6 +538,26 @@ Section AlgoConvConv.
         now eapply TypeRefl.
       + eapply TypeRefl, stability; [|exact HΓ].
         now eapply typing_subst1.
+    - intros * ? [ih hnn] ? [ihP hP] ? [ihhn hhn] ? [ihhc hhc] [hm hm'] Γ' HΓ.
+      assert [Γ,, tList A |-[de] P] by boundary.
+      assert [|-[de] Γ,, tList A] by boundary.
+      assert [Γ |-[de] tList A] by boundary.
+      pose proof hm as [? [? [[] ]]%termGen'].
+      edestruct ih as [T [hT isT eT]]; tea.
+      pose proof eT as [A0 [-> eA]]%conv_list_r; tea.
+      assert [Γ' |-[de] tList A] by (eapply stability; tea).
+      assert [|-[de] Γ',, tList A ≅ Γ,, tList A] by (eapply conv_ccons; tea; now eapply TypeRefl).
+      eexists; split.
+      1: eapply (neuListElimCong (A'' := A0)); tea.
+      + now eapply ihP.
+      + eapply ihhn; tea.
+        eapply TypeRefl, stability; [|exact HΓ].
+        boundary.
+      + eapply ihhc; tea.
+        eapply TypeRefl, stability; [|exact HΓ].
+        boundary.
+      + eapply TypeRefl, stability; [|exact HΓ].
+        now eapply typing_subst1.
     - intros * ? IHm **.
       edestruct IHm as [[A'' []] ?]; tea.
       assert [Γ' |-[de] A' ≅ A''] as HconvA'.
@@ -614,6 +661,18 @@ Section AlgoConvConv.
       eapply typing_subst1; tea.
       eapply TermRefl, stability; [|exact HΓ].
       boundary.
+    - intros * ? [ihA] [] * ?? ->%conv_univ_l ; tea.
+      econstructor.
+      eapply ihA ; tea.
+      do 2 econstructor ; boundary.
+    - intros Γ A A' A'' [] Γ' T HΓ HT HcT.
+      eapply conv_list_l in HcT as [A1 [-> eA]]; tea.
+      now econstructor.
+    - intros * ? [ihh hh] ? [iht ht] [] * HΓ ? [A1 [-> eA]]%conv_list_l ; tea.
+      econstructor.
+      1: now eapply ihh.
+      eapply iht; tea.
+      now econstructor.
     - intros * ? IHm HtyP ? ? ? * ? HtyA' HconvN.
       edestruct IHm as [[? []] ?] ; tea.
       unshelve eapply ty_conv_inj in HconvN.
@@ -695,6 +754,8 @@ Section TermTypeConv.
       congruence.
     - intros.
       congruence.
+    - intros; congruence.
+    - intros; congruence.
     - intros; congruence.
     - intros; congruence.
     - intros; congruence.

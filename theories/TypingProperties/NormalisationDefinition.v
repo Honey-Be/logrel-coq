@@ -62,6 +62,16 @@ with dnf_tm : context -> term -> term -> Type :=
   dnorm_tm Γ A a ->
   dnorm_tm Γ B[a..] b ->
   dnf_tm Γ (tSigW gr A B) (tPairW gr A' B' a b)
+| termDeepList {Γ A} :
+    dnorm_tm Γ U A ->
+    dnf_tm Γ U (tList A)
+(** As for weak pairs, the annotations of [nil] and [cons] are not normalised. *)
+| termDeepNil {Γ A A'} :
+  dnf_tm Γ (tList A) (tNil A')
+| termDeepCons {Γ A A' hd tl} :
+  dnorm_tm Γ A hd ->
+  dnorm_tm Γ (tList A) tl ->
+  dnf_tm Γ (tList A) (tCons A' hd tl)
 | termDeepNeu {Γ m T P} :
   isPosType P ->
   dneu Γ T m ->
@@ -102,6 +112,12 @@ with dneu : context -> term -> term -> Type :=
   dnorm_ty (Γ,, tSigW gr A B) C ->
   dnorm_tm (Γ,, A,, B) (prodRecMotive gr A B C) u ->
   dneu Γ C[n..] (tProdRec r gr C n u)
+| neuDeepListElim {Γ gp gq gr A A'' P hn hc n} :
+  dneu_red Γ (tList A'') n ->
+  dnorm_ty (Γ,, tList A) P ->
+  dnorm_tm Γ P[(tNil A)..] hn ->
+  dnorm_tm Γ (elimConsHypTy gp gq gr A P) hc ->
+  dneu Γ P[n..] (tListElim gp gq gr A P hn hc n)
 
 with dneu_red : context -> term -> term -> Type :=
 | neuDeepRed {Γ n A A'} :
@@ -141,6 +157,9 @@ with dnf_ty : context -> term -> Type :=
   dnorm_ty Γ A ->
   dnorm_ty (Γ,,A) B ->
   dnf_ty Γ (tSigW gr A B)
+| typeDeepList {Γ A} :
+  dnorm_ty Γ A ->
+  dnf_ty Γ (tList A)
 | typeDeepNeu {Γ m T} :
   dneu Γ T m ->
   dnf_ty Γ m.
@@ -265,6 +284,13 @@ Proof.
     + rewrite wk_sigW; now eapply IHn.
     + rewrite wk_sigW; now eapply (IHC _ (wk_up (tSigW gr A B) ρ)).
     + rewrite <- wk_prodRecMotive; now eapply IHu.
+  - intros * ? IHn ? IHP ? IHhn ? IHhc **.
+    erewrite subst_ren_wk_up.
+    econstructor.
+    + now eapply IHn.
+    + now eapply (IHP _ (wk_up (tList A) ρ)).
+    + replace (P⟨upRen_term_term ρ⟩[(tNil A⟨ρ⟩)..]) with (P[(tNil A)..]⟨ρ⟩) by (now bsimpl). now eapply IHhn.
+    + rewrite <- (wk_up_ren_on _ _ ρ (tList A) P), <- wk_elimConsHypTy. now eapply IHhc.
   - econstructor ; eauto using credalg_wk.
     now apply whnf_ren.
     Unshelve.
