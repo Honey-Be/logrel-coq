@@ -313,11 +313,17 @@ Section Definitions.
           [ Γ ,, A |- B ≅ B' : U ] ->
           [ Γ |- tSigW gr A B ≅ tSigW gr A' B' : U ]
       | TermPairWCong {Γ gr A A' A'' B B' B'' a a' b b'} :
+          (* Weak pairs are compared through their Σ types: there is no context conversion
+             in the generic interface, so the logical relation can only record conversions
+             of closed-up Σ types (see [SigWPropEq]). *)
           [Γ |- A] ->
-          [Γ |- A ≅ A'] ->
-          [Γ |- A ≅ A''] ->
-          [Γ,, A |- B ≅ B'] ->
-          [Γ,, A |- B ≅ B''] ->
+          [Γ,, A |- B] ->
+          [Γ |- A'] ->
+          [Γ,, A' |- B'] ->
+          [Γ |- A''] ->
+          [Γ,, A'' |- B''] ->
+          [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ->
+          [Γ |- tSigW gr A B ≅ tSigW gr A'' B''] ->
           [Γ |- a ≅ a' : A] ->
           [Γ |- b ≅ b' : B[a..]] ->
           [Γ |- tPairW gr A' B' a b ≅ tPairW gr A'' B'' a' b' : tSigW gr A B]

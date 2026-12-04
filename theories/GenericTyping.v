@@ -453,8 +453,9 @@ Section GenericTyping.
     convtm_pairW {Γ gr A A' B B' a a' b b'} :
       [Γ |- A] ->
       [Γ,, A |- B] ->
-      [Γ |- A ≅ A'] ->
-      [Γ,, A |- B ≅ B'] ->
+      [Γ |- A'] ->
+      [Γ,, A' |- B'] ->
+      [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ->
       [Γ |- a ≅ a' : A] ->
       [Γ |- b ≅ b' : B[a..]] ->
       [Γ |- tPairW gr A B a b ≅ tPairW gr A' B' a' b' : tSigW gr A B] ;

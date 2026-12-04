@@ -303,11 +303,22 @@ Section TypingWk.
     - intros * ????? ih ** ; rewrite <- !wk_sigW.
       constructor; eauto.
       eapply ih; constructor; tea; constructor; eauto.
-    - intros * ? ihA ? ihA' ? ihA'' ? ihB ? ihB' ? iha ? ihb Δ ρ **.
+    - intros * _ ihA _ ihB _ ihA' _ ihB' _ ihA'' _ ihB'' _ ihc' _ ihc'' _ iha _ ihb Δ ρ HΔ.
       rewrite <- wk_sigW, <- !wk_pairW.
-      assert [|-[de] Δ,, A⟨ρ⟩] by now constructor.
-      constructor; eauto.
-      rewrite <- subst_ren_wk_up; now apply ihb.
+      assert [|-[de] Δ,, A⟨ρ⟩] by (constructor; tea; now eapply ihA).
+      assert [|-[de] Δ,, A'⟨ρ⟩] by (constructor; tea; now eapply ihA').
+      assert [|-[de] Δ,, A''⟨ρ⟩] by (constructor; tea; now eapply ihA'').
+      eapply TermPairWCong.
+      + now eapply ihA.
+      + now eapply (ihB _ (wk_up _ ρ)).
+      + now eapply ihA'.
+      + now eapply (ihB' _ (wk_up _ ρ)).
+      + now eapply ihA''.
+      + now eapply (ihB'' _ (wk_up _ ρ)).
+      + rewrite 2!wk_sigW; now eapply ihc'.
+      + rewrite 2!wk_sigW; now eapply ihc''.
+      + now eapply iha.
+      + rewrite <- subst_ren_wk_up; now apply ihb.
     - intros * _ ihA _ ihB _ ihC _ iht _ ihu Δ ρ HΔ.
       erewrite (subst_ren_wk_up (A := tSigW gr A B)).
       assert [|- Δ ,, A⟨ρ⟩] by (constructor; eauto).
@@ -634,7 +645,7 @@ Module WeakDeclarativeTypingProperties.
   - now econstructor.
   - now econstructor.
   - now econstructor.
-  - intros; eapply TermPairWCong; tea; now apply TypeRefl.
+  - intros; eapply TermPairWCong; tea; eapply TypeRefl; now econstructor.
   Qed.
 
   #[export, refine] Instance ConvNeuDeclProperties : ConvNeuProperties (ta := de) := {}.
