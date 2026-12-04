@@ -317,6 +317,44 @@ Proof.
     patch_rec_ret ; econstructor ; [now eapply IHb|..].
     now constructor.
 
+  - intros * ? [IHA_ty IHA_tm].
+    split.
+
+    + intros ? [Hconcl]%dup.
+      unfold graph.
+      simp _uconv uconv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+      eapply typeListCongAlg_prem0 in Hconcl.
+      patch_rec_ret ; econstructor ; [now eapply IHA_ty|..].
+      now constructor.
+
+    + intros * [(?&[->]& _)%termGen' (?&[->]& _)%termGen'].
+      unfold graph.
+      simp _uconv uconv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+      assert ([Γ |-[ de ] tList A : U] × [Γ |-[ de ] tList A' : U]) as Hpre0%termListCongAlg_prem0.
+      { split ; now econstructor. }
+      patch_rec_ret ; econstructor ; [now eapply IHA_tm|..].
+      now constructor.
+
+  - split_tm.
+    intros.
+    unfold graph.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+    econstructor.
+
+  - intros * ? [_ IHhd] ? [_ IHtl].
+    split_tm.
+    intros * [Hconcl%ConsCongUAlg_retype]%dup.
+    destruct Hconcl as [_ Hconcl].
+    unfold graph.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+
+    eapply dup in Hconcl as [Hconcl [Hpre0 []]%termConsCongAlg_prem0%dup].
+    econstructor ; [now eapply IHhd|..] ; cbn.
+    eapply implem_uconv_graph, uconv_sound_decl in IHhd as [_ Hpost0]; tea.
+    eapply termConsCongAlg_prem1 in Hpost0 ; eauto.
+    patch_rec_ret ; econstructor ; [now eapply IHtl|..].
+    now constructor.
+
   - intros * []%algo_uconv_wh IH.
     split.
 
@@ -422,6 +460,23 @@ Proof.
     eapply implem_uconv_graph, uconv_sound_decl in IHC as [[Hpos1]%dup _] ; tea.
     eapply neuProdRecCong_prem2 in Hpos1 as [Hpre2 []]%dup ; eauto.
     patch_rec_ret ; econstructor ; [now eapply IHu|..] ; cbn.
+    now constructor.
+
+  - intros * ? IH ? [IHP] ? [_ IHhn] ? [_ IHhc] ? [Hconcl]%dup.
+    unfold graph.
+    simp _uconv uconv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+    eapply neuListElimCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
+    econstructor ; [now eapply IH|..] ; cbn.
+    eapply implem_uconv_graph, uconv_sound_decl in IH as [? Hpost0] ; tea.
+    eapply ListElimCongUAlg_bridge in Hpost0 as (?&[? [Hpost0]%dup]); eauto.
+    eapply neuListElimCong_prem1 in Hpost0 as [Hpre1 []]%dup ; eauto.
+    econstructor ; [now eapply IHP|..] ; cbn.
+    eapply implem_uconv_graph, uconv_sound_decl in IHP as [[Hpos1]%dup _] ; tea.
+    eapply neuListElimCong_prem2 in Hpos1 as [Hpre2 []]%dup ; eauto.
+    econstructor ; [now eapply IHhn|..] ; cbn.
+    eapply implem_uconv_graph, uconv_sound_decl in IHhn as [_ Hpos2] ; tea.
+    eapply neuListElimCong_prem3 in Hpos2 as [Hpre3 []]%dup ; eauto.
+    patch_rec_ret ; econstructor ; [now eapply IHhc|..] ; cbn.
     now constructor.
 
 Qed.
