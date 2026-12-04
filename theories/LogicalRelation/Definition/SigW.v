@@ -86,3 +86,6 @@ Arguments SigWPropEq {_ _ _ _ _ _ _ _ _ _}.
 End SigWRedTmEq.
 
 Export SigWRedTmEq(SigWRedTmEq,Build_SigWRedTmEq, SigWPropEq, SigWPropEq_isPairW).
+
+(** [eapply] does not infer the pack of [pairWReq] from the goal; give it explicitly. *)
+Ltac pairw_req := match goal with |- SigWPropEq ?P _ _ => unshelve eapply (SigWRedTmEq.pairWReq (ΣA := P)) end.

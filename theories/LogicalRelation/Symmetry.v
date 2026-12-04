@@ -165,6 +165,43 @@ Section Symmetry.
     Proof. exists (LRSig' symΣ); intros; cbn; split; eapply symSigRedTmEq. Qed.
   End SymΣ.
 
+  Section SymΣw.
+    Context {Γ l A A'} (ΣA : [Γ ||-Σw<l> A ≅ A'])
+      (ihdom: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (PolyRed.shpRed ΣA ρ h))
+      (ihcod: forall (Δ : context) (a b : term) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ])
+        (ha : [PolyRed.shpRed ΣA ρ h | Δ ||- a ≅ b : _]), sym (PolyRed.posRed ΣA ρ h ha)).
+
+    Let symΣw := symParamRedTy ΣA ihdom ihcod.
+
+    Lemma symSigWPropEq {t u} : SigWPropEq ΣA t u <≈> SigWPropEq symΣw u t.
+    Proof.
+      pose proof (ParamRedTy.eq ΣA).
+      split.
+      - intros [?????????????????? r1 r2|].
+        * pairw_req; tea; cbn in *.
+          1: intros; now eapply ihdom.
+          1,2: etransitivity; [now symmetry|]; tea.
+          intros; (unshelve now eapply ihcod, irrLR); tea.
+        * constructor; eapply symNeNf, NeNf.conv_; tea.
+      - intros [?????????????????? r1 r2|].
+        * pairw_req; tea; cbn in *.
+          1: intros; now eapply ihdom.
+          1,2: etransitivity; tea.
+          intros; (unshelve now eapply ihcod, irrLR); tea.
+        * constructor; eapply symNeNf, NeNf.conv_; tea; now symmetry.
+    Qed.
+
+    Lemma symSigWRedTmEq {t u} : SigWRedTmEq ΣA t u <≈> SigWRedTmEq symΣw u t.
+    Proof.
+      split; intros [????? ?%symSigWPropEq]; econstructor; tea.
+      3,6: eapply convtm_conv; [now symmetry|]; eapply ParamRedTy.eq.
+      all: eapply redtmwf_conv; tea; eapply ParamRedTy.eq.
+    Qed.
+
+    Definition symLRΣw : sym (LRSigW' ΣA).
+    Proof. exists (LRSigW' symΣw); intros; cbn; split; eapply symSigWRedTmEq. Qed.
+  End SymΣw.
+
   Section SymId.
   Context {Γ l A B} (IA: [Γ ||-Id< l > A ≅ B]) (ihdom:  sym (IdRedTy.tyRed IA)).
 
@@ -254,6 +291,7 @@ Section Symmetry.
       + intro; cbn; split; intros []; econstructor; tea; now eapply symNeNf.
     - intros ΣA ihdom ihcod ih; eapply symLRΣ; intros; eauto.
     - intros IA ihdom ih; eapply symLRId; eauto.
+    - intros ΣA ihdom ihcod ih; eapply symLRΣw; intros; eauto.
   Qed.
 
 
