@@ -38,6 +38,8 @@ Proof.
     econstructor; tea; constructor; tea; now eapply red_redtywf_trans.
   - intros [] **; cbn in *; apply LRId'.
     econstructor; tea; now eapply red_redtywf_trans.
+  - intros [????? []] **; cbn in *; apply LRSigW'.
+    econstructor; tea; constructor; tea; now eapply red_redtywf_trans.
 Qed.
 
 Lemma redwfSubst {Γ A B B' l} :
@@ -109,6 +111,10 @@ Proof.
     4: tea.
     2: now eapply red_redtmwf_trans.
     all: cbn; eauto.
+  - intros * ?? * [] **; unshelve econstructor.
+    4: tea.
+    2: now eapply red_redtmwf_trans.
+    all: cbn; eauto.
 Qed.
 
 
@@ -164,6 +170,9 @@ Proof.
     all: tea.
   - intros [] _; cbn in *; apply LRId'; econstructor.
     1,2: eapply redtywf_refl; gtyping.
+    all: tea.
+  - intros [????? [] []] _ _; cbn in *; apply LRSigW'; econstructor.
+    1,2: econstructor; [eapply redtywf_refl|..]; tea; gtyping.
     all: tea.
 Qed.
 

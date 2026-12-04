@@ -241,6 +241,19 @@ Proof.
   all: now eapply convneu_conv.
 Qed.
 
+Lemma reflect_SigW {l Γ A B} (ΣA : [Γ ||-Σw<l> A ≅ B]) :
+  reflect (LRSigW' ΣA).
+Proof.
+  red; intros; pose proof (whredL_conv (LRSigW' ΣA)).
+  assert [Γ |- n : outTyL ΣA] by now eapply ty_conv.
+  assert [Γ |- n' : outTyL ΣA] by now eapply ty_conv.
+  econstructor.
+  1,2: eapply redtmwf_refl; tea; now eapply ty_conv.
+  2: do 2 constructor; tea.
+  1: eapply convtm_convneu ; [now constructor|..].
+  all: now eapply convneu_conv.
+Qed.
+
 Lemma reflectLR {l Γ A B} (RA : [Γ ||-<l> A ≅ B]) : reflect RA.
 Proof.
   indLR RA; intros.
@@ -251,6 +264,7 @@ Proof.
   - now apply reflect_Empty.
   - now apply reflect_Sig.
   - now apply reflect_Id.
+  - now apply reflect_SigW.
 Qed.
 
 Definition neuTerm {l Γ A B} (RA : [Γ ||-<l> A ≅ B]) {n} :=
