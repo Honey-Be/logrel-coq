@@ -92,6 +92,14 @@ Proof.
     cbn; patch_rec_ret; econstructor.
     1: exact ihy.
     now econstructor.
+  - intros * HA [IHA] HB [IHB] **; cbn in *.
+    unfold graph.
+    simp _conv conv_ty_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+    econstructor.
+    1: exact (IHA tt).
+    cbn; patch_rec_ret; econstructor.
+    1: exact (IHB tt).
+    now econstructor.
   - intros * ?? HM [IHM ?] **.
     unfold graph.
     simp _conv conv_ty_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
@@ -160,6 +168,17 @@ Proof.
     econstructor.
     1: exact ihhr.
     cbn; patch_rec_ret; econstructor.
+  - intros * ? [IHn ?] ? [IHC] ? [IHu] **.
+    unfold graph.
+    simp _conv conv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+    econstructor.
+    1: exact (IHn tt).
+    cbn ; rewrite grade_eqb_refl ; cbn.
+    econstructor.
+    1: exact (IHC tt).
+    econstructor.
+    1: exact IHu.
+    now econstructor.
   - intros * ? [IHm ?] **.
     unfold graph.
     simp _conv conv_ne_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
@@ -242,6 +261,22 @@ Proof.
     unfold graph.
     simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
     now econstructor.
+  - intros * ? [IHA] ? [IHB] **.
+    unfold graph.
+    simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+    econstructor.
+    1: exact IHA.
+    cbn; patch_rec_ret; econstructor.
+    1: exact IHB.
+    now constructor.
+  - intros * ? [IHa] ? [IHb] **.
+    unfold graph.
+    simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
+    econstructor.
+    1: exact IHa.
+    cbn; patch_rec_ret; econstructor.
+    1: exact IHb.
+    now constructor.
   - intros * ? [IHm ?] wP **.
     unfold graph.
     simp _conv conv_tm_red ; cbn ; rewrite ?grade_eqb_refl ; cbn.
@@ -292,6 +327,7 @@ all: try solve [case c ; constructor].
 - eapply (ne_view1_dest _ (eFst _)).
 - eapply (ne_view1_dest _ (eSnd _)).
 - eapply (ne_view1_dest _ (eIdElim _ _ _ _ _)).
+- eapply (ne_view1_dest _ (eProdRec _ _ _ _)).
 Defined.
 
 Lemma can_ty_view1_small T (c : ¬ isCanonical T) :
@@ -327,6 +363,7 @@ Proof.
     cbn; patch_rec_ret; econstructor.
     1: exact g.
     now econstructor.
+  - repeat match goal with | |- orec_graph (typing conv) _ _ => patch_rec_ret ; econstructor ; try eauto ; cbn end.
   - unshelve erewrite can_ty_view1_small ; tea.
     cbn.
     econstructor.
@@ -418,6 +455,28 @@ Proof.
     1: exact g1.
     econstructor.
     1: exact g0.
+    econstructor.
+    1: exact g.
+    now econstructor.
+  - econstructor.
+    1: exact (g0 tt whnf_tSort).
+    cbn; econstructor.
+    1: exact (g tt whnf_tSort).
+    cbn; econstructor.
+  - econstructor.
+    1: exact (g2 tt).
+    cbn; econstructor.
+    1: exact (g1 tt).
+    cbn; econstructor.
+    1: exact g0.
+    cbn; econstructor.
+    1: exact g.
+    cbn ; econstructor.
+  - econstructor.
+    1: exact (g1 tt whnf_tSigW).
+    cbn ; rewrite grade_eqb_refl ; cbn.
+    econstructor.
+    1: exact (g0 tt).
     econstructor.
     1: exact g.
     now econstructor.
