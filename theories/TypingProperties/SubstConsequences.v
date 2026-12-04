@@ -260,10 +260,10 @@ Section ElimSuccHyp.
 
   Context `{!TypingSubst de}.
 
-  Lemma elimSuccHypTy_ty Γ P :
+  Lemma elimSuccHypTy_ty {gp gq} Γ P :
     [|- Γ] ->
     [Γ,, tNat |- P] ->
-    [Γ |-[ de ] elimSuccHypTy P].
+    [Γ |-[ de ] elimSuccHypTy gp gq P].
   Proof.
     intros HΓ HP.
     unfold elimSuccHypTy.
@@ -287,11 +287,11 @@ Section ElimSuccHyp.
       reflexivity.
   Qed.
 
-  Lemma elimSuccHypTy_conv Γ P P' :
+  Lemma elimSuccHypTy_conv {gp gq} Γ P P' :
     [|- Γ] ->
     [Γ,, tNat |- P] ->
     [Γ,, tNat |- P ≅ P' ] ->
-    [Γ |- elimSuccHypTy P ≅ elimSuccHypTy P'].
+    [Γ |- elimSuccHypTy gp gq P ≅ elimSuccHypTy gp gq P'].
   Proof.
     intros.
     unfold elimSuccHypTy.
@@ -454,7 +454,7 @@ Section Boundary.
       + symmetry.
         econstructor ; eauto.
         now econstructor.
-    - intros * ? ? ; split ; eauto.
+    - intros * ?? ; split ; eauto.
       econstructor.
       1: now eapply prod_ty_inv.
       eapply typing_eta ; tea.
@@ -480,7 +480,7 @@ Section Boundary.
       1,5: now eapply ty_natElim.
       2: tea.
       1: now eapply typing_subst1.
-      replace (arr _ _) with (arr P P[tSucc (tRel 0)]⇑)[n..] by now bsimpl.
+      replace (arr _ _ _) with (arr gq P P[tSucc (tRel 0)]⇑)[n..] by now bsimpl.
       eapply ty_app; tea.
     - intros * ? [] ? []; split.
       + now eapply typing_subst1.
@@ -489,7 +489,7 @@ Section Boundary.
         assert [Γ |-[de] tEmpty ≅ tEmpty] by now constructor.
         1: eapply ty_emptyElim; tea; eapply ty_conv; tea. 
         * symmetry; now eapply typing_subst1.
-    - intros * ??? [] ? []; split; tea.
+    - intros * ??? [] ? [] ; split; tea.
       1: gen_typing.
       constructor; tea.
       eapply _stability1.
@@ -533,8 +533,8 @@ Section Boundary.
       1: now eapply TermFstCong.
       econstructor; now eapply sig_ty_inv.
     - intros * ? _ ? _ ????.
-      assert [Γ |- tFst (tPair A B a b) : A] by now do 2 econstructor.
-      assert [Γ |- tFst (tPair A B a b) ≅ a : A] by now econstructor.
+      assert [Γ |- tFst (tPair gr A B a b) : A] by now do 2 econstructor.
+      assert [Γ |- tFst (tPair gr A B a b) ≅ a : A] by now econstructor.
       split.
       + eapply typing_subst1; tea.
       + now do 2 econstructor.
@@ -831,9 +831,9 @@ Section TypingStronger.
     boundary.
   Qed.
 
-  Lemma typing_eta' (Γ : context) A B f :
-    [Γ |- f : tProd A B] ->
-    [Γ,, A |- eta_expand f : B].
+  Lemma typing_eta' {gr} (Γ : context) A B f :
+    [Γ |- f : tProd gr A B] ->
+    [Γ,, A |- eta_expand gr f : B].
   Proof.
     intros Hf.
     eapply typing_eta ; tea.
