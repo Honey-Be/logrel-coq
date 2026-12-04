@@ -247,6 +247,39 @@ Section ConvPosNormalising.
           all: now constructor.
       + replace (t1[t2..]⟨ρ⟩) with (t1⟨upRen_term_term ρ⟩[(t2⟨ρ⟩)..]) by now bsimpl.
         eapply TypeRefl; eapply typing_subst1; [now eapply boundary_neu_conv_l| exact hCΣ].
+    - destruct t ; cbn in * ; try solve [congruence].
+      destruct u ; cbn in * ; try solve [congruence].
+      inversion Heqt' ; subst ; clear Heqt'.
+      inversion Hequ' ; subst ; clear Hequ'.
+      edestruct IHHconv as (T&Hne&(A1&[red hA1])%red_compl_list_r) ; tea.
+      1-2: reflexivity.
+      eapply redty_sound, credalg_str in red as (T'&e&?).
+      destruct T' ; cbn in * ; try solve [congruence].
+      inversion e ; subst ; clear e.
+      assert [Γ |- t1⟨ρ⟩] by boundary.
+      assert (hT1Δ : [Δ |- t1]) by now eapply ty_str.
+      assert [|- Δ,, tList t1] by (constructor; tea; now constructor).
+      eexists ; split.
+      1: eapply neuConvListElim.
+      + now eapply ty_conv_str.
+      + unshelve eapply ty_conv_str.
+        2: eapply wk_up.
+        2: now rewrite !wk_up_ren_on.
+        assumption.
+      + eapply tm_conv_str ; tea.
+        now unshelve erewrite subst_ren_wk_up, wk_up_ren_on.
+      + eapply tm_conv_str ; tea.
+        now unshelve erewrite wk_elimConsHypTy, wk_up_ren_on.
+      + eapply neuConvConv; [exact Hne|].
+        eapply TypeTrans.
+        1: eapply subject_reduction_type; tea; boundary.
+        eapply TypeListCong.
+        now eapply ty_conv_str.
+      + unshelve erewrite subst_ren_wk_up, wk_up_ren_on ; [easy|..].
+        constructor.
+        eapply typing_subst1.
+        1: now eapply boundary_neu_conv_l.
+        boundary.
     - edestruct IHHconv as (?&[]); tea.
       eexists ; split ; tea.
       now etransitivity.
@@ -319,6 +352,7 @@ Section Consistency.
     - intros [? [[? [? []]]]]%termGen'; eauto.
     - intros [? [[?]]]%termGen'; eauto.
     - intros [? [[? [? [? ? ? ? ht ?]]] ?]]%termGen'; eauto.
+    - intros [? [[? ? ? ? ? hl] ?]]%termGen'; eauto.
   Qed.
 
   Lemma wty_norm {Γ t A} : [Γ |- t : A] ->

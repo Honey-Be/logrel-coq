@@ -357,6 +357,56 @@ Section TypeConstructors.
     exact Hty.
   Qed.
 
+  Corollary conv_list_l Γ A T :
+    isType T ->
+    [Γ |- tList A ≅ T] ->
+    ∑ A', T = tList A' × [Γ |- A ≅ A'].
+  Proof.
+    unshelve eintros nfT [? Hconv%ty_conv_inj]%dup.
+    1-2: now gen_typing.
+    destruct nfT; cbn in Hconv; try easy.
+    all: eauto.
+  Qed.
+
+  Corollary red_compl_list_l Γ A T :
+    [Γ |- tList A ≅ T] ->
+    ∑ A', [Γ |- T ⤳* tList A'] × [Γ |- A ≅ A'].
+  Proof.
+    intros [? [T' [? nfT]]%red_ty_complete_l]%dup.
+    2: now gen_typing.
+    assert [Γ |- tList A ≅ T'] as Hconv by
+      (etransitivity ; [eassumption|now eapply RedConvTyC]).
+    unshelve eapply ty_conv_inj in Hconv.
+    1-2: now gen_typing.
+    destruct nfT; cbn in Hconv; try easy.
+    all: eexists; split; eassumption.
+  Qed.
+
+  Corollary conv_list_r Γ A T :
+    isType T ->
+    [Γ |- T ≅ tList A] ->
+    ∑ A', T = tList A' × [Γ |- A' ≅ A].
+  Proof.
+    unshelve eintros nfT [? Hconv%ty_conv_inj]%dup.
+    1-2: now gen_typing.
+    destruct nfT; cbn in Hconv; try easy.
+    all: eauto.
+  Qed.
+
+  Corollary red_compl_list_r Γ A T :
+    [Γ |- T ≅ tList A] ->
+    ∑ A', [Γ |- T ⤳* tList A'] × [Γ |- A' ≅ A].
+  Proof.
+    intros [? [T' [? nfT]]%red_ty_complete_r]%dup.
+    2: now gen_typing.
+    assert [Γ |- T' ≅ tList A] as Hconv by
+      (etransitivity ; [now eapply TypeSym, RedConvTyC|eassumption]).
+    unshelve eapply ty_conv_inj in Hconv.
+    1-2: now gen_typing.
+    destruct nfT; cbn in Hconv; try easy.
+    all: eexists; split; eassumption.
+  Qed.
+
   Corollary id_ty_inj {Γ A A' x x' y y'} :
     [Γ |- tId A x y ≅ tId A' x' y'] ->
     [× [Γ |- A ≅ A'], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]].
