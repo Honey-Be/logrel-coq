@@ -18,7 +18,8 @@
       both components at once;
     - [prodrec^r_p C n u]: [u] binds the first component at grade [r·p] and the second
       at [r], and the scrutinee is charged [r] times ([r·γ + δ]).  As in the earlier
-      development (and G4 without erased matches), [r] must lie outside E;
+      development (and G4 without erased matches), [r] must lie outside E, and [r] must
+      be allowed ([prA], G4's [Prodrec-allowed]);
     - type annotations ([λ]'s domain, [pair]'s types, motives) are not counted;
     - subsumption: a usage may be replaced by a smaller one.
 
@@ -92,6 +93,9 @@ Arguments vle {R}.
 Section Usage.
   Variable R : Modality.
   Variable decode : grade -> M R.
+  (** Which grades [prodrec] may carry (G4's [Prodrec-allowed]).  Erasure allows any;
+      the counting theorem needs [PRgood] for the allowed ones ([CountFund.v]). *)
+  Variable prA : grade -> Prop.
 
   Local Notation M := (M R).
   Local Notation uvec := (uvec R).
@@ -128,7 +132,7 @@ Section Usage.
   | u_sigW gr d e A B : usage d A -> usage e B -> usage (vadd d (vtl e)) (tSigW gr A B)
   | u_pairW gr g d A B a b : usage g a -> usage d b ->
       usage (vadd (vmul (decode gr) g) d) (tPairW gr A B a b)
-  | u_prodrec r gr g d C n u : inE R (decode r) = false -> usage g n ->
+  | u_prodrec r gr g d C n u : prA r -> inE R (decode r) = false -> usage g n ->
       usage (scons (decode r) (scons (decode r ⊙ decode gr) d)) u ->
       usage (vadd (vmul (decode r) g) d) (tProdRec r gr C n u).
 
@@ -241,11 +245,11 @@ Section Usage.
   Qed.
 
   Lemma gen_prodrec γ r gr C n u : usage γ (tProdRec r gr C n u) ->
-    exists g d, vle γ (vadd (vmul (decode r) g) d) /\ inE R (decode r) = false /\
+    exists g d, vle γ (vadd (vmul (decode r) g) d) /\ prA r /\ inE R (decode r) = false /\
       usage g n /\ usage (scons (decode r) (scons (decode r ⊙ decode gr) d)) u.
   Proof.
     intros H; remember (tProdRec r gr C n u) as T eqn:E; induction H; inversion E; subst.
-    - destruct (IHusage eq_refl) as (g' & d' & ? & ? & ? & ?).
+    - destruct (IHusage eq_refl) as (g' & d' & ? & ? & ? & ? & ?).
       exists g', d'; split; eauto using vle_trans.
     - exists g, d; split; [apply vle_refl|auto].
   Qed.
@@ -333,7 +337,7 @@ Section Usage.
       destruct (ι y); cbn; [reflexivity|]. now rewrite add_0_l.
     - eapply usage_eq; [apply u_pairW; [apply (IHusage1 ρ ι Hρ)|apply (IHusage2 ρ ι Hρ)]|].
       intros y; push_case ι y.
-    - eapply usage_eq; [eapply (u_prodrec _ _ _ (push ι d)); [assumption|apply (IHusage1 ρ ι Hρ)|]|].
+    - eapply usage_eq; [eapply (u_prodrec _ _ _ (push ι d)); [assumption|assumption|apply (IHusage1 ρ ι Hρ)|]|].
       + eapply usage_eq; [apply (IHusage2 _ _ (RenInv_up _ _ (RenInv_up _ _ Hρ)))|].
         intros [|[|y]]; unfold push; cbn; [reflexivity|reflexivity|]. now destruct (ι y).
       + intros y; push_case ι y.
@@ -512,7 +516,7 @@ Section Usage.
     - eapply usage_eq; [apply u_pairW; [apply (IHusage1 kk aa dd Ha)|apply (IHusage2 kk aa dd Ha)]|].
       intros y. rewrite tgt_add. unfold vadd. now rewrite tgt_mul.
     - rewrite (ext_term _ _ (up2_sk kk aa)).
-      eapply usage_eq; [eapply (u_prodrec _ _ _ (tgt kk d dd)); [assumption|apply (IHusage1 kk aa dd Ha)|]|].
+      eapply usage_eq; [eapply (u_prodrec _ _ _ (tgt kk d dd)); [assumption|assumption|apply (IHusage1 kk aa dd Ha)|]|].
       + eapply usage_eq; [apply (IHusage2 (S (S kk)) aa dd Ha)|].
         intros y. rewrite tgt_scons. destruct y as [|y]; cbn; [reflexivity|]. now rewrite tgt_scons.
       + intros y. rewrite tgt_add. unfold vadd. now rewrite tgt_mul.

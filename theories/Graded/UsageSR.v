@@ -19,8 +19,9 @@ Import DeclarativeTypingData DeclarativeTypingProperties.
 Section UsageSR.
   Variable R : Modality.
   Variable decode : grade -> M R.
+  Variable prA : grade -> Prop.
 
-  Local Notation usage := (usage R decode).
+  Local Notation usage := (usage R decode prA).
 
   Lemma vle_le g d x : vle g d -> Modality.le R (g x) (d x).
   Proof. intros H; apply H. Qed.
@@ -97,12 +98,12 @@ Section UsageSR.
       eapply u_sub; [eapply u_idelim; [exact Hr|eapply IHHred; [exact He|exact Hd]]|exact Hle].
     - (* prodrec, scrutinee *)
       apply termGen' in Hty as (?&(?&?&[-> ? ? ? Hn ?])&_).
-      apply gen_prodrec in Hu as (g & d & Hle & Hr & Hg & Hd).
-      eapply u_sub; [eapply u_prodrec; [exact Hr|eapply IHHred; [exact Hn|exact Hg]|exact Hd]|exact Hle].
+      apply gen_prodrec in Hu as (g & d & Hle & Hpr & Hr & Hg & Hd).
+      eapply u_sub; [eapply u_prodrec; [exact Hpr|exact Hr|eapply IHHred; [exact Hn|exact Hg]|exact Hd]|exact Hle].
     - (* prodrec of a weak pair *)
       apply termGen' in Hty as (?&(?&?&[-> ? ? ? Hp ?])&_).
       pose proof (pairW_ty_grade _ _ _ _ _ _ _ Hp) as ->.
-      apply gen_prodrec in Hu as (g & d & Hle & Hr & Hg & Hd).
+      apply gen_prodrec in Hu as (g & d & Hle & Hpr & Hr & Hg & Hd).
       apply gen_pairW in Hg as (ga & gb & Hle' & Ha & Hb).
       eapply u_sub; [eapply usage_subst2; [exact Hd|exact Ha|exact Hb]|].
       intros x. eapply le_trans; [apply Hle|]. unfold vadd, vmul.

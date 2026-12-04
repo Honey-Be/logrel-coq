@@ -38,7 +38,13 @@ Section NE.
   Proof. intros H. destruct (inE R (nr R p r z s n)) eqn:E; auto. apply inE_nr in E as (_ & E & _). congruence. Qed.
   Lemma nE_nr_n p r z s n : inE R n = false -> inE R (nr R p r z s n) = false.
   Proof. intros H. destruct (inE R (nr R p r z s n)) eqn:E; auto. apply inE_nr in E as (_ & _ & E). congruence. Qed.
+  Lemma nE_mul_r p q : inE R (mul R p q) = false -> inE R q = false.
+  Proof. intros H. destruct (inE R q) eqn:E; [|reflexivity]. now rewrite (inE_mul_l R p q E) in H. Qed.
 End NE.
+
+Lemma prodRecMotive_scons2' gr A B C a b σ :
+  (prodRecMotive gr A B C)[b .: (a .: σ)] = C[(tPairW gr A[σ] B[up_term_term σ] a b) .: σ].
+Proof. unfold prodRecMotive, pairWVars; now asimpl. Qed.
 
 Section Fund.
   Variable R : Modality.
@@ -205,15 +211,9 @@ Section Fund.
     replace (x⟨↑⟩[y..]) with x by (now bsimpl). exact Her.
   Qed.
 
-  Lemma prodRecMotive_scons2' gr A B C a b σ :
-    (prodRecMotive gr A B C)[b .: (a .: σ)] = C[(tPairW gr A[σ] B[up_term_term σ] a b) .: σ].
-  Proof. unfold prodRecMotive, pairWVars; now asimpl. Qed.
-
-  Lemma nE_mul_r p q : inE R (mul R p q) = false -> inE R q = false.
-  Proof. intros H. destruct (inE R q) eqn:E; [|reflexivity]. now rewrite (inE_mul_l R p q E) in H. Qed.
-
   (** ** The fundamental lemma *)
-  Theorem fundamental Γ t A : [Γ |-[de] t : A] -> forall γ, usage γ t -> Valid Γ γ t A.
+  Theorem fundamental (prA : grade -> Prop) Γ t A :
+    [Γ |-[de] t : A] -> forall γ, usage prA γ t -> Valid Γ γ t A.
   Proof.
     induction 1; intros γ Hu σ σ' Hσ Hg PP HP.
     - (* var *)
@@ -406,7 +406,7 @@ Section Fund.
         eapply good_mono; [|exact Hg]. intros z Hz.
         eapply nE_le; [apply Hle|]. apply nE_add_l. now apply nE_mul.
     - (* prodrec: the scrutinee is related at Σʷ, so it reduces to a weak pair *)
-      apply gen_prodrec in Hu as (g & d & Hle & Hr & Hgn & Hdu).
+      apply gen_prodrec in Hu as (g & d & Hle & _ & Hr & Hgn & Hdu).
       match goal with HC : WfTypeDecl (Γ,, tSigW gr A B) C |- _ => rename HC into HCΓ end.
       assert (Hall : [Δ |-[de] (tProdRec r gr C t u)[σ] : C[t..][σ]])
         by (eapply (tm_subst_eq Γ); [eapply wfTermProdRec; eassumption|eassumption|reflexivity]).
@@ -482,6 +482,7 @@ Qed.
 Section Soundness.
   Variable R : Modality.
   Variable decode : grade -> M R.
+  Variable prA : grade -> Prop.
 
   (** Open terms: if every variable of [Γ] has an erased grade, a term of type ℕ
       evaluates to a numeral, and its erasure, with [terased] for every free variable,
@@ -489,7 +490,7 @@ Section Soundness.
       eliminator counts its scrutinee, so a variable of type [Empty] (or [Id]) that is
       eliminated cannot have an erased grade. *)
   Theorem erasure_sound_open Γ γ t :
-    [Γ |-[de] t : tNat] -> usage R decode γ t -> (forall x, inE R (γ x) = true) ->
+    [Γ |-[de] t : tNat] -> usage R decode prA γ t -> (forall x, inE R (γ x) = true) ->
     exists k, sevaln t k /\ tevaln (tsubst (fun _ => terased) (ext R decode t)) k.
   Proof.
     intros Ht Hu HE.
@@ -497,7 +498,7 @@ Section Soundness.
     apply rnat_evaln.
     enough (H : RNat t[tRel] (tsubst (fun _ => terased) (ext R decode t)))
       by (now rewrite instId'_term in H).
-    eapply (fundamental R decode Γ wfΓ Γ t tNat Ht γ Hu tRel (fun _ => terased)).
+    eapply (fundamental R decode Γ wfΓ prA Γ t tNat Ht γ Hu tRel (fun _ => terased)).
     - now apply id_subst.
     - intros x A _ Hx. rewrite HE in Hx. discriminate.
     - constructor.
@@ -505,14 +506,14 @@ Section Soundness.
 
   (** Closed terms: the erasure itself evaluates to the same numeral. *)
   Theorem erasure_sound_closed γ t :
-    [ε |-[de] t : tNat] -> usage R decode γ t ->
+    [ε |-[de] t : tNat] -> usage R decode prA γ t ->
     exists k, sevaln t k /\ tevaln (ext R decode t) k.
   Proof.
     intros Ht Hu.
     apply rnat_evaln.
     enough (H : RNat t[tRel] (tsubst tvar (ext R decode t)))
       by (now rewrite instId'_term, tsubst_tvar in H).
-    eapply (fundamental R decode ε (wfc_nil) ε t tNat Ht γ Hu tRel tvar).
+    eapply (fundamental R decode ε (wfc_nil) prA ε t tNat Ht γ Hu tRel tvar).
     - constructor.
     - intros x A Hin. inversion Hin.
     - constructor.

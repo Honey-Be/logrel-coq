@@ -142,6 +142,34 @@ Section CFund.
     eapply le_trans; [apply mul_mono_r, Hp|]. rewrite mul_1_l. apply le_refl.
   Qed.
 
+  Lemma bud_pairW n γ p g d gs : vle γ (vadd (vmul p g) d) ->
+    sub (sumv n γ gs) (vadd (embt nil) (vadd (vmul p (sumv n g gs)) (sumv n d gs))).
+  Proof.
+    intros H l. apply ub_le.
+    change (vadd (embt nil) (vadd (vmul p (sumv n g gs)) (sumv n d gs)) l)
+      with (add R (embt nil l) (add R (mul R p (sumv n g gs l)) (sumv n d gs l))).
+    rewrite embt_nil, (add_0_l R), <- sumv_mul, <- sumv_add. apply sumv_le, H.
+  Qed.
+
+  (** [prodrec r]: the scrutinee's budget is paid [r] times; [PRgood r] turns [r] times
+      its trace into the trace. *)
+  Lemma bud_prodrec n γ r p g d ga gb gs tr : PRgood r -> vle γ (vadd (vmul r g) d) ->
+    sub (sumv n g gs) (vadd (embt tr) (vadd (vmul p ga) gb)) ->
+    sub (sumv n γ gs)
+      (vadd (embt tr) (sumv (S (S n)) (scons r (scons (mul R r p) d)) (scons gb (scons ga gs)))).
+  Proof.
+    intros Hr Hle Hg l.
+    change (ub (sumv n γ gs l) (add R (embt tr l)
+      (add R (mul R r (gb l)) (add R (mul R (mul R r p) (ga l)) (sumv n d gs l))))).
+    eapply (ub_trans R CL); [apply ub_le, sumv_le, Hle|].
+    rewrite sumv_add, sumv_mul.
+    eapply (ub_trans R CL); [apply (ub_add_r R CL), ub_mul, Hg|].
+    change (vadd (embt tr) (vadd (vmul p ga) gb) l) with (add R (embt tr l) (add R (mul R p (ga l)) (gb l))).
+    rewrite (mul_add_l R).
+    eapply (ub_trans R CL); [apply (ub_add_r R CL), (ub_add_r R CL), Hr|].
+    apply ub_eq. rewrite (mul_add_l R), (mul_assoc R), !(add_assoc R). f_equal. apply add_swap.
+  Qed.
+
   (** ** Substitutions *)
   Definition CGood (Γ : context) (γ : nat -> M R) (σ : nat -> term) (s : nat -> ttm) (gs : nat -> lv) : Prop :=
     forall x A, in_ctx Γ x A -> inE R (γ x) = false ->
@@ -238,7 +266,10 @@ Section CFund.
   Qed.
 
   (** ** The fundamental lemma *)
-  Theorem cfundamental Γ t A : [Γ |-[de] t : A] -> forall γ, usage γ t -> CValid Γ γ t A.
+  (** The grades [prodrec] may carry ([prA]) must charge the scrutinee enough ([PRgood]). *)
+  Theorem cfundamental (prA : grade -> Prop)
+    (HPR : forall r, prA r -> inE R (decode r) = false -> PRgood (decode r)) Γ t A :
+    [Γ |-[de] t : A] -> forall γ, usage prA γ t -> CValid Γ γ t A.
   Proof.
     induction 1; intros γ Hu σ s gs Hσ Hg PP HP.
     - (* var *)
@@ -422,6 +453,87 @@ Section CFund.
       + replace (P[tRefl A x .: x..][σ]) with
           (P[up_term_term (up_term_term σ)][tRefl A[σ] x[σ] .: x[σ]..]) by (now bsimpl).
         eapply C_conv; [exact HP|exact Hc].
+    - (* Σʷ code *)
+      apply C_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* weak pair: already a value; the budget pays [p] times the first component *)
+      apply gen_pairW in Hu as (g & d & Hle & Ha & Hb).
+      assert (Hall : [Δ |-[de] (tPairW gr A B a b)[σ] : (tSigW gr A B)[σ]])
+        by (tysubst ltac:(now econstructor)).
+      cbn in Hall, HP |- *. rewrite tsubst_arg.
+      pose proof Hall as Hall'.
+      apply termGen' in Hall' as (? & [_ HA' HB' Ha' Hb'] & _).
+      apply cinterp_sigW_inv in HP as (PA & PF & HA & Htot & Hfam & HP). apply HP.
+      destruct (Htot _ Ha') as [PB HPB].
+      exists gr, A[σ], B[up_term_term σ], a[σ], b[σ], (arg gr (tsubst s (ext a))),
+        (tsubst s (ext b)), nil, (sumv (length Γ) g gs), (sumv (length Γ) d gs), PB.
+      split; [constructor; reflexivity|].
+      split; [apply cs_refl|split; [exact HPB|split; [|split]]].
+      + pose proof (Hfam _ _ Ha' HPB) as HB.
+        eapply IHTypingDecl2; [exact Hb|exact Hσ| |].
+        2:{ replace (B[a..][σ]) with (B[up_term_term σ][a[σ]..]) by (now bsimpl). exact HB. }
+        eapply cgood_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_r.
+      + intros Hp. rewrite arg_nE by exact Hp.
+        eapply IHTypingDecl1; [exact Ha|exact Hσ| |exact HA].
+        eapply cgood_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. apply nE_add_l. now apply nE_mul.
+      + apply (bud_pairW _ _ _ _ _ _ Hle).
+    - (* prodrec: the scrutinee is forced once, to a pair; [PRgood r] pays for it *)
+      apply gen_prodrec in Hu as (g & d & Hle & Hpr & Hr & Hgn & Hdu).
+      match goal with HC : WfTypeDecl (Γ,, tSigW gr A B) C |- _ => rename HC into HCΓ end.
+      assert (Hall : [Δ |-[de] (tProdRec r gr C t u)[σ] : C[t..][σ]])
+        by (eapply (tm_subst_eq' Γ); [eapply wfTermProdRec; eassumption|eassumption|reflexivity]).
+      assert (Ht' : [Δ |-[de] t[σ] : (tSigW gr A B)[σ]]) by (tysubst eassumption).
+      destruct (C_total (tSigW gr A B)[σ]) as [PS HPS]; [boundary|].
+      assert (Hgd : CGood Γ d σ s gs).
+      { eapply cgood_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_r. }
+      pose proof (IHTypingDecl1 g Hgn σ s gs Hσ) as IHn.
+      specialize (IHn ltac:(eapply cgood_mono; [|exact Hg]; intros z Hz;
+        eapply nE_le; [apply Hle|]; apply nE_add_l; now apply nE_mul) PS HPS).
+      cbn in HPS, Ht'. apply cinterp_sigW_inv in HPS as (PA & PF & HA & Htot & Hfam & Hiff).
+      apply Hiff in IHn as (g' & A' & B' & a & b & va & vb & tr & ga & gb & PB & [Hred] & Hv & HPB & Hb & Ha & Hgb).
+      assert (Hpair : [Δ |-[de] tPairW g' A' B' a b : tSigW gr A[σ] B[up_term_term σ]])
+        by (eapply subject_reduction_raw; eassumption).
+      pose proof (pairW_ty_grade _ _ _ _ _ _ _ Hpair) as ->.
+      destruct (pairW_tm_inv _ _ _ _ _ _ _ _ _ Hpair) as [Hta Htb].
+      assert (Hpc : [Δ |-[de] t[σ] ≅ tPairW gr A[σ] B[up_term_term σ] a b : tSigW gr A[σ] B[up_term_term σ]]).
+      { eapply TermTrans; [now eapply tm_conv_red|].
+        pose proof Hpair as (? & [-> HA1 HB1 Ha1 Hb1] & Hc1)%termGen'.
+        assert [Δ |-[de] tSigW gr A[σ] B[up_term_term σ]] as [HA2 HB2]%sigW_ty_inv by boundary.
+        eapply TermConv; [eapply pairW_annot_conv; eassumption|exact Hc1]. }
+      assert (Hc : [Δ |-[de] C[(tPairW gr A[σ] B[up_term_term σ] a b) .: σ] ≅ C[t[σ] .: σ]]).
+      { eapply (ty_conv_subst (Γ := Γ,, tSigW gr A B)); [exact wfΔ| |now eapply TypeRefl].
+        econstructor; [exact (subst_refl _ _ _ Hσ)|]. cbn.
+        rewrite subst_shift_scons. now eapply TermSym. }
+      replace (C[t..][σ]) with (C[t[σ] .: σ]) in HP, Hall by (now asimpl).
+      cbn in Hall |- *.
+      assert (Hred2 : [tProdRec r gr C[up_term_term σ] t[σ] u[up_term_term (up_term_term σ)] ⤳* u[b .: (a .: σ)]]).
+      { etransitivity; [exact (redalg_prodRec Hred)|]. apply redalg_one_step.
+        replace (u[b .: (a .: σ)]) with (u[up_term_term (up_term_term σ)][b .: a..]) by (now asimpl).
+        constructor. }
+      assert (Hbody : [Δ |-[de] u[b .: (a .: σ)] : C[t[σ] .: σ]])
+        by (eapply subject_reduction_raw; eassumption).
+      assert (Htb' : [Δ |-[de] b : B[a .: σ]])
+        by (replace (B[a .: σ]) with (B[up_term_term σ][a..]) by (now asimpl); exact Htb).
+      assert (HB : I B[a .: σ] PB)
+        by (replace (B[a .: σ]) with (B[up_term_term σ][a..]) by (now asimpl); now apply Hfam).
+      eapply C_exp with (t' := u[b .: (a .: σ)]); [exact HP|exact Hall|exact Hred2|].
+      eapply C_back with (v' := tsubst (tcons vb (tcons va s)) (ext u)) (tr := tr)
+        (g' := sumv (length ((Γ,, A),, B)) (scons (decode r) (scons (mul R (decode r) (decode gr)) d))
+                 (scons gb (scons ga gs)));
+        [exact HP|exact Hbody|..].
+      { eapply csteps_snoc; [exact (csteps_pr _ _ _ _ _ Hv)|].
+        rewrite <- tbeta2. apply c_prP. }
+      { pose proof (IHTypingDecl2 _ Hdu (b .: (a .: σ)) (tcons vb (tcons va s)) (scons gb (scons ga gs))) as IHu.
+        unfold CValid in IHu. apply IHu.
+        - apply (ws_cons R decode Δ); [apply (ws_cons R decode Δ); [exact Hσ|exact Hta]|]. exact Htb'.
+        - eapply cgood_cons; [eapply cgood_cons; [exact Hgd|exact HA|exact Hta|]| |exact Htb'|].
+          + intros Hp. apply Ha. eapply nE_mul_r; exact Hp.
+          + exact HB.
+          + intros _. exact Hb.
+        - rewrite prodRecMotive_scons2'. eapply C_conv; [exact HP|now eapply TypeSym]. }
+      cbn [length]. eapply bud_prodrec; [now apply HPR|exact Hle|exact Hgb].
     - (* conversion *)
       eapply IHTypingDecl; [exact Hu|exact Hσ|exact Hg|].
       eapply C_conv; [exact HP|]. eapply TypeSym.
@@ -457,14 +569,16 @@ Section CFund.
   Qed.
 
   (** Quantitative soundness over [Δ], with labels for the variables of [Γ]. *)
-  Lemma count_sound_gen Γ γ t σ : [Γ |-[de] t : tNat] -> usage γ t -> [Δ |-[de]s σ : Γ] ->
+  Lemma count_sound_gen (prA : grade -> Prop)
+    (HPR : forall r, prA r -> inE R (decode r) = false -> PRgood (decode r))
+    Γ γ t σ : [Γ |-[de] t : tNat] -> usage prA γ t -> [Δ |-[de]s σ : Γ] ->
     CGood Γ γ σ tvar (fun y => @unitv R y) ->
     exists k tr, sevaln t[σ] k /\ cevaln ρ (ext t) k tr /\
       forall x, x < length Γ -> ub (γ x) (emb1 (cnt tr x)).
   Proof.
     intros Ht Hu Hσ Hg.
     destruct (C_total tNat) as [P HP]; [now constructor|].
-    pose proof (cfundamental Γ t tNat Ht γ Hu σ tvar _ Hσ Hg P HP) as H.
+    pose proof (cfundamental prA HPR Γ t tNat Ht γ Hu σ tvar _ Hσ Hg P HP) as H.
     rewrite tsubst_tvar in H. cbn in HP.
     apply (cinterp_nat_inv R decode Δ ρ true _ _ HP) in H.
     destruct (natc_eval _ _ _ H) as (k & tr & Hs & Hc & Hb).
@@ -478,6 +592,8 @@ Section CountSound.
   Variable R : Modality.
   Hypothesis CL : CountLaws R.
   Variable decode : grade -> M R.
+  Variable prA : grade -> Prop.
+  Hypothesis HPR : forall r, prA r -> inE R (decode r) = false -> PRgood (decode r).
 
   (** Quantitative soundness.  [t : ℕ] in [Γ] with usage [γ]; [σ] closes [Γ], and every
       [σ x] has some usage.  The free variables of [ext t] are labels: [c_var x] looks
@@ -487,18 +603,18 @@ Section CountSound.
       to an element of [E]: [γ x ≤ cnt tr x + e] with [e ∈ E].  Read with an interval
       instance this gives lower and upper bounds (stage R5c). *)
   Theorem count_sound Γ γ t σ :
-    [Γ |-[de] t : tNat] -> usage R decode γ t -> [ε |-[de]s σ : Γ] ->
-    (forall x, exists δ, usage R decode δ (σ x)) ->
+    [Γ |-[de] t : tNat] -> usage R decode prA γ t -> [ε |-[de]s σ : Γ] ->
+    (forall x, exists δ, usage R decode prA δ (σ x)) ->
     exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext R decode (σ x)) (ext R decode t) k tr /\
       forall x, x < length Γ -> ub (γ x) (emb1 (cnt tr x)).
   Proof.
     intros Ht Hu Hσ Hus.
-    eapply (count_sound_gen R CL decode ε wfc_nil); [exact Ht|exact Hu|exact Hσ|].
+    eapply (count_sound_gen R CL decode ε wfc_nil _ prA HPR); [exact Ht|exact Hu|exact Hσ|].
     apply (cgood_labels R CL decode ε); [exact Hσ|].
     intros x A P Hin _ HP.
     destruct (Hus x) as [δ Hδ].
     pose proof (well_subst_in_ctx _ _ _ _ Hin _ Hσ) as Hx.
-    pose proof (cfundamental R CL decode ε wfc_nil (fun x => ext R decode (σ x))
+    pose proof (cfundamental R CL decode ε wfc_nil (fun x => ext R decode (σ x)) prA HPR
       ε (σ x) A[σ] Hx δ Hδ tRel tvar (fun _ _ => zero R)) as H.
     assert (E1 : (σ x)[tRel] = σ x) by (now asimpl).
     assert (E2 : A[σ][tRel] = A[σ]) by (now asimpl).

@@ -225,6 +225,13 @@ Section Budgets.
     rewrite !(add_assoc R). f_equal.
     rewrite (add_swap e0 S), (add_swap e0 (mul p N')), (add_comm R e0 (mul r _)). reflexivity.
   Qed.
+  (** [prodrec r] charges its scrutinee [r] times, and call by name forces it once:
+      [PRgood r] says that [r] times a count pays for the count, up to a slack in E.
+      [r ≤ 1] is enough. *)
+  Definition PRgood (r : M) : Prop := forall k, ub (mul r (emb1 k)) (emb1 k).
+
+  Lemma PRgood_le_one r : le r one -> PRgood r.
+  Proof. intros H k. apply ub_le. rewrite <- (mul_1_l R (emb1 k)) at 2. now apply mul_mono_r. Qed.
 End Budgets.
 
 Arguments ub {R}.
@@ -232,6 +239,7 @@ Arguments sub {R}.
 Arguments embt {R}.
 Arguments sumv {R}.
 Arguments emb1 {R}.
+Arguments PRgood {R}.
 
 (** ** Counting call-by-name evaluation of target terms *)
 Section Counting.
@@ -247,7 +255,9 @@ Section Counting.
   | c_fstP a b : cstep (tfst (tprod a b)) a []
   | c_sndP a b : cstep (tsnd (tprod a b)) b []
   | c_fst t t' tr : cstep t t' tr -> cstep (tfst t) (tfst t') tr
-  | c_snd t t' tr : cstep t t' tr -> cstep (tsnd t) (tsnd t') tr.
+  | c_snd t t' tr : cstep t t' tr -> cstep (tsnd t) (tsnd t') tr
+  | c_prP a b u : cstep (tprodrec (tprod a b) u) (tsubst (tcons b (tcons a tvar)) u) []
+  | c_pr t t' u tr : cstep t t' tr -> cstep (tprodrec t u) (tprodrec t' u) tr.
 
   Inductive csteps : ttm -> ttm -> list nat -> Prop :=
   | cs_refl t : csteps t t []
@@ -267,6 +277,7 @@ Section Counting.
   Lemma csteps_nr z s n n' tr : csteps n n' tr -> csteps (tnatrec z s n) (tnatrec z s n') tr. Proof. cong. Qed.
   Lemma csteps_fst t t' tr : csteps t t' tr -> csteps (tfst t) (tfst t') tr. Proof. cong. Qed.
   Lemma csteps_snd t t' tr : csteps t t' tr -> csteps (tsnd t) (tsnd t') tr. Proof. cong. Qed.
+  Lemma csteps_pr t t' u tr : csteps t t' tr -> csteps (tprodrec t u) (tprodrec t' u) tr. Proof. cong. Qed.
 
   (** Evaluation is deterministic, so "the" trace of a program is well defined. *)
   Local Ltac noval := match goal with

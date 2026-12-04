@@ -81,6 +81,21 @@ Section CTotal.
     - intros IA _ ->. destruct IA as [tyL tyR lhsL lhsR rhsL rhsR redL].
       exists (IdC R ρ).
       eapply cinterp_reds; [eapply redtywf_red; exact redL|]. now constructor.
+    - intros ΣA IHdom IHcod ->.
+      destruct ΣA as [domL domR codL codR grd [redL domTy codTy] redR eqdom eq [shpRed posRed]].
+      cbn in *.
+      destruct (IHdom Δ wk_id wfΔ eq_refl) as [PA HA].
+      rewrite wk_id_ren_on in HA.
+      exists (SigWC R decode ρ grd PA (fun a PB => IL l codL[a..] PB)).
+      eapply cinterp_reds; [eapply redtywf_red; exact redL|].
+      eapply CI_sigW; [exact HA| |now intros].
+      intros a Ha.
+      assert (ha : [shpRed Δ wk_id wfΔ | Δ ||- a ≅ a : domL⟨@wk_id Δ⟩]).
+      { eapply irrLREqCum; [|eapply (typed_reducible Δ (shpRed Δ wk_id wfΔ))].
+        - reflexivity.
+        - now rewrite wk_id_ren_on. }
+      destruct (IHcod Δ a a wk_id wfΔ ha eq_refl) as [PB HB].
+      rewrite (subst_wk_id_scons R decode) in HB. now exists PB.
   Qed.
 
   Theorem cinterp1_total A : [Δ |-[de] A] -> exists P, CInterp1 R decode Δ ρ A P.
