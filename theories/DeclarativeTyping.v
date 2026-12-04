@@ -81,7 +81,7 @@ Section Definitions.
       | wfTermSucc {Γ n} :
           [Γ |- n : tNat] ->
           [Γ |- tSucc n : tNat]
-      | wfTermNatElim {gp gq Γ P hz hs n} :
+      | wfTermNatElim {Γ gp gq P hz hs n} :
         [Γ ,, tNat |- P ] ->
         [Γ |- hz : P[tZero..]] ->
         [Γ |- hs : elimSuccHypTy gp gq P] ->
@@ -104,10 +104,10 @@ Section Definitions.
         [Γ |- a : A] -> 
         [Γ |- b : B[a..]] ->
         [Γ |- tPair gr A B a b : tSig gr A B]
-      | wfTermFst {gr Γ A B p} :
+      | wfTermFst {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
         [Γ |- tFst p : A]
-      | wfTermSnd {gr Γ A B p} :
+      | wfTermSnd {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
         [Γ |- tSnd p : B[(tFst p)..]]
       | wfTermId {Γ} {A x y} :
@@ -190,18 +190,18 @@ Section Definitions.
       | TermSuccCong {Γ} {n n'} :
           [Γ |- n ≅ n' : tNat] ->
           [Γ |- tSucc n ≅ tSucc n' : tNat]
-      | TermNatElimCong {gp gq Γ P P' hz hz' hs hs' n n'} :
+      | TermNatElimCong {Γ gp gq P P' hz hz' hs hs' n n'} :
           [Γ ,, tNat |- P ≅ P'] ->
           [Γ |- hz ≅ hz' : P[tZero..]] ->
           [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P] ->
           [Γ |- n ≅ n' : tNat] ->
           [Γ |- tNatElim gp gq P hz hs n ≅ tNatElim gp gq P' hz' hs' n' : P[n..]]        
-      | TermNatElimZero {gp gq Γ P hz hs} :
+      | TermNatElimZero {Γ gp gq P hz hs} :
           [Γ ,, tNat |- P ] ->
           [Γ |- hz : P[tZero..]] ->
           [Γ |- hs : elimSuccHypTy gp gq P] ->
           [Γ |- tNatElim gp gq P hz hs tZero ≅ hz : P[tZero..]]
-      | TermNatElimSucc {gp gq Γ P hz hs n} :
+      | TermNatElimSucc {Γ gp gq P hz hs n} :
           [Γ ,, tNat |- P ] ->
           [Γ |- hz : P[tZero..]] ->
           [Γ |- hs : elimSuccHypTy gp gq P] ->
@@ -216,7 +216,7 @@ Section Definitions.
           [ Γ |- A ≅ A' : U ] ->
           [ Γ ,, A |- B ≅ B' : U ] ->
           [ Γ |- tSig gr A B ≅ tSig gr A' B' : U ]
-      | TermPairCong {gr Γ A A' A'' B B' B'' a a' b b'} :
+      | TermPairCong {Γ gr A A' A'' B B' B'' a a' b b'} :
           [Γ |- A] ->
           [Γ |- A ≅ A'] ->
           [Γ |- A ≅ A''] ->
@@ -228,19 +228,19 @@ Section Definitions.
       | TermPairEta {Γ} {gr A B p} :
           [Γ |- p : tSig gr A B] ->
           [Γ |- tPair gr A B (tFst p) (tSnd p) ≅ p : tSig gr A B]
-      | TermFstCong {gr Γ A B p p'} :
+      | TermFstCong {Γ gr A B p p'} :
         [Γ |- p ≅ p' : tSig gr A B] ->
         [Γ |- tFst p ≅ tFst p' : A]
-      | TermFstBeta {gr Γ A B a b} :
+      | TermFstBeta {Γ gr A B a b} :
         [Γ |- A] ->
         [Γ ,, A |- B] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
         [Γ |- tFst (tPair gr A B a b) ≅ a : A]
-      | TermSndCong {gr Γ A B p p'} :
+      | TermSndCong {Γ gr A B p p'} :
         [Γ |- p ≅ p' : tSig gr A B] ->
         [Γ |- tSnd p ≅ tSnd p' : B[(tFst p)..]]
-      | TermSndBeta {gr Γ A B a b} :
+      | TermSndBeta {Γ gr A B a b} :
         [Γ |- A] ->
         [Γ ,, A |- B] ->
         [Γ |- a : A] ->

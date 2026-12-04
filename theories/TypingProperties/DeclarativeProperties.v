@@ -28,14 +28,14 @@ Section TypingWk.
     - trivial.
     - intros ? ? IH.
       now econstructor.
-    - intros Γ A B HA IHA HB IHB Δ ρ HΔ.
+    - intros Γ gr A B HA IHA HB IHB Δ ρ HΔ.
       econstructor ; fold ren_term.
       1: now eapply IHA.
       eapply IHB with (ρ := wk_up _ ρ).
       now constructor.
     - intros; now constructor.
     - intros; now constructor.
-    - intros ?????? ih ** ; rewrite <- wk_sig.
+    - intros ??????? ih ** ; rewrite <- wk_sig.
       constructor; eauto.
       eapply ih; constructor; eauto.
     - intros * _ IHA _ IHx _ IHy **; rewrite <- wk_Id.
@@ -88,19 +88,19 @@ Section TypingWk.
       erewrite subst_ren_wk_up; eapply wfTermEmptyElim.
       * eapply ihP; econstructor; tea; now econstructor.
       * now eapply ihe.
-    - intros ???? ih1 ? ih2 ** ; rewrite <- wk_sig; cbn.
+    - intros ????? ih1 ? ih2 ** ; rewrite <- wk_sig; cbn.
       constructor.
       1: now eapply ih1.
       eapply ih2 ; constructor; eauto.
       now constructor.
-    - intros ?????? ihA ? ihB ? iha ? ihb **.
+    - intros ??????? ihA ? ihB ? iha ? ihb **.
       rewrite <- wk_sig; rewrite <- wk_pair.
       constructor; eauto.
       1: eapply ihB; constructor; eauto.
       rewrite <- subst_ren_wk_up.
       now eapply ihb.
     - intros; cbn; econstructor; eauto.
-    - intros ????? ih **.
+    - intros ?????? ih **.
       unshelve erewrite subst_ren_wk_up; tea.
       econstructor; now eapply ih.
     - intros * _ IHA _ IHx _ IHy **; rewrite <- wk_Id.
@@ -123,7 +123,7 @@ Section TypingWk.
       econstructor.
       1: now eapply IHt.
       now eapply IHAB.
-    - intros Γ A A' B B' _ IHA _ IHAA' _ IHBB' ? ρ ?.
+    - intros Γ gr A A' B B' _ IHA _ IHAA' _ IHBB' ? ρ ?.
       cbn.
       econstructor.
       + now eapply IHA.
@@ -131,7 +131,7 @@ Section TypingWk.
       + eapply IHBB' with (ρ := wk_up _ ρ).
         econstructor ; tea.
         now eapply IHA.
-    - intros ?????????? ih **.
+    - intros ??????????? ih **.
       do 2 rewrite <- wk_sig; constructor; eauto.
       eapply ih; constructor; eauto.
     - intros * _ IHA _ IHx _ IHy **.
@@ -148,7 +148,7 @@ Section TypingWk.
       eapply TypeTrans.
       + now eapply IHA.
       + now eapply IHB.
-    - intros Γ u t A B _ IHA _ IHt _ IHu ? ρ ?.
+    - intros Γ gr u t A B _ IHA _ IHt _ IHu ? ρ ?.
       cbn.
       eapply convtm_meta_conv.
       1: econstructor.
@@ -159,7 +159,7 @@ Section TypingWk.
       + now eapply IHu.
       + now asimpl.
       + now asimpl.
-    - intros Γ A A' B B' _ IHA _ IHAA' _ IHBB' ? ρ ?.
+    - intros Γ gr A A' B B' _ IHA _ IHAA' _ IHBB' ? ρ ?.
       cbn.
       econstructor.
       + now eapply IHA.
@@ -167,7 +167,7 @@ Section TypingWk.
       + eapply IHBB' with (ρ := wk_up _ ρ).
         pose (IHA _ ρ H).
         econstructor; tea; now econstructor.
-    - intros Γ u u' f f' A B _ IHf _ IHu ? ρ ?.
+    - intros Γ gr u u' f f' A B _ IHf _ IHu ? ρ ?.
       cbn.
       red in IHf.
       cbn in IHf.
@@ -430,10 +430,10 @@ Qed.
 
 (** ** Derived rules for multi-step reduction *)
 
-Lemma redtmdecl_app Γ A B f f' t :
-  [ Γ |- f ⤳* f' : tProd A B ] ->
+Lemma redtmdecl_app {gr} Γ A B f f' t :
+  [ Γ |- f ⤳* f' : tProd gr A B ] ->
   [ Γ |- t : A ] ->
-  [ Γ |- tApp f t ⤳* tApp f' t : B[t..] ].
+  [ Γ |- tApp gr f t ⤳* tApp gr f' t : B[t..] ].
 Proof.
   intros [] ?; split.
   + now econstructor.
@@ -576,11 +576,11 @@ Module WeakDeclarativeTypingProperties.
     + now eapply typing_wk.
   - now intros ???? [].
   - intros ???; split; now econstructor.
-  - intros ??????? [] ?; split; now econstructor.
-  - intros ???????????? []; split; now econstructor.
+  - intros ???????? [] ?; split; now econstructor.
+  - intros ?????????????? [] ; split; now econstructor.
   - intros ?????? []; split; now econstructor.
-  - intros ????? []; split; now econstructor.
-  - intros ????? []; split; now econstructor.
+  - intros ?????? [] ; split; now econstructor.
+  - intros ?????? [] ; split; now econstructor.
   - intros * ??????? []; split; now econstructor.
   Qed.
 
@@ -604,7 +604,7 @@ Module WeakDeclarativeTypingProperties.
     + eapply redalg_one_step; constructor.
     + now constructor.
   - intros; now eapply redtmdecl_app.
-  - intros * ??? []; split.
+  - intros * ??? [] ; split.
     + repeat (constructor; tea).
     + now eapply redalg_natElim.
     + constructor; first [eassumption|now apply TermRefl|now apply TypeRefl].
@@ -616,7 +616,7 @@ Module WeakDeclarativeTypingProperties.
     + econstructor; now constructor.
     + eapply redalg_one_step; constructor.
     + now constructor.
-  - intros * [? r ?]; split; refold.
+  - intros * [? r ?] ; split; refold.
     + now econstructor.
     + now apply redalg_fst.
     + now econstructor.
@@ -624,7 +624,7 @@ Module WeakDeclarativeTypingProperties.
     + econstructor; now constructor.
     + eapply redalg_one_step; constructor.
     + now constructor.
-  - intros * [? r ?]; split; refold.
+  - intros * [? r ?] ; split; refold.
     + now econstructor.
     + now apply redalg_snd.
     + now econstructor.
