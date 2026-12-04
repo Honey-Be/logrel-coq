@@ -71,7 +71,7 @@ Section Preliminaries.
 
   Lemma pair_conv_fst_ne {g} Γ A B t u n' T :
     [Γ |-[ de ] tPair g A B t u ≅ n' : T] ->
-    [Γ |- t ≅ tFst n' : A].
+    [Γ |- t ≅ tFst g n' : A].
   Proof.
     intros Hty.
     eapply convtm_red'.
@@ -85,7 +85,7 @@ Section Preliminaries.
 
   Lemma pair_conv_snd_ne {g} Γ A B t u n' T :
     [Γ |-[ de ] tPair g A B t u ≅ n' : T] ->
-    [Γ |- u ≅ tSnd n' : B[t..]].
+    [Γ |- u ≅ tSnd g n' : B[t..]].
   Proof.
     intros Hty.
     eapply convtm_red'.
@@ -103,7 +103,7 @@ Section Preliminaries.
 
   Lemma pair_conv_ne_fst {g'} Γ n A' B' t' u' T :
     [Γ |-[ de ] n ≅ tPair g' A' B' t' u' : T] ->
-    [Γ |- tFst n ≅ t' : A'].
+    [Γ |- tFst g' n ≅ t' : A'].
   Proof.
     intros Hty.
     eapply convtm_red'.
@@ -117,7 +117,7 @@ Section Preliminaries.
 
   Lemma pair_conv_ne_snd {g'} Γ n A' B' t' u' T :
     [Γ |-[ de ] n ≅ tPair g' A' B' t' u' : T] ->
-    [Γ |- tSnd n ≅ u' : B'[t'..]].
+    [Γ |- tSnd g' n ≅ u' : B'[t'..]].
   Proof.
     intros Hty.
     eapply convtm_red'.
@@ -174,6 +174,8 @@ Section ConvSoundNeg.
     | e : _ = ne_lam2 _ ?g _ _ |- _ => exact g
     | e : _ = pair_ne2 ?g _ _ _ _ _ |- _ => exact g
     | e : _ = ne_pair2 _ ?g _ _ _ _ |- _ => exact g
+    | e : _ = ne_fsts ?g _ _ _ |- _ => exact g
+    | e : _ = ne_snds ?g _ _ _ |- _ => exact g
     end.
 
   Ltac view_grade_p :=
@@ -654,21 +656,21 @@ Section ConvSoundNeg.
       intros  [|] HP%implem_uconv_graph Hnty' ; cbn ; [easy|..].
       now intros [? (?&?&[[=]])%neuConvGen] ; subst.
 
-    - edestruct neuFstCongAlg_prem0 ; eauto.
+    - edestruct (neuFstCongAlg_prem0 (gr:=ltac:(view_grade))) ; eauto.
       destruct pre as [wn wn' []].
       inversion wn ; inversion wn' ; subst.
       unshelve eexists.
       1: eexists ; now split.
       intros [|] Hty%implem_uconv_graph Hnty ; cbn in * ; [easy|..].
-      now intros [? (?&?&?&?&[[=]])%neuConvGen] ; subst.
+      now intros [? (?&?&?&[[=]])%neuConvGen] ; subst.
 
-    - edestruct neuSndCongAlg_prem0 ; eauto.
+    - edestruct (neuSndCongAlg_prem0 (gr:=ltac:(view_grade))) ; eauto.
       destruct pre as [wn wn' []].
       inversion wn ; inversion wn' ; subst.
       unshelve eexists.
       1: eexists ; now split.
       intros [|] Hty%implem_uconv_graph Hnty ; cbn in * ; [easy|..].
-      now intros [? (?&?&?&?&[[=]])%neuConvGen] ; subst.
+      now intros [? (?&?&?&[[=]])%neuConvGen] ; subst.
 
     - edestruct neuIdElimCong_prem0 ; eauto.
       destruct pre as [wn wn' []].

@@ -73,9 +73,9 @@ Module SigRedTmEq.
     redR : SigRedTm ΣA u ;
     eq : [ Γ |- redL.(nf) ≅ redR.(nf) : SigRedTyPack.outTy ΣA ];
     eqFst [Δ] (ρ : Δ ≤ Γ) (h : [ |- Δ ]) :
-      [ΣA.(PolyRedPack.shpRed) ρ h | Δ ||- tFst redL.(nf)⟨ρ⟩ ≅ tFst redR.(nf)⟨ρ⟩ : ΣA.(ParamRedTyPack.domL)⟨ρ⟩] ;
+      [ΣA.(PolyRedPack.shpRed) ρ h | Δ ||- tFst ΣA.(SigRedTyPack.grd) redL.(nf)⟨ρ⟩ ≅ tFst ΣA.(SigRedTyPack.grd) redR.(nf)⟨ρ⟩ : ΣA.(ParamRedTyPack.domL)⟨ρ⟩] ;
     eqSnd [Δ] (ρ : Δ ≤ Γ) (h : [ |- Δ ]) :
-      [ΣA.(PolyRedPack.posRed) ρ h (eqFst ρ h) | Δ ||- tSnd redL.(nf)⟨ρ⟩ ≅ tSnd redR.(nf)⟨ρ⟩ : _] ;
+      [ΣA.(PolyRedPack.posRed) ρ h (eqFst ρ h) | Δ ||- tSnd ΣA.(SigRedTyPack.grd) redL.(nf)⟨ρ⟩ ≅ tSnd ΣA.(SigRedTyPack.grd) redR.(nf)⟨ρ⟩ : _] ;
   }.
 
   Arguments SigRedTmEq {_ _ _ _ _ _ _ _ _ _ _ _}.

@@ -460,7 +460,7 @@ Section Fundamental.
   Qed.
 
   Lemma FundTmFst : forall (Γ : context) (gr : grade) (A B p : term),
-    FundTm Γ (tSig gr A B) p -> FundTm Γ A (tFst p).
+    FundTm Γ (tSig gr A B) p -> FundTm Γ A (tFst gr p).
   Proof.
     intros * []; unshelve econstructor.
     3: eapply fstValid; try irrValid.
@@ -469,7 +469,7 @@ Section Fundamental.
   Qed.
 
   Lemma FundTmSnd : forall (Γ : context) (gr : grade) (A B p : term),
-    FundTm Γ (tSig gr A B) p -> FundTm Γ B[(tFst p)..] (tSnd p).
+    FundTm Γ (tSig gr A B) p -> FundTm Γ B[(tFst gr p)..] (tSnd gr p).
   Proof.
     intros * []; econstructor.
     unshelve eapply (sndValid (gr:=gr)); cycle 2;
@@ -527,7 +527,7 @@ Section Fundamental.
   Qed.
 
   Lemma FundTmEqSigEta : forall (Γ : context) (gr : grade) (A B p : term),
-    FundTm Γ (tSig gr A B) p -> FundTmEq Γ (tSig gr A B) (tPair gr A B (tFst p) (tSnd p)) p.
+    FundTm Γ (tSig gr A B) p -> FundTmEq Γ (tSig gr A B) (tPair gr A B (tFst gr p) (tSnd gr p)) p.
   Proof.
   intros * [VΓ VΣ Vp]; econstructor.
   eapply sigEtaValid; irrValid.
@@ -538,7 +538,7 @@ Section Fundamental.
   Qed.
 
   Lemma FundTmEqFstCong : forall (Γ : context) (gr : grade) (A B p p' : term),
-    FundTmEq Γ (tSig gr A B) p p' -> FundTmEq Γ A (tFst p) (tFst p').
+    FundTmEq Γ (tSig gr A B) p p' -> FundTmEq Γ A (tFst gr p) (tFst gr p').
   Proof.
     intros * []; unshelve econstructor.
     3: eapply fstValid; irrValid.
@@ -550,7 +550,7 @@ Section Fundamental.
     FundTy Γ A ->
     FundTy (Γ,, A) B ->
     FundTm Γ A a ->
-    FundTm Γ B[a..] b -> FundTmEq Γ A (tFst (tPair gr A B a b)) a.
+    FundTm Γ B[a..] b -> FundTmEq Γ A (tFst gr (tPair gr A B a b)) a.
   Proof.
     intros * [] [] [] [].
     unshelve econstructor.
@@ -561,7 +561,7 @@ Section Fundamental.
   Qed.
 
   Lemma FundTmEqSndCong : forall (Γ : context) (gr : grade) (A B p p' : term),
-    FundTmEq Γ (tSig gr A B) p p' -> FundTmEq Γ B[(tFst p)..] (tSnd p) (tSnd p').
+    FundTmEq Γ (tSig gr A B) p p' -> FundTmEq Γ B[(tFst gr p)..] (tSnd gr p) (tSnd gr p').
   Proof.
     intros * [? VΣ].
     assert (Vp : [_ ||-v<one> p ≅ p' : _ | _ | SigValid (gr:=gr) _ (validΣdom VΣ) (validΣcod VΣ)]) by irrValid.
@@ -576,7 +576,7 @@ Section Fundamental.
     FundTy (Γ,, A) B ->
     FundTm Γ A a ->
     FundTm Γ B[a..] b ->
-    FundTmEq Γ B[(tFst (tPair gr A B a b))..] (tSnd (tPair gr A B a b)) b.
+    FundTmEq Γ B[(tFst gr (tPair gr A B a b))..] (tSnd gr (tPair gr A B a b)) b.
   Proof.
     intros * [] [] [] [].
     unshelve epose (Vsnd := pairSndValid (gr:=gr) (B:=B) (a:=a) (b:=b) _ VA _ _ _).

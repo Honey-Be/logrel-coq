@@ -138,7 +138,7 @@ Section ConvPosNormalising.
       + unshelve erewrite subst_ren_wk_up, wk_up_ren_on ; [easy|..].
         eapply typing_subst1 ; tea.
         constructor.
-        change (tFst ?t⟨ρ⟩) with ((tFst t)⟨ρ⟩).
+        change (tFst ?g ?t⟨ρ⟩) with ((tFst g t)⟨ρ⟩).
         eapply typing_wk.
         2: boundary.
         econstructor.

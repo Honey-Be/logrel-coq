@@ -65,8 +65,8 @@ Notation "'∑^' g A , B" := (tSig g A B)
 Notation "A '×^' g B" := (tSig g A B⟨↑⟩) (in custom mltt at level 2, g constr at level 0).
 Notation "( x : A ;^ g y : B )" := (tPair g A B x y) (in custom mltt at level 0, g constr at level 0, x, A, y, B at level 2).
 
-Notation "x '.1'" := (tFst x) (in custom mltt at level 1).
-Notation "x '.2'" := (tSnd x) (in custom mltt at level 1).
+Notation "x '.1^' g" := (tFst g x) (in custom mltt at level 1, g constr at level 0).
+Notation "x '.2^' g" := (tSnd g x) (in custom mltt at level 1, g constr at level 0).
 
 (* Id fragment *)
 Notation "x =⟨ A ⟩ y" := (tId A x y) (in custom mltt at level 1).

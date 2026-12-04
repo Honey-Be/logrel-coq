@@ -55,8 +55,8 @@ Context {Γ l A A'} (RA : [Γ ||-Σ<l> A ≅ A'])
 Lemma build_sigRedTmEq
   (eqnf : [Γ |- nf Rt ≅ nf Ru : ParamRedTy.outTyL RA])
   (wfΓ : [|- Γ])
-  (Rfst : [ instKripke wfΓ RA.(PolyRed.shpRed) | _ ||- tFst (nf Rt) ≅ tFst (nf Ru) : _ ])
-  (Rsnd : [ instKripkeSubst RA.(PolyRed.posRed) _ Rfst | _ ||- tSnd (nf Rt) ≅ tSnd (nf Ru) : _ ]) :
+  (Rfst : [ instKripke wfΓ RA.(PolyRed.shpRed) | _ ||- tFst (ParamRedTy.grd RA) (nf Rt) ≅ tFst (ParamRedTy.grd RA) (nf Ru) : _ ])
+  (Rsnd : [ instKripkeSubst RA.(PolyRed.posRed) _ Rfst | _ ||- tSnd (ParamRedTy.grd RA) (nf Rt) ≅ tSnd (ParamRedTy.grd RA) (nf Ru) : _ ]) :
   [LRSig' RA | _ ||- t ≅ u : _].
 Proof.
   unshelve eexists Rt Ru _; tea.
@@ -68,7 +68,7 @@ Qed.
 
 Lemma redtmwf_fst {gr F G f f'} :
   [ Γ |- f :⤳*: f' : tSig gr F G ] ->
-  [ Γ |- tFst f :⤳*: tFst f' : F ].
+  [ Γ |- tFst gr f :⤳*: tFst gr f' : F ].
 Proof.
   intros [] ; constructor; [| now eapply redtm_fst].
   timeout 1 gen_typing.
@@ -76,8 +76,8 @@ Qed.
 
 Lemma redtmwf_snd {gr F G f f'} :
   [ Γ |- f :⤳*: f' : tSig gr F G ] ->
-  [ Γ |- G[(tFst f)..] ≅ G[(tFst f')..]] ->
-  [ Γ |- tSnd f :⤳*: tSnd f' : G[(tFst f)..] ].
+  [ Γ |- G[(tFst gr f)..] ≅ G[(tFst gr f')..]] ->
+  [ Γ |- tSnd gr f :⤳*: tSnd gr f' : G[(tFst gr f)..] ].
 Proof.
   intros [] ? ; constructor; [| now eapply redtm_snd].
   eapply ty_conv; [| now symmetry]; timeout 1 gen_typing.
@@ -90,9 +90,9 @@ Lemma build_sigRedTmEq' {Γ gr l F F' G G'}
   (RΣ := normRedΣ RΣ0)
   {t u} (Rt : SigRedTm RΣ t) (Ru : SigRedTm RΣ u)
   (Rdom := redΣdom RΣ0)
-  (Rfst : [ Rdom | _ ||- tFst (nf Rt) ≅ tFst (nf Ru) : _ ])
+  (Rfst : [ Rdom | _ ||- tFst gr (nf Rt) ≅ tFst gr (nf Ru) : _ ])
   (Rcod := instKripkeSubst RΣ.(PolyRed.posRed) _ Rfst)
-  (Rsnd : [ Rcod | _ ||- tSnd (nf Rt) ≅ tSnd (nf Ru) : _ ]) :
+  (Rsnd : [ Rcod | _ ||- tSnd gr (nf Rt) ≅ tSnd gr (nf Ru) : _ ]) :
   [LRSig' RΣ | _ ||- t ≅ u : _].
 Proof.
   unshelve eapply (build_sigRedTmEq _ Rt Ru).
@@ -107,7 +107,7 @@ Lemma fstRed {gr l Δ F F' G G' p p'}
   (RΣ : [Δ ||-<l> tSig gr F G ≅ tSig gr F' G'])
   (RF : [Δ ||-<l> F ≅ F'])
   (Rp : [Δ ||-<l> p ≅ p' : _ | LRSig' (normRedΣ RΣ)]) :
-  [Δ ||-<l> tFst p ≅ tFst p' : _ | RF].
+  [Δ ||-<l> tFst gr p ≅ tFst gr p' : _ | RF].
 Proof.
   eapply redSubstTmEq; cycle 1.
   + eapply redtm_fst, tmr_wf_red; exact (SigRedTmEq.red (SigRedTmEq.redL Rp)).
@@ -124,8 +124,8 @@ Lemma sndRed {l Δ F F' G G'} {gr p p'}
   (RΣ : [Δ ||-<l> tSig gr F G ≅ tSig gr F' G'])
   (RΣn := LRSig' (normRedΣ RΣ))
   (Rp : [Δ ||-<l> p ≅ p' : _ | RΣn])
-  (RGfstp : [Δ ||-<l> G[(tFst p)..] ≅ G'[(tFst p')..]]) :
-  [Δ ||-<l> tSnd p ≅ tSnd p' : _ | RGfstp].
+  (RGfstp : [Δ ||-<l> G[(tFst gr p)..] ≅ G'[(tFst gr p')..]]) :
+  [Δ ||-<l> tSnd gr p ≅ tSnd gr p' : _ | RGfstp].
 Proof.
   eapply redSubstTmEq; cycle 1.
   + eapply redtm_snd, tmr_wf_red; exact (SigRedTmEq.red (SigRedTmEq.redL Rp)).
@@ -133,7 +133,7 @@ Proof.
     1: exact (SigRedTmEq.red (SigRedTmEq.redR Rp)).
     now escape.
   + assert (wfΔ : [|- Δ]) by (escape; gen_typing).
-    erewrite <-wk_id_ren_on, <-(wk_id_ren_on _ (tSnd (nf (redL _)))).
+    erewrite <-wk_id_ren_on, <-(wk_id_ren_on _ (tSnd gr (nf (redL _)))).
     eapply irrLRConv, (SigRedTmEq.eqSnd Rp wk_id wfΔ).
     erewrite eq_subst_scons; eapply kripkeLRlrefl.
     1: intros; eapply (normRedΣ RΣ).(PolyRed.posRed); tea.
@@ -150,7 +150,7 @@ Lemma pairFstRed {Γ gr A A' B B' a a' b b' l}
   (RBa : [Γ ||-<l> B[a..] ≅ B'[a'..] ])
   (Ra : [Γ ||-<l> a ≅ a' : A | RA])
   (Rb : [Γ ||-<l> b ≅ b' : _ | RBa ]) :
-  [Γ ||-<l> tFst (tPair gr A B a b) ≅ tFst (tPair gr A' B' a' b') : _ | RA].
+  [Γ ||-<l> tFst gr (tPair gr A B a b) ≅ tFst gr (tPair gr A' B' a' b') : _ | RA].
 Proof.
   escape.
   eapply redSubstTmEq; tea.
@@ -164,9 +164,9 @@ Lemma pairFstRed' {Γ gr A A' B B' a a' b b' l}
   (RBa : [Γ ||-<l> B[a..] ≅ B'[a'..] ])
   (Ra : [Γ ||-<l> a ≅ a' : A | RA])
   (Rb : [Γ ||-<l> b ≅ b' : _ | RBa ]) :
-  [Γ ||-<l> tFst (tPair gr A B a b) ≅ tFst (tPair gr A' B' a' b') : _ | RA]
-  × [Γ ||-<l> tFst (tPair gr A B a b) ≅ a : _ | lrefl RA]
-  × [Γ ||-<l> tFst (tPair gr A' B' a' b') ≅ a' : _ | urefl RA ].
+  [Γ ||-<l> tFst gr (tPair gr A B a b) ≅ tFst gr (tPair gr A' B' a' b') : _ | RA]
+  × [Γ ||-<l> tFst gr (tPair gr A B a b) ≅ a : _ | lrefl RA]
+  × [Γ ||-<l> tFst gr (tPair gr A' B' a' b') ≅ a' : _ | urefl RA ].
 Proof.
   escape.
   eapply redSubstTmEq'; tea.
@@ -178,11 +178,11 @@ Lemma pairSndRed {Γ gr A A' B B' a a' b b' l}
   (RB : [Γ ,, A ||-<l> B ≅ B'])
   (WtB' : [Γ ,, A' |- B'])
   (RBa : [Γ ||-<l> B[a..] ≅ B'[a'..] ])
-  (RBfst : [Γ ||-<l> B[(tFst (tPair gr A B a b))..] ≅ B'[(tFst (tPair gr A' B' a' b'))..]])
-  (RBfsta : [Γ ||-<l> B[a..] ≅ B[(tFst (tPair gr A B a b))..]])
+  (RBfst : [Γ ||-<l> B[(tFst gr (tPair gr A B a b))..] ≅ B'[(tFst gr (tPair gr A' B' a' b'))..]])
+  (RBfsta : [Γ ||-<l> B[a..] ≅ B[(tFst gr (tPair gr A B a b))..]])
   (Ra : [Γ ||-<l> a ≅ a' : A | RA])
   (Rb : [Γ ||-<l> b ≅ b' : _ | RBa ]) :
-  [Γ ||-<l> tSnd (tPair gr A B a b) ≅ tSnd (tPair gr A' B' a' b') : _ | RBfst ].
+  [Γ ||-<l> tSnd gr (tPair gr A B a b) ≅ tSnd gr (tPair gr A' B' a' b') : _ | RBfst ].
 Proof.
   escape.
   eapply redSubstTmEq; tea.
@@ -196,26 +196,26 @@ Lemma sigEtaRed {Γ gr A A' B B' l p p'}
   (RΣn := normRedΣ RΣ0)
   (RΣ := LRSig' RΣn)
   (RA : [Γ ||-<l> A ≅ A'])
-  (RBfst : [Γ ||-<l> B[(tFst p)..] ≅ B'[(tFst p')..]])
+  (RBfst : [Γ ||-<l> B[(tFst gr p)..] ≅ B'[(tFst gr p')..]])
   (Rp : [Γ ||-<l> p : _ | RΣ])
   (Rp' : [Γ ||-<l> p' : _ | RΣ])
-  (Rfstpp' : [Γ ||-<l> tFst p ≅ tFst p' : _ | RA])
-  (Rsndpp' : [Γ ||-<l> tSnd p ≅ tSnd p' : _ | RBfst]) :
+  (Rfstpp' : [Γ ||-<l> tFst gr p ≅ tFst gr p' : _ | RA])
+  (Rsndpp' : [Γ ||-<l> tSnd gr p ≅ tSnd gr p' : _ | RBfst]) :
   [Γ ||-<l> p ≅ p' : _ | RΣ].
 Proof.
   pose proof (redTmFwd' Rp) as [Rpnf _ _ _ _]; pose proof (Rpnf1 := fstRed _ RA Rpnf).
   pose proof (redTmFwd' Rp') as [Rpnf' _ _ _ _]; pose proof (Rpnf1' := fstRed _ RA Rpnf').
   unshelve eapply (build_sigRedTmEq' _ Rp.(redL) Rp'.(redL)).
-  - transitivity (tFst p); [symmetry|transitivity (tFst p')]; now eapply irrLR.
+  - transitivity (tFst gr p); [symmetry|transitivity (tFst gr p')]; now eapply irrLR.
   - pose proof (RBB' := instKripkeSubst RΣn.(PolyRed.posRed)).
     pose proof (RB := instKripkeSubst (kripkeLRlrefl RΣn.(PolyRed.posRed))).
     pose proof (RB' := instKripkeSubst (kripkeLRurefl RΣn.(PolyRed.posRed))).
     pose proof (RBpnf1 := RBB' _ _ _ Rpnf1); pose proof (sndRed _ Rpnf RBpnf1).
     pose proof (RBpnf1' := RBB' _ _ _ Rpnf1'); pose proof (sndRed _ Rpnf' RBpnf1').
     cbn in *; eapply irrLR.
-    eapply ((transLR _ _).(transRedTm) _ (tSnd p)).
+    eapply ((transLR _ _).(transRedTm) _ (tSnd gr p)).
     1: symmetry; eapply irrLRConv; tea; exact (RB _ _ _ Rpnf1).
-    eapply ((transLR _ _).(transRedTm) _ (tSnd p')); tea.
+    eapply ((transLR _ _).(transRedTm) _ (tSnd gr p')); tea.
     eapply irrLRConv; [|tea].
     eapply RBB', urefl; tea.
     Unshelve.

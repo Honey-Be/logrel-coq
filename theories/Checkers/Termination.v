@@ -320,7 +320,7 @@ Proof.
     1: now eapply dnf_whnf in Hn as [].
     eapply dnf_det in Hn.
     2: now eapply algo_conv_dnorm in Hpost1.
-    subst ; now cbn.
+    subst ; cbn ; rewrite grade_eqb_refl ; now cbn.
     
   - intros * Hn ? * wu' [Hconcl]%dup.
     apply compute_domain.
@@ -336,7 +336,7 @@ Proof.
     1: now eapply dnf_whnf in Hn as [].
     eapply dnf_det in Hn.
     2: now eapply algo_conv_dnorm in Hpost1.
-    subst ; now cbn.
+    subst ; cbn ; rewrite grade_eqb_refl ; now cbn.
 
   - intros * Hn ? ?? ?? ?? * wu' [Hconcl]%dup.
     apply compute_domain.
@@ -681,10 +681,10 @@ Proof.
     intros [[]|]; cbn; easy.
   - split.
     1: apply IH; cbn; try easy; left; cbn; now do 2 econstructor.
-    intros [[]|]; cbn; easy.
+    intros [[]|]; cbn; try easy; intros _; destruct (grade_eqb _ _); cbn; easy.
   - split.
     1: apply IH; cbn; try easy; left; cbn; now do 2 econstructor.
-    intros [[]|]; cbn; easy.
+    intros [[]|]; cbn; try easy; intros _; destruct (grade_eqb _ _); cbn; easy.
   - split; cycle -1.
     1: intros [t|]; cbn; [|easy]; intros hA%implem_typing_sound%algo_typing_sound_generic; tea.
     1: destruct t; cbn; try easy.

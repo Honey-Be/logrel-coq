@@ -23,16 +23,16 @@ Inductive OneRedAlg : term -> term -> Type :=
 | emptyElimSubst {P e e'} :
     [e ⤳ e'] ->
     [tEmptyElim P e ⤳ tEmptyElim P e']        
-| fstSubst {p p'} :
+| fstSubst {gr p p'} :
     [ p ⤳ p'] ->
-    [ tFst p ⤳ tFst p']
-| fstPair {gr A B a b} :
-    [ tFst (tPair gr A B a b) ⤳ a ]
-| sndSubst {p p'} :
+    [ tFst gr p ⤳ tFst gr p']
+| fstPair {gr gr' A B a b} :
+    [ tFst gr' (tPair gr A B a b) ⤳ a ]
+| sndSubst {gr p p'} :
     [ p ⤳ p'] ->
-    [ tSnd p ⤳ tSnd p']
-| sndPair {gr A B a b} :
-    [ tSnd (tPair gr A B a b) ⤳ b ]
+    [ tSnd gr p ⤳ tSnd gr p']
+| sndPair {gr gr' A B a b} :
+    [ tSnd gr' (tPair gr A B a b) ⤳ b ]
 | idElimRefl {A x P hr y A' z} :
   [ tIdElim A x P hr y (tRefl A' z) ⤳ hr ]
 | idElimSubst {A x P hr y e e'} :
@@ -266,13 +266,13 @@ induction 1.
   now econstructor.
 Qed.
 
-Lemma redalg_fst {t t'} : [t ⤳* t'] -> [tFst t ⤳* tFst t'].
+Lemma redalg_fst {gr t t'} : [t ⤳* t'] -> [tFst gr t ⤳* tFst gr t'].
 Proof.
   induction 1; [reflexivity|].
   econstructor; tea; now constructor.
 Qed.
 
-Lemma redalg_snd {t t'} : [t ⤳* t'] -> [tSnd t ⤳* tSnd t'].
+Lemma redalg_snd {gr t t'} : [t ⤳* t'] -> [tSnd gr t ⤳* tSnd gr t'].
 Proof.
   induction 1; [reflexivity|].
   econstructor; tea; now constructor.
@@ -317,8 +317,8 @@ Proof.
 Qed.
 
 
-Lemma eta_expand_fst_inv {gr A B t u t'} :
-  [tFst (tPair gr A B t u) ⤳* t'] ->
+Lemma eta_expand_fst_inv {gr gr' A B t u t'} :
+  [tFst gr' (tPair gr A B t u) ⤳* t'] ->
   whnf t' ->
   [t ⤳* t'].
 Proof.
@@ -329,13 +329,13 @@ Proof.
     inversion H ; subst ; clear H.
     inversion H1 ; subst ; clear H1.
   - inversion H ; subst.
-    1: now inversion H2.
+    1: match goal with H' : [tPair _ _ _ _ _ ⤳ _] |- _ => now inversion H' end.
     eassumption.
 Qed.
 
 
-Lemma eta_expand_snd_inv {gr A B t u u'} :
-  [tSnd (tPair gr A B t u) ⤳* u'] ->
+Lemma eta_expand_snd_inv {gr gr' A B t u u'} :
+  [tSnd gr' (tPair gr A B t u) ⤳* u'] ->
   whnf u' ->
   [u ⤳* u'].
 Proof.
@@ -346,6 +346,6 @@ Proof.
     inversion H ; subst ; clear H.
     inversion H1 ; subst ; clear H1.
   - inversion H ; subst.
-    1: now inversion H2.
+    1: match goal with H' : [tPair _ _ _ _ _ ⤳ _] |- _ => now inversion H' end.
     eassumption.
 Qed.

@@ -124,18 +124,18 @@ Section ProjRed.
     (VΣ := SigValid (gr:=gr) VΓ VF VG).
 
   Lemma fstValid {p p'} (Vp : [Γ ||-v<l> p ≅ p' : _ | VΓ | VΣ]):
-    [Γ ||-v<l> tFst p ≅ tFst p' : _ | VΓ | VF].
+    [Γ ||-v<l> tFst gr p ≅ tFst gr p' : _ | VΓ | VF].
   Proof.
     constructor; intros; cbn; instValid Vσσ'.
     (unshelve now eapply fstRed; eapply irrLR); refold; now rewrite <-?subst_sig.
   Qed.
 
-  Lemma subst_fst {t σ} : tFst t[σ] = (tFst t)[σ].
+  Lemma subst_fst {t σ} : tFst gr t[σ] = (tFst gr t)[σ].
   Proof. reflexivity. Qed.
 
   Lemma sndValid {p p'} (Vp : [Γ ||-v<l> p ≅ p' : _ | VΓ | VΣ])
     (VGfst := substS VG (fstValid Vp)) :
-    [Γ ||-v<l> tSnd p ≅ tSnd p' : _ | VΓ | VGfst].
+    [Γ ||-v<l> tSnd gr p ≅ tSnd gr p' : _ | VΓ | VGfst].
   Proof.
     constructor; intros; cbn; instValid Vσσ'.
     unshelve (eapply irrLREq; [|now eapply sndRed, irrLR]); refold.
@@ -157,7 +157,7 @@ Section PairRed.
   Lemma subst_pair {gr A B a b σ} : (tPair gr A B a b)[σ] = (tPair gr A[σ] B[up_term_term σ] a[σ] b[σ]).
   Proof. reflexivity. Qed.
 
-  Lemma subst_snd {p σ} : (tSnd p)[σ] = tSnd p[σ].
+  Lemma subst_snd {gr p σ} : (tSnd gr p)[σ] = tSnd gr p[σ].
   Proof. reflexivity. Qed.
 
   Lemma up_subst_single' t a σ : t[up_term_term σ][(a[σ])..] = t[a..][σ].
@@ -171,7 +171,7 @@ Section PairRed.
     (Va : [Γ ||-v<l> a : A | VΓ | VA])
     (VBa := substS VB Va)
     (Vb : [Γ ||-v<l> b : B[a..] | VΓ | VBa]) :
-    [Γ ||-v<l> tFst (tPair gr A B a b) ≅ a : _ | VΓ | VA].
+    [Γ ||-v<l> tFst gr (tPair gr A B a b) ≅ a : _ | VΓ | VA].
   Proof.
     eapply redSubstValid; tea.
     constructor; intros; rewrite <-subst_fst, subst_pair.
@@ -190,7 +190,7 @@ Section PairRed.
     (Vb : [Γ ||-v<l> b : B[a..] | VΓ | VBa])
     (Vfstall := pairFstValid (gr:=gr) VΓ VA VB Va Vb)
     (VBfst := substS VB Vfstall) :
-    [Γ ||-v<l> tSnd (tPair gr A B a b) ≅ b : _ | VΓ | VBfst].
+    [Γ ||-v<l> tSnd gr (tPair gr A B a b) ≅ b : _ | VΓ | VBfst].
   Proof.
     eapply redSubstValid; cycle 1.
     + irrValid.
@@ -240,10 +240,10 @@ Section PairRed.
     (VΣ := SigValid (gr:=gr) VΓ VA VB)
     (Vp : [Γ ||-v<l> p : _ | VΓ | VΣ])
     (Vp' : [Γ ||-v<l> p' : _ | VΓ | VΣ])
-    (Vfstpp' : [Γ ||-v<l> tFst p ≅ tFst p' : _ | VΓ | VA])
+    (Vfstpp' : [Γ ||-v<l> tFst gr p ≅ tFst gr p' : _ | VΓ | VA])
     (Vfst := fstValid VΓ VA VB Vp)
     (VBfst := substS VB Vfst)
-    (Vsndpp' : [Γ ||-v<l> tSnd p ≅ tSnd p' : _| VΓ | VBfst]) :
+    (Vsndpp' : [Γ ||-v<l> tSnd gr p ≅ tSnd gr p' : _| VΓ | VBfst]) :
     [Γ ||-v<l> p ≅ p' : _ | VΓ | VΣ].
   Proof.
     constructor; intros.
@@ -268,7 +268,7 @@ Section PairRed.
     (VB : [ Γ ,, A ||-v<l> B | validSnoc VΓ VA])
     (VΣ := SigValid (gr:=gr) VΓ VA VB)
     (Vp : [Γ ||-v<l> p : _ | VΓ | VΣ]) :
-    [Γ ||-v<l> tPair gr A B (tFst p) (tSnd p) ≅ p : _ | VΓ | VΣ].
+    [Γ ||-v<l> tPair gr A B (tFst gr p) (tSnd gr p) ≅ p : _ | VΓ | VΣ].
   Proof.
     pose (Vfst := fstValid _ _ _ Vp).
     pose (Vsnd := sndValid _ _ _ Vp).

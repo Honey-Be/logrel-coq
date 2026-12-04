@@ -24,8 +24,8 @@ with whne : term -> Type :=
   | whne_tApp {gr n t} : whne n -> whne (tApp gr n t)
   | whne_tNatElim {gp gq P hz hs n} : whne n -> whne (tNatElim gp gq P hz hs n)
   | whne_tEmptyElim {P e} : whne e -> whne (tEmptyElim P e)
-  | whne_tFst {p} : whne p -> whne (tFst p)
-  | whne_tSnd {p} : whne p -> whne (tSnd p)
+  | whne_tFst {gr p} : whne p -> whne (tFst gr p)
+  | whne_tSnd {gr p} : whne p -> whne (tSnd gr p)
   | whne_tIdElim {A x P hr y e} : whne e -> whne (tIdElim A x P hr y e).
 
 #[global] Hint Constructors whne whnf : gen_typing.
@@ -246,8 +246,8 @@ Variant dest_entry : Type :=
 | eEmptyElim (P : term)
 | eNatElim (gp gq : grade) (P : term) (hs hz : term)
 | eApp (gr : grade) (u : term)
-| eFst
-| eSnd
+| eFst (gr : grade)
+| eSnd (gr : grade)
 | eIdElim (A x P hr y : term).
 
 Definition zip1 (t : term) (e : dest_entry) : term :=
@@ -255,8 +255,8 @@ match e with
   | eEmptyElim P => (tEmptyElim P t)
   | eNatElim gp gq P hs hz => (tNatElim gp gq P hs hz t)
   | eApp gr u => (tApp gr t u)
-  | eFst => tFst t
-  | eSnd => tSnd t
+  | eFst gr => tFst gr t
+  | eSnd gr => tSnd gr t
   | eIdElim A x P hr y => tIdElim A x P hr y t
 end.
 

@@ -23,8 +23,8 @@ Definition dest_entry_rename (ρ : nat -> nat) (d : dest_entry) : dest_entry :=
   | eEmptyElim P => eEmptyElim P⟨upRen_term_term ρ⟩
   | eNatElim gp gq P hs hz => eNatElim gp gq P⟨upRen_term_term ρ⟩ hs⟨ρ⟩ hz⟨ρ⟩
   | eApp g u => eApp g u⟨ρ⟩
-  | eFst => eFst
-  | eSnd => eSnd
+  | eFst g => eFst g
+  | eSnd g => eSnd g
   | eIdElim A x P hr y => eIdElim A⟨ρ⟩ x⟨ρ⟩ P⟨upRen_term_term (upRen_term_term ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩
   end.
 
@@ -123,8 +123,8 @@ Definition whne_ne_view1 {N} (w : whne N) : ne_view1 N :=
   | whne_tApp _ => ne_view1_dest _ (eApp _ _)
   | whne_tNatElim _ => ne_view1_dest _ (eNatElim _ _ _ _ _)
   | whne_tEmptyElim _ => ne_view1_dest _ (eEmptyElim _)
-  | whne_tFst _ => ne_view1_dest _ eFst
-  | whne_tSnd _ => ne_view1_dest _ eSnd
+  | whne_tFst _ => ne_view1_dest _ (eFst _)
+  | whne_tSnd _ => ne_view1_dest _ (eSnd _)
   | whne_tIdElim _ => ne_view1_dest _ (eIdElim _ _ _ _ _)
   end.
 
@@ -233,8 +233,8 @@ Proof.
   - eapply (ne_view1_dest _ (eApp _ _)).
   - eapply (ne_view1_dest _ (eNatElim _ _ _ _ _)).
   - eapply (ne_view1_dest _ (eEmptyElim _)).
-  - eapply (ne_view1_dest _ eFst).
-  - eapply (ne_view1_dest _ eSnd).
+  - eapply (ne_view1_dest _ (eFst _)).
+  - eapply (ne_view1_dest _ (eSnd _)).
   - eapply (ne_view1_dest _ (eIdElim _ _ _ _ _)).
 Defined.
 
@@ -353,8 +353,8 @@ Definition ne_view2_rename (ρ : nat -> nat) {t t' : term} (v : ne_view2 t t') :
       gp gq n⟨ρ⟩ P⟨upRen_term_term ρ⟩ hz⟨ρ⟩ hs⟨ρ⟩
       gp' gq' n'⟨ρ⟩ P'⟨upRen_term_term ρ⟩ hz'⟨ρ⟩ hs'⟨ρ⟩
   | ne_emptys n P n' P' => ne_emptys n⟨ρ⟩ P⟨upRen_term_term ρ⟩ n'⟨ρ⟩ P'⟨upRen_term_term ρ⟩
-  | ne_fsts p p' => ne_fsts p⟨ρ⟩ p'⟨ρ⟩
-  | ne_snds p p' => ne_snds p⟨ρ⟩ p'⟨ρ⟩
+  | ne_fsts g p g' p' => ne_fsts g p⟨ρ⟩ g' p'⟨ρ⟩
+  | ne_snds g p g' p' => ne_snds g p⟨ρ⟩ g' p'⟨ρ⟩
   | ne_ids A x P hr y e A' x' P' hr' y' e' => ne_ids
     A⟨ρ⟩ x⟨ρ⟩ P⟨upRen_term_term (upRen_term_term ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩ e⟨ρ⟩
     A'⟨ρ⟩ x'⟨ρ⟩ P'⟨upRen_term_term (upRen_term_term ρ)⟩ hr'⟨ρ⟩ y'⟨ρ⟩ e'⟨ρ⟩

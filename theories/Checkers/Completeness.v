@@ -141,12 +141,14 @@ Proof.
     simp _conv conv_ne; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (IH tt).
+    cbn ; rewrite grade_eqb_refl ; cbn.
     econstructor.
   - intros * ? [IH ?] **.
     unfold graph.
     simp _conv conv_ne; cbn ; rewrite ?grade_eqb_refl ; cbn.
     econstructor.
     1: exact (IH tt).
+    cbn ; rewrite grade_eqb_refl ; cbn.
     econstructor.
   - intros * ? [ihe ?] ? [ihP] ? [ihhr] **.
     unfold graph.
@@ -287,8 +289,8 @@ all: try solve [case c ; constructor].
 - eapply (ne_view1_dest _ (eApp _ _)).
 - eapply (ne_view1_dest _ (eNatElim _ _ _ _ _)).
 - eapply (ne_view1_dest _ (eEmptyElim _)).
-- eapply (ne_view1_dest _ eFst).
-- eapply (ne_view1_dest _ eSnd).
+- eapply (ne_view1_dest _ (eFst _)).
+- eapply (ne_view1_dest _ (eSnd _)).
 - eapply (ne_view1_dest _ (eIdElim _ _ _ _ _)).
 Defined.
 
@@ -388,9 +390,11 @@ Proof.
     cbn ; econstructor.
   - econstructor.
     1: exact (g tt whnf_tSig).
+    cbn ; rewrite grade_eqb_refl ; cbn.
     econstructor.
   - econstructor.
     1: exact (g tt whnf_tSig).
+    cbn ; rewrite grade_eqb_refl ; cbn.
     econstructor.
   - econstructor.
     1: exact (g1 tt whnf_tSort).

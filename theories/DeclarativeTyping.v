@@ -106,10 +106,10 @@ Section Definitions.
         [Γ |- tPair gr A B a b : tSig gr A B]
       | wfTermFst {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
-        [Γ |- tFst p : A]
+        [Γ |- tFst gr p : A]
       | wfTermSnd {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
-        [Γ |- tSnd p : B[(tFst p)..]]
+        [Γ |- tSnd gr p : B[(tFst gr p)..]]
       | wfTermId {Γ} {A x y} :
           [Γ |- A : U] ->
           [Γ |- x : A] ->
@@ -227,25 +227,25 @@ Section Definitions.
           [Γ |- tPair gr A' B' a b ≅ tPair gr A'' B'' a' b' : tSig gr A B]
       | TermPairEta {Γ} {gr A B p} :
           [Γ |- p : tSig gr A B] ->
-          [Γ |- tPair gr A B (tFst p) (tSnd p) ≅ p : tSig gr A B]
+          [Γ |- tPair gr A B (tFst gr p) (tSnd gr p) ≅ p : tSig gr A B]
       | TermFstCong {Γ gr A B p p'} :
         [Γ |- p ≅ p' : tSig gr A B] ->
-        [Γ |- tFst p ≅ tFst p' : A]
+        [Γ |- tFst gr p ≅ tFst gr p' : A]
       | TermFstBeta {Γ gr A B a b} :
         [Γ |- A] ->
         [Γ ,, A |- B] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
-        [Γ |- tFst (tPair gr A B a b) ≅ a : A]
+        [Γ |- tFst gr (tPair gr A B a b) ≅ a : A]
       | TermSndCong {Γ gr A B p p'} :
         [Γ |- p ≅ p' : tSig gr A B] ->
-        [Γ |- tSnd p ≅ tSnd p' : B[(tFst p)..]]
+        [Γ |- tSnd gr p ≅ tSnd gr p' : B[(tFst gr p)..]]
       | TermSndBeta {Γ gr A B a b} :
         [Γ |- A] ->
         [Γ ,, A |- B] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
-        [Γ |- tSnd (tPair gr A B a b) ≅ b : B[(tFst (tPair gr A B a b))..]]
+        [Γ |- tSnd gr (tPair gr A B a b) ≅ b : B[(tFst gr (tPair gr A B a b))..]]
       | TermIdCong {Γ A A' x x' y y'} :
         (* [Γ |- A] -> ?  *)
         [Γ |- A ≅ A' : U] ->
@@ -356,11 +356,11 @@ Section Definitions.
 
   | neuConvFst {gr A B p p'} :
       [Γ |- p ~ p' : tSig gr A B] ->
-      [Γ |- tFst p ~ tFst p' : A]
+      [Γ |- tFst gr p ~ tFst gr p' : A]
 
   | neuConvSnd {gr A B p p'} :
       [Γ |- p ~ p' : tSig gr A B] ->
-      [Γ |- tSnd p ~ tSnd p' : B[(tFst p)..]]
+      [Γ |- tSnd gr p ~ tSnd gr p' : B[(tFst gr p)..]]
 
   | neuConvId {A A' x x' P P' hr hr' y y' e e'} :
       [Γ |- A ≅ A'] ->
@@ -522,8 +522,8 @@ Definition termGenData (Γ : context) (t T : term) : Type :=
     | tSig gr A B => [× T = U, [Γ |- A : U] & [Γ ,, A |- B : U]]
     | tPair gr A B a b =>
      [× T = tSig gr A B, [Γ |- A], [Γ,, A |- B], [Γ |- a : A] & [Γ |- b : B[a..]]]
-    | tFst p => ∑ gr A B, T = A × [Γ |- p : tSig gr A B]
-    | tSnd p => ∑ gr A B, T = B[(tFst p)..] × [Γ |- p : tSig gr A B]
+    | tFst gr p => ∑ A B, T = A × [Γ |- p : tSig gr A B]
+    | tSnd gr p => ∑ A B, T = B[(tFst gr p)..] × [Γ |- p : tSig gr A B]
     | tId A x y => [× T = U, [Γ |- A : U], [Γ |- x : A] & [Γ |- y : A]]
     | tRefl A x => [× T = tId A x x, [Γ |- A] & [Γ |- x : A]]
     | tIdElim A x P hr y e => 

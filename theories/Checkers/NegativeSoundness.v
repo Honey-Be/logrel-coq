@@ -390,10 +390,11 @@ Section ConvSoundNeg.
 
       + intros [Hpost]%implem_tconv_graph ; tea.
         eapply algo_conv_sound in Hpost as Hconv ; tea.
-        eapply dup in pre as [pre [[? (?&(?&?&?&->&Hp)&?)%termGen'] _]].
-        now destruct T.
+        eapply dup in pre as [pre [[? (?&(?&?&->&Hp)&?)%termGen'] _]].
+        destruct T ; cbn ; try easy.
+        now destruct (grade_eqb _ _).
 
-      + intros ? Hneg [? (?&?&?&?&[[= <-]])%neuConvGen].
+      + intros ? Hneg [? (?&?&?&[[= <-]])%neuConvGen].
         eapply Hneg.
         eexists ; split ; gen_typing.
 
@@ -404,10 +405,11 @@ Section ConvSoundNeg.
 
       + intros [Hpost]%implem_tconv_graph ; tea.
         eapply algo_conv_sound in Hpost as Hconv ; tea.
-        eapply dup in pre as [pre [[? (?&(?&?&?&->&Hp)&?)%termGen'] _]].
-        now destruct T.
+        eapply dup in pre as [pre [[? (?&(?&?&->&Hp)&?)%termGen'] _]].
+        destruct T ; cbn ; try easy.
+        now destruct (grade_eqb _ _).
 
-      + intros ? Hneg [? (?&?&?&?&[[= <-]])%neuConvGen].
+      + intros ? Hneg [? (?&?&?&[[= <-]])%neuConvGen].
         eapply Hneg.
         eexists ; split ; gen_typing.
 
@@ -688,17 +690,23 @@ Section TypingSoundNeg.
 
     - split ; tea.
       intros [|] ; cbn.
-      2: intros _ IH ? (?&(?&?&?&[])&?)%termGen' ; now eapply IH.
+      2: intros _ IH ? (?&(?&?&[])&?)%termGen' ; now eapply IH.
       intros ?%implem_typing_sound _ ; tea ; cbn in *.
       destruct x ; cbn ; try easy.
-      all: eintros ? (?&(?&?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence.
+      all: try solve [eintros ? (?&(?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence].
+      destruct (grade_eqb _ _) eqn:Hg ; cbn ; [easy|].
+      apply grade_eqb_false in Hg.
+      eintros ? (?&(?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence.
 
     - split ; tea.
       intros [|] ; cbn.
-      2: intros _ IH ? (?&(?&?&?&[])&?)%termGen' ; now eapply IH.
+      2: intros _ IH ? (?&(?&?&[])&?)%termGen' ; now eapply IH.
       intros ?%implem_typing_sound _ ; tea ; cbn in *.
       destruct x ; cbn ; try easy.
-      all: eintros ? (?&(?&?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence.
+      all: try solve [eintros ? (?&(?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence].
+      destruct (grade_eqb _ _) eqn:Hg ; cbn ; [easy|].
+      apply grade_eqb_false in Hg.
+      eintros ? (?&(?&?&[? (?&?&?)%infer_sig])&?)%termGen' ; tea ; congruence.
 
     - split ; tea.
       intros [|] ; cbn.

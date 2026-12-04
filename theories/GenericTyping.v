@@ -310,10 +310,10 @@ Section GenericTyping.
         [Γ |- tPair gr A B a b : tSig gr A B] ;
     ty_fst {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
-        [Γ |- tFst p : A] ;
+        [Γ |- tFst gr p : A] ;
     ty_snd {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
-        [Γ |- tSnd p : B[(tFst p)..]] ;
+        [Γ |- tSnd gr p : B[(tFst gr p)..]] ;
     ty_Id {Γ} {A x y} :
       [Γ |- A : U] ->
       [Γ |- x : A] ->
@@ -406,8 +406,8 @@ Section GenericTyping.
       isWfPair Γ gr A B p ->
       [Γ |- p' : tSig gr A B] ->
       isWfPair Γ gr A B p' ->
-      [Γ |- tFst p ≅ tFst p' : A] ->
-      [Γ |- tSnd p ≅ tSnd p' : B[(tFst p)..]] ->
+      [Γ |- tFst gr p ≅ tFst gr p' : A] ->
+      [Γ |- tSnd gr p ≅ tSnd gr p' : B[(tFst gr p)..]] ->
       [Γ |- p ≅ p' : tSig gr A B] ;
     convtm_empty {Γ} :
       [|-Γ] -> [Γ |- tEmpty ≅ tEmpty : U] ;
@@ -448,10 +448,10 @@ Section GenericTyping.
         [Γ |- tEmptyElim P e ~ tEmptyElim P' e' : P[e..]] ;
     convneu_fst {Γ gr A B p p'} :
       [Γ |- p ~ p' : tSig gr A B] ->
-      [Γ |- tFst p ~ tFst p' : A] ;
+      [Γ |- tFst gr p ~ tFst gr p' : A] ;
     convneu_snd {Γ gr A B p p'} :
       [Γ |- p ~ p' : tSig gr A B] ->
-      [Γ |- tSnd p ~ tSnd p' : B[(tFst p)..]] ;
+      [Γ |- tSnd gr p ~ tSnd gr p' : B[(tFst gr p)..]] ;
     convneu_IdElim {Γ A A' x x' P P' hr hr' y y' e e'} :
       (* Parameters well formed: required by declarative instance *)
       [Γ |- A] ->
@@ -521,19 +521,19 @@ Section GenericTyping.
       [Γ ,, A |- B] ->
       [Γ |- a : A] ->
       [Γ |- b : B[a..]] ->
-      [Γ |- tFst (tPair gr A B a b) ⤳* a : A] ;
+      [Γ |- tFst gr (tPair gr A B a b) ⤳* a : A] ;
     redtm_fst {Γ gr A B p p'} :
       [Γ |- p ⤳* p' : tSig gr A B] ->
-      [Γ |- tFst p ⤳* tFst p' : A] ;
+      [Γ |- tFst gr p ⤳* tFst gr p' : A] ;
     redtm_snd_beta {Γ gr A B a b} :
       [Γ |- A] ->
       [Γ ,, A |- B] ->
       [Γ |- a : A] ->
       [Γ |- b : B[a..]] ->
-      [Γ |- tSnd (tPair gr A B a b) ⤳* b : B[(tFst (tPair gr A B a b))..]] ;
+      [Γ |- tSnd gr (tPair gr A B a b) ⤳* b : B[(tFst gr (tPair gr A B a b))..]] ;
     redtm_snd {Γ gr A B p p'} :
       [Γ |- p ⤳* p' : tSig gr A B] ->
-      [Γ |- tSnd p ⤳* tSnd p' : B[(tFst p)..]] ;
+      [Γ |- tSnd gr p ⤳* tSnd gr p' : B[(tFst gr p)..]] ;
     redtm_idElimRefl {Γ A x P hr y A' z} :
       [Γ |- A] ->
       [Γ |- x : A] ->

@@ -103,6 +103,19 @@ Example app_grade_mismatch_rejected :
   end.
 Proof. vm_compute. exact I. Qed.
 
+(** ... nor does a projection whose grade differs from the pair's Σ grade, ... *)
+Example fst_grade_mismatch_rejected :
+  match infer ε ⟪tm (0 : ℕ ;^ 1 0 : ℕ).1^ 0⟫ with
+  | Success (exception _) => True
+  | _ => False
+  end.
+Proof. vm_compute. exact I. Qed.
+
+Goal ⟪ ε |- (0 : ℕ ;^ 1 0 : ℕ).2^ 1 : ℕ⟫.
+Proof.
+  infer_auto.
+Qed.
+
 (** ... and conversion separates types that differ only in a grade. *)
 Example conv_grade_mismatch_rejected :
   match conv_tm ε U ⟪tm ℕ →^ 0 ℕ⟫ ⟪tm ℕ →^ 1 ℕ⟫ with

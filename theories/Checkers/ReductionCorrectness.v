@@ -184,13 +184,13 @@ Section RedImplemComplete.
       2: eassumption.
       now econstructor.
     - cbn in H.
-      eapply IHπ in H as [T [[?[[?[?[?[->]]]]]]%termGen' Hsubst]].
+      eapply IHπ in H as [T [[?[[?[?[->]]]]]%termGen' Hsubst]].
       eexists; split; tea.
       intros; eapply Hsubst.
       eapply TermConv; refold; tea.
       now econstructor.
     - cbn in H.
-      eapply IHπ in H as [T [[?[[?[?[?[->]]]]]]%termGen' Hsubst]].
+      eapply IHπ in H as [T [[?[[?[?[->]]]]]%termGen' Hsubst]].
       eexists; split; tea.
       intros; eapply Hsubst.
       eapply TermConv; refold; tea.

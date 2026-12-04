@@ -209,8 +209,8 @@ Section Properties.
         [Γ |- e ≅ e' : tEmpty] &
         [Γ |- P[e..] ≅ T]]
         
-    | @whne_tFst p _, @whne_tFst p' _ => ∑ gr A B, [Γ |- p ≅ p' : tSig gr A B] × [Γ |- A ≅ T]
-    | @whne_tSnd p _, @whne_tSnd p' _ => ∑ gr A B, [Γ |- p ≅ p' : tSig gr A B] × [Γ |- B[(tFst p)..] ≅ T]
+    | @whne_tFst gr p _, @whne_tFst gr' p' _ => ∑ A B, [× gr' = gr, [Γ |- p ≅ p' : tSig gr A B] & [Γ |- A ≅ T]]
+    | @whne_tSnd gr p _, @whne_tSnd gr' p' _ => ∑ A B, [× gr' = gr, [Γ |- p ≅ p' : tSig gr A B] & [Γ |- B[(tFst gr p)..] ≅ T]]
 
     | @whne_tIdElim A x P hr y e _, @whne_tIdElim A' x' P' hr' y' e' _ =>
       [× [Γ |- A ≅ A'],

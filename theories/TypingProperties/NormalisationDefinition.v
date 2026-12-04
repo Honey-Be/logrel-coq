@@ -42,8 +42,8 @@ with dnf_tm : context -> term -> term -> Type :=
     dnf_tm Γ U (tSig gr A B)
 | termDeepPair {Γ gr p A B} :
   whnf p ->
-  dnorm_tm Γ A (tFst p) ->
-  dnorm_tm Γ B[(tFst p)..] (tSnd p) ->
+  dnorm_tm Γ A (tFst gr p) ->
+  dnorm_tm Γ B[(tFst gr p)..] (tSnd gr p) ->
   dnf_tm Γ (tSig gr A B) p
 | termDeepId {Γ A x y} :
   dnorm_tm Γ U A ->
@@ -78,10 +78,10 @@ with dneu : context -> term -> term -> Type :=
   dneu Γ P[n..] (tEmptyElim P n)
 | neuDeepFst {Γ gr n A B} :
   dneu_red Γ (tSig gr A B) n ->
-  dneu Γ A (tFst n)
+  dneu Γ A (tFst gr n)
 | neuDeepSnd {Γ gr n A B} :
   dneu_red Γ (tSig gr A B) n ->
-  dneu Γ B[(tFst n)..] (tSnd n)
+  dneu Γ B[(tFst gr n)..] (tSnd gr n)
 | neuDeepIdElim {Γ A A' x x' P hr y y' n} :
   dneu_red Γ (tId A' x' y') n ->
   dnorm_ty (Γ ,, A ,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)) P ->

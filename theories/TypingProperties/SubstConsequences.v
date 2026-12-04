@@ -533,8 +533,8 @@ Section Boundary.
       1: now eapply TermFstCong.
       econstructor; now eapply sig_ty_inv.
     - intros * ? _ ? _ ????.
-      assert [Γ |- tFst (tPair gr A B a b) : A] by now do 2 econstructor.
-      assert [Γ |- tFst (tPair gr A B a b) ≅ a : A] by now econstructor.
+      assert [Γ |- tFst gr (tPair gr A B a b) : A] by now do 2 econstructor.
+      assert [Γ |- tFst gr (tPair gr A B a b) ≅ a : A] by now econstructor.
       split.
       + eapply typing_subst1; tea.
       + now do 2 econstructor.

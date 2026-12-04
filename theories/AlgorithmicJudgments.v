@@ -68,10 +68,10 @@ Section Definitions.
       [Γ |- tEmptyElim P e ~ tEmptyElim P' e' ▹ P[e..]]
     | neuFstCongAlg {Γ gr m n A B} :
       [ Γ |- m ~h n ▹ tSig gr A B ] ->
-      [ Γ |- tFst m ~ tFst n ▹ A ]
+      [ Γ |- tFst gr m ~ tFst gr n ▹ A ]
     | neuSndCongAlg {Γ gr m n A B} :
       [ Γ |- m ~h n ▹ tSig gr A B ] ->
-      [ Γ |- tSnd m ~ tSnd n ▹ B[(tFst m)..] ]
+      [ Γ |- tSnd gr m ~ tSnd gr n ▹ B[(tFst gr m)..] ]
     | neuIdElimCong {Γ A A' A'' x x' x'' P P' hr hr' y y' y'' e e'} :
       [Γ |- e ~h e' ▹ tId A'' x'' y''] ->
       [Γ ,, A ,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) |- P ≅ P'] ->
@@ -119,8 +119,8 @@ Section Definitions.
     | termPairConvAlg {Γ : context} {gr p q A B} :
       whnf p ->
       whnf q ->
-      [ Γ |- tFst p ≅ tFst q : A] ->
-      [ Γ |- tSnd p ≅ tSnd q : B[(tFst p)..]] ->
+      [ Γ |- tFst gr p ≅ tFst gr q : A] ->
+      [ Γ |- tSnd gr p ≅ tSnd gr q : B[(tFst gr p)..]] ->
       [ Γ |- p ≅h q : tSig gr A B]
     | termIdCongAlg {Γ A A' x x' y y'} :
       [Γ |- A ≅ A' : U] ->
@@ -221,10 +221,10 @@ Section Definitions.
       [Γ |- tPair gr A B a b ▹ tSig gr A B]
     | infFst {Γ gr A B p} :
       [Γ |- p ▹h tSig gr A B] ->
-      [Γ |- tFst p ▹ A]
+      [Γ |- tFst gr p ▹ A]
     | infSnd {Γ gr A B p} :
       [Γ |- p ▹h tSig gr A B] ->
-      [Γ |- tSnd p ▹ B[(tFst p)..]]
+      [Γ |- tSnd gr p ▹ B[(tFst gr p)..]]
     | infId {Γ A x y} :
       [Γ |- A ▹h U] ->
       [Γ |- x ◃ A] ->
@@ -319,13 +319,13 @@ with UConvRedAlg : term -> term -> Type :=
     [tPair gr A B p q ≅h tPair gr A' B' p' q']
   | PairNeUAlg {gr A B p q n'} :
     whne n' ->
-    [p ≅ tFst n'] ->
-    [q ≅ tSnd n'] ->
+    [p ≅ tFst gr n'] ->
+    [q ≅ tSnd gr n'] ->
     [tPair gr A B p q ≅h n']
   | NePairUAlg {gr n A' B' p' q'} :
     whne n ->
-    [tFst n ≅ p'] ->
-    [tSnd n ≅ q'] ->
+    [tFst gr n ≅ p'] ->
+    [tSnd gr n ≅ q'] ->
     [n ≅h tPair gr A' B' p' q']
   | IdCongUAlg {A A' x x' y y'} :
     [A ≅ A'] ->
@@ -356,12 +356,12 @@ with UConvNeuAlg : term  -> term -> Type :=
     [e ~ e'] ->
     [P ≅ P'] ->
     [tEmptyElim P e ~ tEmptyElim P' e']
-  | FstCongUAlg {m n} :
+  | FstCongUAlg {gr m n} :
     [m ~ n] ->
-    [tFst m ~ tFst n]
-  | SndCongUAlg {m n} :
+    [tFst gr m ~ tFst gr n]
+  | SndCongUAlg {gr m n} :
     [m ~ n] ->
-    [tSnd m ~ tSnd n]
+    [tSnd gr m ~ tSnd gr n]
   | IdElimCongUAlg {A A' x x' P P' hr hr' y y' e e'} :
     [e ~ e'] ->
     [P ≅ P'] ->

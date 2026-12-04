@@ -425,10 +425,10 @@ Proof. now bsimpl. Qed.
 Lemma wk_pair {gr A B a b Γ Δ} (ρ : Δ ≤ Γ) : tPair gr A⟨ρ⟩ B⟨wk_up A ρ⟩ a⟨ρ⟩ b⟨ρ⟩ = (tPair gr A B a b)⟨ρ⟩.
 Proof. now bsimpl. Qed.
 
-Lemma wk_fst {p Γ Δ} (ρ : Δ ≤ Γ) : tFst p⟨ρ⟩ = (tFst p)⟨ρ⟩.
+Lemma wk_fst {gr p Γ Δ} (ρ : Δ ≤ Γ) : tFst gr p⟨ρ⟩ = (tFst gr p)⟨ρ⟩.
 Proof. now cbn. Qed.
 
-Lemma wk_snd {p Γ Δ} (ρ : Δ ≤ Γ) : tSnd p⟨ρ⟩ = (tSnd p)⟨ρ⟩.
+Lemma wk_snd {gr p Γ Δ} (ρ : Δ ≤ Γ) : tSnd gr p⟨ρ⟩ = (tSnd gr p)⟨ρ⟩.
 Proof. now cbn. Qed.
 
 Lemma wk_comp {Γ Δ p q A f g} (ρ : Δ ≤ Γ) : (comp p q A f g)⟨ρ⟩ = comp p q A⟨ρ⟩ f⟨ρ⟩ g⟨ρ⟩.

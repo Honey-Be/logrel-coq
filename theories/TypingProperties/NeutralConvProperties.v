@@ -133,8 +133,8 @@ Section NeuConvProperties.
           [Γ |- n ~ n' : tNat] & [Γ |- P[n..] ≅ T]]
       | tEmptyElim P e => ∑ P' e',
         [× t' = tEmptyElim P' e', [Γ,, tEmpty |- P ≅ P'], [Γ |- e ~ e' : tEmpty] & [Γ |- P[e..] ≅ T]]
-      | tFst p => ∑ gr A B p', [× t' = tFst p', [Γ |- p ~ p' : tSig gr A B] & [Γ |- A ≅ T]]
-      | tSnd p => ∑ gr A B p', [× t' = tSnd p', [Γ |- p ~ p' : tSig gr A B] & [Γ |- B[(tFst p)..] ≅ T ]]
+      | tFst gr p => ∑ A B p', [× t' = tFst gr p', [Γ |- p ~ p' : tSig gr A B] & [Γ |- A ≅ T]]
+      | tSnd gr p => ∑ A B p', [× t' = tSnd gr p', [Γ |- p ~ p' : tSig gr A B] & [Γ |- B[(tFst gr p)..] ≅ T ]]
       | tIdElim A x P hr y e => ∑ A' x' P' hr' y' e',
         [× t' = tIdElim A' x' P' hr' y' e',
           [Γ |- A ≅ A'], [Γ |- x ≅ x' : A], [Γ,, A,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) |- P ≅ P'],
@@ -340,10 +340,10 @@ Section NeuConvProperties.
       eapply typing_subst1 ; tea.
       now eapply conv_neu_sound.
 
-    - eapply termGen' in Hty as [? [(?&?&?&[-> []%IHHconv%sig_ty_inj])]].
+    - eapply termGen' in Hty as [? [(?&?&[-> []%IHHconv%sig_ty_inj])]].
       now eapply TypeTrans.
 
-    - eapply termGen' in Hty as [? [(?&?&?&[-> []%IHHconv%sig_ty_inj])]].
+    - eapply termGen' in Hty as [? [(?&?&[-> []%IHHconv%sig_ty_inj])]].
       eapply TypeTrans ; tea.
       eapply typing_subst1.
       2: eassumption.

@@ -21,8 +21,8 @@ Inductive term : Type :=
   | tEmptyElim : term -> term -> term
   | tSig : grade -> term -> term -> term
   | tPair : grade -> term -> term -> term -> term -> term
-  | tFst : term -> term
-  | tSnd : term -> term
+  | tFst : grade -> term -> term
+  | tSnd : grade -> term -> term
   | tId : term -> term -> term -> term
   | tRefl : term -> term -> term
   | tIdElim : term -> term -> term -> term -> term -> term -> term.
@@ -115,14 +115,14 @@ exact (eq_trans
          (ap (fun x => tPair g t0 t1 t2 x) H3)).
 Qed.
 
-Lemma congr_tFst {s0 : term} {t0 : term} (H0 : s0 = t0) : tFst s0 = tFst t0.
+Lemma congr_tFst {g : grade} {s0 : term} {t0 : term} (H0 : s0 = t0) : tFst g s0 = tFst g t0.
 Proof.
-exact (eq_trans eq_refl (ap (fun x => tFst x) H0)).
+exact (eq_trans eq_refl (ap (fun x => tFst g x) H0)).
 Qed.
 
-Lemma congr_tSnd {s0 : term} {t0 : term} (H0 : s0 = t0) : tSnd s0 = tSnd t0.
+Lemma congr_tSnd {g : grade} {s0 : term} {t0 : term} (H0 : s0 = t0) : tSnd g s0 = tSnd g t0.
 Proof.
-exact (eq_trans eq_refl (ap (fun x => tSnd x) H0)).
+exact (eq_trans eq_refl (ap (fun x => tSnd g x) H0)).
 Qed.
 
 Lemma congr_tId {s0 : term} {s1 : term} {s2 : term} {t0 : term} {t1 : term}
@@ -191,8 +191,8 @@ Fixpoint ren_term (xi_term : nat -> nat) (s : term) {struct s} : term :=
   | tPair g s0 s1 s2 s3 =>
       tPair g (ren_term xi_term s0) (ren_term (upRen_term_term xi_term) s1)
         (ren_term xi_term s2) (ren_term xi_term s3)
-  | tFst s0 => tFst (ren_term xi_term s0)
-  | tSnd s0 => tSnd (ren_term xi_term s0)
+  | tFst g s0 => tFst g (ren_term xi_term s0)
+  | tSnd g s0 => tSnd g (ren_term xi_term s0)
   | tId s0 s1 s2 =>
       tId (ren_term xi_term s0) (ren_term xi_term s1) (ren_term xi_term s2)
   | tRefl s0 s1 => tRefl (ren_term xi_term s0) (ren_term xi_term s1)
@@ -237,8 +237,8 @@ term :=
       tPair g (subst_term sigma_term s0)
         (subst_term (up_term_term sigma_term) s1) (subst_term sigma_term s2)
         (subst_term sigma_term s3)
-  | tFst s0 => tFst (subst_term sigma_term s0)
-  | tSnd s0 => tSnd (subst_term sigma_term s0)
+  | tFst g s0 => tFst g (subst_term sigma_term s0)
+  | tSnd g s0 => tSnd g (subst_term sigma_term s0)
   | tId s0 s1 s2 =>
       tId (subst_term sigma_term s0) (subst_term sigma_term s1)
         (subst_term sigma_term s2)
@@ -298,8 +298,8 @@ subst_term sigma_term s = s :=
         (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s1)
         (idSubst_term sigma_term Eq_term s2)
         (idSubst_term sigma_term Eq_term s3)
-  | tFst s0 => congr_tFst (idSubst_term sigma_term Eq_term s0)
-  | tSnd s0 => congr_tSnd (idSubst_term sigma_term Eq_term s0)
+  | tFst g s0 => congr_tFst (idSubst_term sigma_term Eq_term s0)
+  | tSnd g s0 => congr_tSnd (idSubst_term sigma_term Eq_term s0)
   | tId s0 s1 s2 =>
       congr_tId (idSubst_term sigma_term Eq_term s0)
         (idSubst_term sigma_term Eq_term s1)
@@ -370,8 +370,8 @@ ren_term xi_term s = ren_term zeta_term s :=
            (upExtRen_term_term _ _ Eq_term) s1)
         (extRen_term xi_term zeta_term Eq_term s2)
         (extRen_term xi_term zeta_term Eq_term s3)
-  | tFst s0 => congr_tFst (extRen_term xi_term zeta_term Eq_term s0)
-  | tSnd s0 => congr_tSnd (extRen_term xi_term zeta_term Eq_term s0)
+  | tFst g s0 => congr_tFst (extRen_term xi_term zeta_term Eq_term s0)
+  | tSnd g s0 => congr_tSnd (extRen_term xi_term zeta_term Eq_term s0)
   | tId s0 s1 s2 =>
       congr_tId (extRen_term xi_term zeta_term Eq_term s0)
         (extRen_term xi_term zeta_term Eq_term s1)
@@ -444,8 +444,8 @@ subst_term sigma_term s = subst_term tau_term s :=
            (upExt_term_term _ _ Eq_term) s1)
         (ext_term sigma_term tau_term Eq_term s2)
         (ext_term sigma_term tau_term Eq_term s3)
-  | tFst s0 => congr_tFst (ext_term sigma_term tau_term Eq_term s0)
-  | tSnd s0 => congr_tSnd (ext_term sigma_term tau_term Eq_term s0)
+  | tFst g s0 => congr_tFst (ext_term sigma_term tau_term Eq_term s0)
+  | tSnd g s0 => congr_tSnd (ext_term sigma_term tau_term Eq_term s0)
   | tId s0 s1 s2 =>
       congr_tId (ext_term sigma_term tau_term Eq_term s0)
         (ext_term sigma_term tau_term Eq_term s1)
@@ -524,9 +524,9 @@ Fixpoint compRenRen_term (xi_term : nat -> nat) (zeta_term : nat -> nat)
            (up_ren_ren _ _ _ Eq_term) s1)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s2)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s3)
-  | tFst s0 =>
+  | tFst g s0 =>
       congr_tFst (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
-  | tSnd s0 =>
+  | tSnd g s0 =>
       congr_tSnd (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
   | tId s0 s1 s2 =>
       congr_tId (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
@@ -612,9 +612,9 @@ subst_term tau_term (ren_term xi_term s) = subst_term theta_term s :=
            s1)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s2)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s3)
-  | tFst s0 =>
+  | tFst g s0 =>
       congr_tFst (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
-  | tSnd s0 =>
+  | tSnd g s0 =>
       congr_tSnd (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
   | tId s0 s1 s2 =>
       congr_tId (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
@@ -718,10 +718,10 @@ ren_term zeta_term (subst_term sigma_term s) = subst_term theta_term s :=
            (up_subst_ren_term_term _ _ _ Eq_term) s1)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s2)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s3)
-  | tFst s0 =>
+  | tFst g s0 =>
       congr_tFst
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s0)
-  | tSnd s0 =>
+  | tSnd g s0 =>
       congr_tSnd
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s0)
   | tId s0 s1 s2 =>
@@ -831,10 +831,10 @@ subst_term tau_term (subst_term sigma_term s) = subst_term theta_term s :=
            (up_subst_subst_term_term _ _ _ Eq_term) s1)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s2)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s3)
-  | tFst s0 =>
+  | tFst g s0 =>
       congr_tFst
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s0)
-  | tSnd s0 =>
+  | tSnd g s0 =>
       congr_tSnd
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s0)
   | tId s0 s1 s2 =>
@@ -982,8 +982,8 @@ Fixpoint rinst_inst_term (xi_term : nat -> nat) (sigma_term : nat -> term)
            (rinstInst_up_term_term _ _ Eq_term) s1)
         (rinst_inst_term xi_term sigma_term Eq_term s2)
         (rinst_inst_term xi_term sigma_term Eq_term s3)
-  | tFst s0 => congr_tFst (rinst_inst_term xi_term sigma_term Eq_term s0)
-  | tSnd s0 => congr_tSnd (rinst_inst_term xi_term sigma_term Eq_term s0)
+  | tFst g s0 => congr_tFst (rinst_inst_term xi_term sigma_term Eq_term s0)
+  | tSnd g s0 => congr_tSnd (rinst_inst_term xi_term sigma_term Eq_term s0)
   | tId s0 s1 s2 =>
       congr_tId (rinst_inst_term xi_term sigma_term Eq_term s0)
         (rinst_inst_term xi_term sigma_term Eq_term s1)

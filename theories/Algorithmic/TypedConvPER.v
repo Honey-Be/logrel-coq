@@ -309,7 +309,7 @@ Section Symmetry.
     - intros * ??? [ihFst] ? [ihSnd] [ihp ihq] **.
       econstructor; tea.
       1: now eapply ihFst.
-      assert [Δ |-[ de ] B[(tFst p)..] ≅ B[(tFst q)..]]. 1:{
+      assert [Δ |-[ de ] B[(tFst gr p)..] ≅ B[(tFst gr q)..]]. 1:{
         eapply stability; [|now symmetry].
         eapply typing_subst1; tea.
         eapply boundary, sig_ty_inv in ihp as [].

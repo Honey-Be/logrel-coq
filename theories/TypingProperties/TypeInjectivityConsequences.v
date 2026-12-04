@@ -426,22 +426,24 @@ Section SubjectReduction.
       econstructor.
       1: now econstructor.
       now eapply IHHred.
-    - apply termGen' in Hty as [? [[?[?[?[->]]]]]].
+    - apply termGen' in Hty as [? [[?[?[->]]]]].
       eapply TermConv; tea ; refold.
       now econstructor.
-    - apply termGen' in Hty as [?[[?[?[?[-> h]]]]]].
+    - apply termGen' in Hty as [?[[?[?[-> h]]]]].
       apply termGen' in h as [?[[->] u]].
+      pose proof (sig_ty_inj_grade _ _ _ _ _ u); subst gr'.
       destruct (sig_ty_inj _ _ _ _ _ u).
       eapply TermConv; refold.
       1: econstructor ; tea.
       now etransitivity.
-    - apply termGen' in Hty as [? [[?[?[?[->]]]]]].
+    - apply termGen' in Hty as [? [[?[?[->]]]]].
       eapply TermConv; tea ; refold.
       now econstructor.
-    - apply termGen' in Hty as [?[[?[?[?[-> h]]]]]].
+    - apply termGen' in Hty as [?[[?[?[-> h]]]]].
       apply termGen' in h as [?[[->] u]].
+      pose proof (sig_ty_inj_grade _ _ _ _ _ u); subst gr'.
       destruct (sig_ty_inj _ _ _ _ _ u).
-      assert [Γ |- B[(tFst (tPair gr A0 B a b))..] ≅ A].
+      assert [Γ |- B[(tFst gr (tPair gr A0 B a b))..] ≅ A].
       1:{ etransitivity; tea. eapply typing_subst1; tea.
         eapply TermConv; refold. 2: now symmetry.
         eapply TermRefl; refold; gen_typing.

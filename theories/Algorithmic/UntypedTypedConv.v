@@ -538,7 +538,7 @@ Section UntypedToTyped.
 
       eapply neuFstCongAlg_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
       eapply IH in Hpre0 as [? [Hpost0]%dup].
-      eapply algo_conv_sound, FstCongUAlg_bridge in Hpost0 as (?&?&?&[Hconv [Hpre1 ]%dup]); eauto.
+      eapply algo_conv_sound, FstCongUAlg_bridge in Hpost0 as (?&?&[Hconv [Hpre1 ]%dup]); eauto.
       eapply red_compl_sig_r in Hconv as (?&?&[]).
       eapply convneu_conv in Hpre1 ; refold.
       2: symmetry ; econstructor ; tea ; boundary.
@@ -551,7 +551,7 @@ Section UntypedToTyped.
 
       eapply neuSndCongAlg_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
       eapply IH in Hpre0 as [? [Hpost0]%dup].
-      eapply algo_conv_sound, SndCongUAlg_bridge in Hpost0 as (?&?&?&[Hconv [Hpre1 ?]%dup]); eauto.
+      eapply algo_conv_sound, SndCongUAlg_bridge in Hpost0 as (?&?&[Hconv [Hpre1 ?]%dup]); eauto.
       eapply red_compl_sig_r in Hconv as (?&?&[]).
       eapply convneu_conv in Hpre1 ; refold.
       2: symmetry ; econstructor ; tea ; boundary.

@@ -150,7 +150,7 @@ Definition hconv_fst
         reflect (PolyRed.shpRed RA ρ h))
   {n n' Δ} (ρ : Δ ≤ Γ) (h : [ |- Δ])  :
   [Γ |- n : A] -> [Γ |- n' : A] -> [Γ |- n ~ n' : A] ->
-  [PolyRed.shpRed RA ρ h | Δ ||- tFst n⟨ρ⟩ ≅ tFst n'⟨ρ⟩ : _].
+  [PolyRed.shpRed RA ρ h | Δ ||- tFst (ParamRedTy.grd RA) n⟨ρ⟩ ≅ tFst (ParamRedTy.grd RA) n'⟨ρ⟩ : _].
 Proof.
   intros; eapply ihdom; rewrite !wk_fst.
   1,2: eapply ty_wk; tea; now eapply ty_fst, ty_conv.
@@ -167,7 +167,7 @@ Definition hconv_snd
   {n n' Δ} (ρ : Δ ≤ Γ) (h : [ |- Δ])
   (tyn : [Γ |- n : A]) (tyn' : [Γ |- n' : A]) (convnn' : [Γ |- n ~ n' : A])
   (hfst := hconv_fst ihdom ρ h tyn tyn' convnn') :
-  [PolyRed.posRed RA ρ h hfst | Δ ||- tSnd n⟨ρ⟩ ≅ tSnd n'⟨ρ⟩ : _].
+  [PolyRed.posRed RA ρ h hfst | Δ ||- tSnd (ParamRedTy.grd RA) n⟨ρ⟩ ≅ tSnd (ParamRedTy.grd RA) n'⟨ρ⟩ : _].
 Proof.
   intros; eapply ihcod; rewrite !wk_fst, !wk_snd, <-subst_ren_subst_mixed.
   1,2: eapply ty_wk; tea.

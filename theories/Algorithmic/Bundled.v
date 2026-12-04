@@ -560,37 +560,37 @@ Section Invariants.
     now econstructor.
   Qed.
 
-  Lemma neuFstCongAlg_prem0 (Γ : context) (m n : term) :
-    well_typed (ta := de) Γ (tFst m) × well_typed (ta := de) Γ (tFst n) ->
+  Lemma neuFstCongAlg_prem0 {gr} (Γ : context) (m n : term) :
+    well_typed (ta := de) Γ (tFst gr m) × well_typed (ta := de) Γ (tFst gr n) ->
     well_typed (ta := de) Γ m × well_typed (ta := de) Γ n.
   Proof.
-    intros * [[? (?&(?&?&?&[->])&?)%termGen'] [? (?&(?&?&?&[->])&?)%termGen']].
+    intros * [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
     split ; now eexists.
   Qed.
 
   Lemma neuFstCongAlg_concl {gr} (Γ : context) (m n A B : term) :
     [Γ |-[ de ] m ~ n : tSig gr A B] ->
-    well_typed (ta := de) Γ (tFst m) × well_typed (ta := de) Γ (tFst n) ->
-    [Γ |-[ de ] tFst m ~ tFst n : A].
+    well_typed (ta := de) Γ (tFst gr m) × well_typed (ta := de) Γ (tFst gr n) ->
+    [Γ |-[ de ] tFst gr m ~ tFst gr n : A].
   Proof.
-    intros * ? [[? (?&(?&?&?&[->])&?)%termGen'] [? (?&(?&?&?&[->])&?)%termGen']].
+    intros * ? [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
     now econstructor.
   Qed.
 
-  Lemma neuSndCongAlg_prem0 (Γ : context) (m n : term) :
-    well_typed (ta := de) Γ (tSnd m) × well_typed (ta := de) Γ (tSnd n) ->
+  Lemma neuSndCongAlg_prem0 {gr} (Γ : context) (m n : term) :
+    well_typed (ta := de) Γ (tSnd gr m) × well_typed (ta := de) Γ (tSnd gr n) ->
     well_typed (ta := de) Γ m × well_typed (ta := de) Γ n.
   Proof.
-    intros * [[? (?&(?&?&?&[->])&?)%termGen'] [? (?&(?&?&?&[->])&?)%termGen']].
+    intros * [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
     split ; now eexists.
   Qed.
 
   Lemma neuSndCongAlg_concl {gr}  (Γ : context) (m n A B : term) :
     [Γ |-[ de ] m ~ n : tSig gr A B] ->
-    well_typed (ta := de) Γ (tSnd m) × well_typed (ta := de) Γ (tSnd n) ->
-    [Γ |-[ de ] tSnd m ~ tSnd n : B[(tFst m)..]].
+    well_typed (ta := de) Γ (tSnd gr m) × well_typed (ta := de) Γ (tSnd gr n) ->
+    [Γ |-[ de ] tSnd gr m ~ tSnd gr n : B[(tFst gr m)..]].
   Proof.
-    intros * ? [[? (?&(?&?&?&[->])&?)%termGen'] [? (?&(?&?&?&[->])&?)%termGen']].
+    intros * ? [[? (?&(?&?&[->])&?)%termGen'] [? (?&(?&?&[->])&?)%termGen']].
     now econstructor.
   Qed.
 
@@ -819,7 +819,7 @@ Section Invariants.
     whnf p ->
     whnf q ->
     [Γ |-[ de ] p : tSig gr A B] × [Γ |-[ de ] q : tSig gr A B] ->
-    [Γ |-[ de ] tFst p : A] × [Γ |-[ de ] tFst q : A].
+    [Γ |-[ de ] tFst gr p : A] × [Γ |-[ de ] tFst gr q : A].
   Proof.
     intros * ?? [].
     split.
@@ -829,9 +829,9 @@ Section Invariants.
   Lemma termPairConvAlg_prem3 {gr} (Γ : context) (p q A B : term) :
     whnf p ->
     whnf q ->
-    [Γ |-[ de ] tFst p ≅ tFst q : A] ->
+    [Γ |-[ de ] tFst gr p ≅ tFst gr q : A] ->
     [Γ |-[ de ] p : tSig gr A B] × [Γ |-[ de ] q : tSig gr A B] ->
-    [Γ |-[ de ] tSnd p : B[(tFst p)..]] × [Γ |-[ de ] tSnd q : B[(tFst p)..]].
+    [Γ |-[ de ] tSnd gr p : B[(tFst gr p)..]] × [Γ |-[ de ] tSnd gr q : B[(tFst gr p)..]].
   Proof.
     intros * ?? ? [Hp ].
     split.
@@ -847,8 +847,8 @@ Section Invariants.
   Lemma termPairConvAlg_concl {gr} (Γ : context) (p q A B : term) :
     whnf p ->
     whnf q ->
-    [Γ |-[ de ] tFst p ≅ tFst q : A] ->
-    [Γ |-[ de ] tSnd p ≅ tSnd q : B[(tFst p)..]] ->
+    [Γ |-[ de ] tFst gr p ≅ tFst gr q : A] ->
+    [Γ |-[ de ] tSnd gr p ≅ tSnd gr q : B[(tFst gr p)..]] ->
     [Γ |-[ de ] p : tSig gr A B] × [Γ |-[ de ] q : tSig gr A B] -> [Γ |-[ de ] p ≅ q : tSig gr A B].
   Proof.
     intros * ?? ? ? [Hp].
@@ -1439,14 +1439,14 @@ Section BundledTyping.
       edestruct ih as (?&?&?); tea.
       split;[eauto|..].
       split ; [econstructor|..] ; eauto.
-      intros ? (?&(?&?&?&[->])&?)%termGen'.
+      intros ? (?&(?&?&[->])&?)%termGen'.
       etransitivity ; tea.
       now eapply sig_ty_inj.
     - intros * ? ih ?.
       edestruct ih as (?&?&?); tea.
       split;[eauto|..].
       split ; [econstructor|..] ; eauto.
-      intros ? (?&(?&?&?&[->])&?)%termGen'.
+      intros ? (?&(?&?&[->])&?)%termGen'.
       etransitivity ; tea.
       eapply typing_subst1.
       1: now eapply TermRefl ; econstructor.

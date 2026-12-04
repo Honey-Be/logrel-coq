@@ -255,7 +255,7 @@ Section AlgoStr.
       + easy.
 
     - funelim (uconv_ne _) ; cbn.
-      1-4,6,9-12: solve [crush].
+      all: try solve [crush].
 
       + intros.
         inversion eqargs ; subst ; clear eqargs.
@@ -334,10 +334,10 @@ Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!TypeReductionComplete d
     - apply section_S.
   Qed.
 
-  Lemma uconv_expand_ne_fst n n' :
+  Lemma uconv_expand_ne_fst gr n n' :
     whne n ->
     whne n' ->
-    domain _uconv (tm_state, tFst n, tFst n') ->
+    domain _uconv (tm_state, tFst gr n, tFst gr n') ->
     domain _uconv (ne_state, n, n').
   Proof.
     intros w w' [v g].
@@ -353,6 +353,7 @@ Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!TypeReductionComplete d
     simp _uconv uconv_tm_red in g.
     apply (orec_graph_rec_inv _uconv) in g as [? [g _]] ; cbn in *.
     simp _uconv uconv_ne in g ; cbn in *.
+    rewrite grade_eqb_refl in g ; cbn in g.
     apply (orec_graph_rec_inv _uconv) in g as [r [g _]] ; cbn in *.
     now eexists.
   Qed.
