@@ -505,6 +505,39 @@ Section PremisePreserve.
     now econstructor.
   Qed.
 
+  Lemma NilCongUAlg_retype Γ T A A' :
+    [Γ |-[ de ] tNil A : T] × [Γ |-[ de ] tNil A' : T] ->
+    [Γ |-[de] tList A ≅ T] × ([Γ |-[ de ] tNil A : tList A] × [Γ |-[ de ] tNil A' : tList A]).
+  Proof.
+    intros [[? [[->] Hconv]]%termGen' [? [[->] Hconv']]%termGen'].
+    split; [tea|split].
+    - now econstructor.
+    - eapply wfTermConv; [now econstructor|].
+      eapply TypeTrans; [exact Hconv'|now eapply TypeSym].
+  Qed.
+
+  Lemma ConsCongUAlg_retype Γ T A hd tl A' hd' tl' :
+    [Γ |-[ de ] tCons A hd tl : T] × [Γ |-[ de ] tCons A' hd' tl' : T] ->
+    [Γ |-[de] tList A ≅ T] × ([Γ |-[ de ] tCons A hd tl : tList A] × [Γ |-[ de ] tCons A' hd' tl' : tList A]).
+  Proof.
+    intros [[? [[->] Hconv]]%termGen' [? [[->] Hconv']]%termGen'].
+    split; [tea|split].
+    - now econstructor.
+    - eapply wfTermConv; [now econstructor|].
+      eapply TypeTrans; [exact Hconv'|now eapply TypeSym].
+  Qed.
+
+  Lemma ListElimCongUAlg_bridge {gp gq gr} Γ T A P hn hc n A' P' hn' hc' n' :
+    [Γ |-[de] n ~ n' : T] ->
+    well_typed Γ (tListElim gp gq gr A P hn hc n) × well_typed Γ (tListElim gp gq gr A' P' hn' hc' n') ->
+    ∑ A'', [Γ |-[de] T ≅ tList A''] × [Γ |-[ de ] n ~ n' : tList A''].
+  Proof.
+    intros Hal [[? [? [[-> ???? Hn]]]%termGen'] [? [? [[->]]]%termGen']].
+    unshelve epose proof (conv_neu_typing _ _ _ _ _ _ _) ; cycle -3 ; tea.
+    eexists ; split ; tea.
+    now econstructor.
+  Qed.
+
 End PremisePreserve.
 
 (** ** Untyped algorithmic conversion implies declarative conversion *)
@@ -740,6 +773,39 @@ Section UConvSound.
         eapply termPairWCongAlg_concl; [tea| |exact Hpair].
         eapply IHb, termPairWCongAlg_prem1; [tea|exact Hpair].
 
+    - intros * HA [IHA_ty IHA_tm].
+      split.
+      + intros ? [Hconcl]%dup.
+        eapply typeListCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
+        eapply IHA_ty in Hpre0.
+        now econstructor.
+
+      + intros * [Hconcl [[Hty]%dup]]%dup.
+        eapply termGen' in Hty as (?&[->]&Hconv) ; tea.
+        econstructor ; tea.
+        eapply termListCongAlg_concl.
+        1: eapply IHA_tm, termListCongAlg_prem0.
+        all: split ; now eapply ty_conv.
+
+    - intros; split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros * [Hconv Hnil]%NilCongUAlg_retype.
+        eapply TermConv; [|exact Hconv].
+        now eapply termNilCongAlg_concl.
+
+    - intros * Hh [_ IHh] Ht [_ IHt].
+      split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros * [Hconv Hcons]%ConsCongUAlg_retype.
+        eapply TermConv; [|exact Hconv].
+        assert [Γ |-[de] hd ≅ hd' : A] by (eapply IHh, termConsCongAlg_prem0; exact Hcons).
+        eapply termConsCongAlg_concl; [tea| |exact Hcons].
+        eapply IHt, termConsCongAlg_prem1; [tea|exact Hcons].
+
     - intros * Hconv IH.
       split.
       
@@ -832,6 +898,19 @@ Section UConvSound.
       eapply IHu in Hpre2 as [Hpos2]%dup ; eauto.
       eexists.
       now eapply neuProdRecCong_concl.
+
+    - intros * ? IH ? [IHP] ? [_ IHhn] ? [_ IHhc] ? [Hconcl]%dup.
+      eapply neuListElimCong_prem0 in Hconcl as [Hpre0 []]%dup ; eauto.
+      eapply IH in Hpre0 as [? [Hpost0]%dup].
+      eapply ListElimCongUAlg_bridge in Hpost0 as (?&[? [Hpost0]%dup]); eauto.
+      eapply neuListElimCong_prem1 in Hpost0 as [Hpre1 []]%dup ; eauto.
+      eapply IHP in Hpre1 as [Hpos1]%dup ; eauto.
+      eapply neuListElimCong_prem2 in Hpos1 as [Hpre2 []]%dup ; eauto.
+      eapply IHhn in Hpre2 as [Hpos2]%dup ; eauto.
+      eapply neuListElimCong_prem3 in Hpos2 as [Hpre3 []]%dup ; eauto.
+      eapply IHhc in Hpre3 as [Hpos3]%dup ; eauto.
+      eexists.
+      now eapply neuListElimCong_concl.
   Qed.
 
 End UConvSound.

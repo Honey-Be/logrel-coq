@@ -210,6 +210,14 @@ Section RedImplemComplete.
     eapply TermProdRecCong; refold; tea.
     + now eapply TypeRefl.
     + now eapply TermRefl.
+  - cbn in H.
+    eapply IHπ in H as (T&(?&[-> ? HP Hhn Hhc ?]&?)%termGen'&Hsubst).
+    eexists ; split ; tea.
+    intros u' Htyu.
+    eapply Hsubst.
+    eapply TermConv; refold; [|eassumption].
+    eapply TermListElimCong; refold; tea.
+    all: first [now eapply TypeRefl | now eapply TermRefl | eassumption].
   Qed.
 
   Lemma zip1_notType Γ T t π :
@@ -304,6 +312,22 @@ Section RedImplemComplete.
       eapply well_typed_zip in Hty as (?&[??Hu]).
       eapply Hu, RedConvTeC, subject_reduction ; tea.
       now do 2 econstructor.
+  - cbn in *; split;[|easy].
+    eapply IH.
+    + do 2 red; cbn.
+      left; constructor; eapply zip_ored; constructor.
+    + cbn.
+      eapply well_typed_zip in Hty as [? [? Hu]] .
+      eapply Hu, RedConvTeC, subject_reduction; tea.
+      eapply redalg_one_step; constructor.
+  - cbn in *; split;[|easy].
+    eapply IH.
+    + do 2 red; cbn.
+      left; constructor; eapply zip_ored; constructor.
+    + cbn.
+      eapply well_typed_zip in Hty as [? [? Hu]] .
+      eapply Hu, RedConvTeC, subject_reduction; tea.
+      eapply redalg_one_step; constructor.
   - cbn in *; split;[|easy].
     eapply IH.
     + do 2 red; cbn.
