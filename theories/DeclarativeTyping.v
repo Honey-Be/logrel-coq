@@ -332,10 +332,13 @@ Section Definitions.
           [Γ |- A] ->
           [Γ,, A |- B] ->
           [Γ,, tSigW gr A B |- C] ->
-          [Γ |- A ≅ A'] ->
-          [Γ,, A |- B ≅ B'] ->
+          [Γ |- A'] ->
+          [Γ,, A' |- B'] ->
+          [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ->
           [Γ |- a : A] ->
           [Γ |- b : B[a..]] ->
+          [Γ |- a : A'] ->
+          [Γ |- b : B'[a..]] ->
           [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
           [Γ |- tProdRec r gr C (tPairW gr A' B' a b) u ≅ u[b .: a..] : C[(tPairW gr A' B' a b)..]]
       | TermRefl {Γ} {t A} :

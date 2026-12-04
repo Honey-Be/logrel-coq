@@ -40,6 +40,9 @@ Section TypingWk.
       eapply ih; constructor; eauto.
     - intros * _ IHA _ IHx _ IHy **; rewrite <- wk_Id.
       constructor; eauto.
+    - intros * _ ihA _ ihB **; rewrite <- wk_sigW.
+      constructor; eauto.
+      eapply ihB; constructor; eauto.
     - intros * _ IHA ? * ?.
       econstructor.
       now eapply IHA.
@@ -119,6 +122,29 @@ Section TypingWk.
         * rewrite <- 2!wk_up_wk1, 2!wk_step_wk1; eauto.
         * rewrite <- wk_up_wk1, wk1_ren_on; cbn; constructor; tea; constructor.
       + rewrite wk_refl, <- subst_ren_wk_up2; eauto.
+    - intros * _ ihA _ ihB **; rewrite <- wk_sigW; cbn.
+      constructor.
+      1: now eapply ihA.
+      eapply ihB; constructor; eauto.
+      now constructor.
+    - intros * _ ihA _ ihB _ iha _ ihb **.
+      rewrite <- wk_sigW, <- wk_pairW.
+      constructor; eauto.
+      1: eapply ihB; constructor; eauto.
+      rewrite <- subst_ren_wk_up.
+      now eapply ihb.
+    - intros * _ ihA _ ihB _ ihC _ iht _ ihu Δ ρ HΔ.
+      erewrite (subst_ren_wk_up (A := tSigW gr A B)).
+      assert [|- Δ ,, A⟨ρ⟩] by (constructor; eauto).
+      assert [Δ ,, A⟨ρ⟩ |- B⟨wk_up A ρ⟩] by now eapply (ihB _ (wk_up _ ρ)).
+      assert [|- Δ ,, tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩] by (constructor; tea; now constructor).
+      eapply (wfTermProdRec (A := A⟨ρ⟩) (B := B⟨wk_up A ρ⟩)).
+      + now eapply ihA.
+      + tea.
+      + rewrite wk_sigW; eapply (ihC _ (wk_up _ ρ)); now rewrite <- wk_sigW.
+      + rewrite wk_sigW; now eapply iht.
+      + rewrite <- wk_prodRecMotive; eapply (ihu _ (wk_up _ (wk_up _ ρ))).
+        now constructor.
     - intros * _ IHt _ IHAB ? ρ ?.
       econstructor.
       1: now eapply IHt.
@@ -136,6 +162,9 @@ Section TypingWk.
       eapply ih; constructor; eauto.
     - intros * _ IHA _ IHx _ IHy **.
       rewrite <- 2!wk_Id; constructor; eauto.
+    - intros * ? ihA ? ihAB ? ihCD **; rewrite <- !wk_sigW.
+      constructor; eauto.
+      eapply ihCD; constructor; eauto.
     - intros * _ IHA ? ρ ?.
       eapply TypeRefl.
       now eapply IHA.
@@ -271,6 +300,47 @@ Section TypingWk.
         * rewrite <- 2!wk_up_wk1, 2!wk_step_wk1; eauto.
         * rewrite <- wk_up_wk1, wk1_ren_on; cbn; constructor; tea; constructor.
       + rewrite wk_refl, <- subst_ren_wk_up2; eauto.
+    - intros * ????? ih ** ; rewrite <- !wk_sigW.
+      constructor; eauto.
+      eapply ih; constructor; tea; constructor; eauto.
+    - intros * ? ihA ? ihA' ? ihA'' ? ihB ? ihB' ? iha ? ihb Δ ρ **.
+      rewrite <- wk_sigW, <- !wk_pairW.
+      assert [|-[de] Δ,, A⟨ρ⟩] by now constructor.
+      constructor; eauto.
+      rewrite <- subst_ren_wk_up; now apply ihb.
+    - intros * _ ihA _ ihB _ ihC _ iht _ ihu Δ ρ HΔ.
+      erewrite (subst_ren_wk_up (A := tSigW gr A B)).
+      assert [|- Δ ,, A⟨ρ⟩] by (constructor; eauto).
+      assert [Δ ,, A⟨ρ⟩ |- B⟨wk_up A ρ⟩] by now eapply (ihB _ (wk_up _ ρ)).
+      assert [|- Δ ,, tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩] by (constructor; tea; now constructor).
+      eapply (TermProdRecCong (A := A⟨ρ⟩) (B := B⟨wk_up A ρ⟩)).
+      + now eapply ihA.
+      + tea.
+      + rewrite wk_sigW; eapply (ihC _ (wk_up _ ρ)); now rewrite <- wk_sigW.
+      + rewrite wk_sigW; now eapply iht.
+      + rewrite <- wk_prodRecMotive; eapply (ihu _ (wk_up _ (wk_up _ ρ))).
+        now constructor.
+    - intros * _ ihA _ ihB _ ihC _ ihA' _ ihB' _ ihAB _ iha _ ihb _ iha' _ ihb' _ ihu Δ ρ HΔ.
+      erewrite (subst_ren_wk_up2 (A := B) (B := A)), (subst_ren_wk_up (A := tSigW gr A B)).
+      assert [|- Δ ,, A⟨ρ⟩] by (constructor; eauto).
+      assert [Δ ,, A⟨ρ⟩ |- B⟨wk_up A ρ⟩] by now eapply (ihB _ (wk_up _ ρ)).
+      assert [|- Δ ,, tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩] by (constructor; tea; now constructor).
+      change (tProdRec r gr C (tPairW gr A' B' a b) u)⟨ρ⟩ with
+        (tProdRec r gr C⟨wk_up (tSigW gr A B) ρ⟩ (tPairW gr A' B' a b)⟨ρ⟩ u⟨wk_up B (wk_up A ρ)⟩).
+      rewrite <- wk_pairW.
+      eapply (TermProdRecBeta (A := A⟨ρ⟩) (B := B⟨wk_up A ρ⟩)).
+      + now eapply ihA.
+      + tea.
+      + rewrite wk_sigW; eapply (ihC _ (wk_up _ ρ)); now rewrite <- wk_sigW.
+      + now eapply ihA'.
+      + eapply (ihB' _ (wk_up _ ρ)); constructor; tea; now eapply ihA'.
+      + rewrite !wk_sigW; now eapply ihAB.
+      + now eapply iha.
+      + rewrite <- subst_ren_wk_up; now eapply ihb.
+      + now eapply iha'.
+      + rewrite <- subst_ren_wk_up; now eapply ihb'.
+      + rewrite <- wk_prodRecMotive; eapply (ihu _ (wk_up _ (wk_up _ ρ))).
+        now constructor.
     - intros * _ IHt ? ρ ?.
       now econstructor.
     - intros * _ IHt _ IHA ? ρ ?.
@@ -525,6 +595,7 @@ Module WeakDeclarativeTypingProperties.
   - now econstructor.
   - now econstructor.
   - now econstructor.
+  - now econstructor.
   Qed.
 
   #[export, refine] Instance ConvTermDeclProperties : ConvTermProperties (ta := de) := {}.
@@ -562,6 +633,8 @@ Module WeakDeclarativeTypingProperties.
   - now do 2 econstructor.
   - now econstructor.
   - now econstructor.
+  - now econstructor.
+  - intros; eapply TermPairWCong; tea; now apply TypeRefl.
   Qed.
 
   #[export, refine] Instance ConvNeuDeclProperties : ConvNeuProperties (ta := de) := {}.
@@ -582,6 +655,7 @@ Module WeakDeclarativeTypingProperties.
   - intros ?????? [] ; split; now econstructor.
   - intros ?????? [] ; split; now econstructor.
   - intros * ??????? []; split; now econstructor.
+  - intros * ??? [] ?; split; now econstructor.
   Qed.
 
   #[export, refine] Instance RedTermDeclProperties : RedTermProperties (ta := de) := {}.
@@ -643,6 +717,16 @@ Module WeakDeclarativeTypingProperties.
     + now econstructor.
     + now eapply redalg_idElim.
     + econstructor; tea; now (eapply TypeRefl + eapply TermRefl).
+  - intros; split; refold.
+    + eapply (wfTermProdRec (A := A) (B := B)); tea.
+      econstructor; [now econstructor|].
+      now eapply TypeSym.
+    + eapply redalg_one_step; constructor.
+    + now eapply (TermProdRecBeta (A := A) (B := B)).
+  - intros * ??? [] ?; split; refold.
+    + now econstructor.
+    + now eapply redalg_prodRec.
+    + econstructor; tea; first [now eapply TypeRefl|now eapply TermRefl].
   - intros; now eapply redtmdecl_conv.
   - intros; split.
     + assumption.
