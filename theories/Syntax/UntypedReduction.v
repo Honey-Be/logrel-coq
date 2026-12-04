@@ -8,31 +8,31 @@ From LogRel.Syntax Require Import BasicAst Context NormalForms Weakening.
 (** *** One-step reduction. *)
 
 Inductive OneRedAlg : term -> term -> Type :=
-| BRed {A a t} :
-    [ tApp (tLambda A t) a ⤳ t[a..] ]
-| appSubst {t u a} :
+| BRed {gr gr' A a t} :
+    [ tApp gr (tLambda gr' A t) a ⤳ t[a..] ]
+| appSubst {gr t u a} :
     [ t ⤳ u ] ->
-    [ tApp t a ⤳ tApp u a ]
-| natElimSubst {P hz hs n n'} :
+    [ tApp gr t a ⤳ tApp gr u a ]
+| natElimSubst {gp gq P hz hs n n'} :
     [ n ⤳ n' ] ->
-    [ tNatElim P hz hs n ⤳ tNatElim P hz hs n' ]
-| natElimZero {P hz hs} :
-    [ tNatElim P hz hs tZero ⤳ hz ]
-| natElimSucc {P hz hs n} :
-    [ tNatElim P hz hs (tSucc n) ⤳ tApp (tApp hs n) (tNatElim P hz hs n) ]
+    [ tNatElim gp gq P hz hs n ⤳ tNatElim gp gq P hz hs n' ]
+| natElimZero {gp gq P hz hs} :
+    [ tNatElim gp gq P hz hs tZero ⤳ hz ]
+| natElimSucc {gp gq P hz hs n} :
+    [ tNatElim gp gq P hz hs (tSucc n) ⤳ tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n) ]
 | emptyElimSubst {P e e'} :
     [e ⤳ e'] ->
     [tEmptyElim P e ⤳ tEmptyElim P e']        
 | fstSubst {p p'} :
     [ p ⤳ p'] ->
     [ tFst p ⤳ tFst p']
-| fstPair {A B a b} :
-    [ tFst (tPair A B a b) ⤳ a ]
+| fstPair {gr A B a b} :
+    [ tFst (tPair gr A B a b) ⤳ a ]
 | sndSubst {p p'} :
     [ p ⤳ p'] ->
     [ tSnd p ⤳ tSnd p']
-| sndPair {A B a b} :
-    [ tSnd (tPair A B a b) ⤳ b ]
+| sndPair {gr A B a b} :
+    [ tSnd (tPair gr A B a b) ⤳ b ]
 | idElimRefl {A x P hr y A' z} :
   [ tIdElim A x P hr y (tRefl A' z) ⤳ hr ]
 | idElimSubst {A x P hr y e e'} :
@@ -242,7 +242,7 @@ Qed.
 
 (** Derived rules *)
 
-Lemma redalg_app {t t' u} : [t ⤳* t'] -> [tApp t u ⤳* tApp t' u].
+Lemma redalg_app {gr t t' u} : [t ⤳* t'] -> [tApp gr t u ⤳* tApp gr t' u].
 Proof.
 induction 1.
 + reflexivity.
@@ -250,7 +250,7 @@ induction 1.
   now econstructor.
 Qed.
 
-Lemma redalg_natElim {P hs hz t t'} : [t ⤳* t'] -> [tNatElim P hs hz t ⤳* tNatElim P hs hz t'].
+Lemma redalg_natElim {gp gq P hs hz t t'} : [t ⤳* t'] -> [tNatElim gp gq P hs hz t ⤳* tNatElim gp gq P hs hz t'].
 Proof.
 induction 1.
 + reflexivity.
@@ -287,7 +287,7 @@ Qed.
 Lemma redalg_one_step {t t'} : [t ⤳ t'] -> [t ⤳* t'].
 Proof. intros; econstructor;[tea|reflexivity]. Qed.
 
-Lemma eta_expand_beta {A t} : [(eta_expand (tLambda A t)) ⤳ t].
+Lemma eta_expand_beta {gr gr' A t} : [(eta_expand gr (tLambda gr' A t)) ⤳ t].
 Proof.
   cbn.
   evar (t' : term).
@@ -297,8 +297,8 @@ Proof.
   now bsimpl.
 Qed.
 
-Lemma eta_expand_beta_inv {A t t'} :
-  [tApp (tLambda A t)⟨↑⟩ (tRel 0) ⤳* t'] ->
+Lemma eta_expand_beta_inv {gr gr' A t t'} :
+  [tApp gr (tLambda gr' A t)⟨↑⟩ (tRel 0) ⤳* t'] ->
   whnf t' ->
   [t ⤳* t'].
 Proof.
@@ -309,7 +309,7 @@ Proof.
     inversion H ; subst ; clear H.
     inversion H1 ; subst ; clear H1.
   - inversion H ; subst.
-    2: now inversion H4.
+    2: match goal with H' : [_ ⤳ _] |- _ => solve [inversion H'] end.
     refold.
     replace (_[_]) with t in H0.
     1: now assumption.
@@ -317,8 +317,8 @@ Proof.
 Qed.
 
 
-Lemma eta_expand_fst_inv {A B t u t'} :
-  [tFst (tPair A B t u) ⤳* t'] ->
+Lemma eta_expand_fst_inv {gr A B t u t'} :
+  [tFst (tPair gr A B t u) ⤳* t'] ->
   whnf t' ->
   [t ⤳* t'].
 Proof.
@@ -334,8 +334,8 @@ Proof.
 Qed.
 
 
-Lemma eta_expand_snd_inv {A B t u u'} :
-  [tSnd (tPair A B t u) ⤳* u'] ->
+Lemma eta_expand_snd_inv {gr A B t u u'} :
+  [tSnd (tPair gr A B t u) ⤳* u'] ->
   whnf u' ->
   [u ⤳* u'].
 Proof.

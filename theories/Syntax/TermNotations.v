@@ -34,21 +34,20 @@ Notation "'□'" := U (in custom mltt at level 0).
 
 (* Π fragment *)
 (* Notation "'Π' A , B" := (tProd A B) (in custom mltt at level 2, right associativity). *)
-Notation "'Π' x .. y , p" := (tProd x ( .. (tProd y p) ..))
-  (in custom mltt at level 2, x, y at level 0, right associativity,
-   format "'[' 'Π'  '/  ' x  ..  y ,  '/  ' p ']'").
-Notation "A '→' B" := (tProd A B⟨↑⟩) (in custom mltt at level 2, right associativity).
-Notation "f x" := (tApp f x) (in custom mltt at level 1, left associativity).
+(* Graded fork: binders and applications carry a grade, written after a caret. *)
+Notation "'Π^' g A , B" := (tProd g A B)
+  (in custom mltt at level 2, g constr at level 0, A at level 0, right associativity).
+Notation "A '→^' g B" := (tProd g A B⟨↑⟩) (in custom mltt at level 2, g constr at level 0, right associativity).
+Notation "f '@^' g x" := (tApp g f x) (in custom mltt at level 1, g constr at level 0, left associativity).
 (* Notation "'λ' A , t" := (tLambda A t) (in custom mltt at level 2, right associativity). *)
-Notation "'λ' x .. y , p" := (tLambda x ( .. (tLambda y p) ..))
-  (in custom mltt at level 2,  x, y at level 0, right associativity,
-   format "'[' 'λ'  '/  ' x  ..  y ,  '/  ' p ']'").
+Notation "'λ^' g A , t" := (tLambda g A t)
+  (in custom mltt at level 2, g constr at level 0, A at level 0, right associativity).
 
 (* Nat fragment *)
 Notation "'ℕ'" := tNat (in custom mltt at level 0).
 Notation "0" := tZero (in custom mltt at level 0).
 Notation "n '.+1'" := (tSucc n) (in custom mltt at level 1).
-Notation "'indℕ' P hz hs n" := (tNatElim P hz hs n) (in custom mltt at level 1, P, hz, hs, n at level 0).
+Notation "'indℕ^' p r P hz hs n" := (tNatElim p r P hz hs n) (in custom mltt at level 1, p constr at level 0, r constr at level 0, P, hz, hs, n at level 0).
 
 Notation "n '.+2'" := (tSucc (tSucc n)) (in custom mltt at level 1).
 Notation "n '.+3'" := (tSucc (tSucc (tSucc n))) (in custom mltt at level 1).
@@ -61,12 +60,11 @@ Notation "4" := ⟪tm 0.+4⟫ (in custom mltt at level 0).
 Notation "5" := ⟪tm 0.+5⟫ (in custom mltt at level 0).
 
 (* Σ fragment *)
-Notation "'∑' x .. y , p" := (tSig x ( .. (tSig y p) ..))
-  (in custom mltt at level 2,  x, y at level 0, right associativity,
-   format "'[' '∑'  '/  ' x  ..  y ,  '/  ' p ']'").
-(* Notation "'∑' A , B" := (tSig A B) (in custom mltt at level 2, right associativity). *)
-Notation "A '×' B" := (tSig A B⟨↑⟩) (in custom mltt at level 2).
-Notation "( x : A ; y : B )" := (tPair A B x y) (in custom mltt at level 0, x, A, y, B at level 2).
+Notation "'∑^' g A , B" := (tSig g A B)
+  (in custom mltt at level 2, g constr at level 0, A at level 0, right associativity).
+Notation "A '×^' g B" := (tSig g A B⟨↑⟩) (in custom mltt at level 2, g constr at level 0).
+Notation "( x : A ;^ g y : B )" := (tPair g A B x y) (in custom mltt at level 0, g constr at level 0, x, A, y, B at level 2).
+
 Notation "x '.1'" := (tFst x) (in custom mltt at level 1).
 Notation "x '.2'" := (tSnd x) (in custom mltt at level 1).
 

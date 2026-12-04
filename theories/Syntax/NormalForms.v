@@ -8,21 +8,21 @@ From LogRel.Syntax Require Import BasicAst Context.
 
 Inductive whnf : term -> Type :=
   | whnf_tSort {s} : whnf (tSort s)
-  | whnf_tProd {A B} : whnf (tProd A B)
-  | whnf_tLambda {A t} : whnf (tLambda A t)
+  | whnf_tProd {gr A B} : whnf (tProd gr A B)
+  | whnf_tLambda {gr A t} : whnf (tLambda gr A t)
   | whnf_tNat : whnf tNat
   | whnf_tZero : whnf tZero
   | whnf_tSucc {n} : whnf (tSucc n)
   | whnf_tEmpty : whnf tEmpty
-  | whnf_tSig {A B} : whnf (tSig A B)
-  | whnf_tPair {A B a b} : whnf (tPair A B a b)
+  | whnf_tSig {gr A B} : whnf (tSig gr A B)
+  | whnf_tPair {gr A B a b} : whnf (tPair gr A B a b)
   | whnf_tId {A x y} : whnf (tId A x y)
   | whnf_tRefl {A x} : whnf (tRefl A x)
   | whnf_whne {n} : whne n -> whnf n
 with whne : term -> Type :=
   | whne_tRel {v} : whne (tRel v)
-  | whne_tApp {n t} : whne n -> whne (tApp n t)
-  | whne_tNatElim {P hz hs n} : whne n -> whne (tNatElim P hz hs n)
+  | whne_tApp {gr n t} : whne n -> whne (tApp gr n t)
+  | whne_tNatElim {gp gq P hz hs n} : whne n -> whne (tNatElim gp gq P hz hs n)
   | whne_tEmptyElim {P e} : whne e -> whne (tEmptyElim P e)
   | whne_tFst {p} : whne p -> whne (tFst p)
   | whne_tSnd {p} : whne p -> whne (tSnd p)
@@ -43,12 +43,12 @@ Proof.
   inversion 1.
 Qed.
 
-Lemma nePi A B : whne (tProd A B) -> False.
+Lemma nePi gr A B : whne (tProd gr A B) -> False.
 Proof.
   inversion 1.
 Qed.
 
-Lemma neLambda A t : whne (tLambda A t) -> False.
+Lemma neLambda gr A t : whne (tLambda gr A t) -> False.
 Proof.
   inversion 1.
 Qed.
@@ -59,10 +59,10 @@ Qed.
 
 Inductive isType : term -> Type :=
   | UnivType {s} : isType (tSort s)
-  | ProdType { A B} : isType (tProd A B)
+  | ProdType {gr A B} : isType (tProd gr A B)
   | NatType : isType tNat
   | EmptyType : isType tEmpty
-  | SigType {A B} : isType (tSig A B)
+  | SigType {gr A B} : isType (tSig gr A B)
   | IdType {A x y} : isType (tId A x y)
   | NeType {A}  : whne A -> isType A.
 
@@ -74,7 +74,7 @@ Inductive isPosType : term -> Type :=
   | NePos {A}  : whne A -> isPosType A.
 
 Inductive isFun : term -> Type :=
-  | LamFun {A t} : isFun (tLambda A t)
+  | LamFun {gr A t} : isFun (tLambda gr A t)
   | NeFun  {f} : whne f -> isFun f.
 
 Inductive isNat : term -> Type :=
@@ -83,7 +83,7 @@ Inductive isNat : term -> Type :=
   | NeNat {n} : whne n -> isNat n.
 
 Inductive isPair : term -> Type :=
-  | PairPair {A B a b} : isPair (tPair A B a b)
+  | PairPair {gr A B a b} : isPair (tPair gr A B a b)
   | NePair {p} : whne p -> isPair p.
 
 Inductive isId : term -> Type :=
@@ -199,14 +199,14 @@ Qed.
 
 Inductive isCanonical : term -> Type :=
   | can_tSort {s} : isCanonical (tSort s)
-  | can_tProd {A B} : isCanonical (tProd A B)
-  | can_tLambda {A t} : isCanonical (tLambda A t)
+  | can_tProd {gr A B} : isCanonical (tProd gr A B)
+  | can_tLambda {gr A t} : isCanonical (tLambda gr A t)
   | can_tNat : isCanonical tNat
   | can_tZero : isCanonical tZero
   | can_tSucc {n} : isCanonical (tSucc n)
   | can_tEmpty : isCanonical tEmpty
-  | can_tSig {A B} : isCanonical (tSig A B)
-  | can_tPair {A B a b}: isCanonical (tPair A B a b)
+  | can_tSig {gr A B} : isCanonical (tSig gr A B)
+  | can_tPair {gr A B a b}: isCanonical (tPair gr A B a b)
   | can_tId {A x y}: isCanonical (tId A x y)
   | can_tRefl {A x}: isCanonical (tRefl A x).
 
@@ -244,8 +244,8 @@ Qed.
 
 Variant dest_entry : Type :=
 | eEmptyElim (P : term)
-| eNatElim (P : term) (hs hz : term)
-| eApp (u : term)
+| eNatElim (gp gq : grade) (P : term) (hs hz : term)
+| eApp (gr : grade) (u : term)
 | eFst
 | eSnd
 | eIdElim (A x P hr y : term).
@@ -253,8 +253,8 @@ Variant dest_entry : Type :=
 Definition zip1 (t : term) (e : dest_entry) : term :=
 match e with
   | eEmptyElim P => (tEmptyElim P t)
-  | eNatElim P hs hz => (tNatElim P hs hz t)
-  | eApp u => (tApp t u)
+  | eNatElim gp gq P hs hz => (tNatElim gp gq P hs hz t)
+  | eApp gr u => (tApp gr t u)
   | eFst => tFst t
   | eSnd => tSnd t
   | eIdElim A x P hr y => tIdElim A x P hr y t
@@ -270,10 +270,10 @@ end.
 
 Variant ty_entry : term -> Type :=
 | eSort s : ty_entry (tSort s)
-| eProd A B : ty_entry (tProd A B)
+| eProd gr A B : ty_entry (tProd gr A B)
 | eNat : ty_entry tNat
 | eEmpty : ty_entry tEmpty
-| eSig A B : ty_entry (tSig A B)
+| eSig gr A B : ty_entry (tSig gr A B)
 | eId A x y : ty_entry (tId A x y).
 
 Variant nat_entry : term -> Type :=

@@ -404,25 +404,25 @@ Proof. now bsimpl. Qed.
 Lemma wk_up_wk1_ren_on Γ F G (H : term) : H⟨wk_up F (@wk1 Γ G)⟩ = H⟨upRen_term_term ↑⟩.
 Proof. now bsimpl. Qed.
 
-Lemma wk_arr {A B Γ Δ} (ρ : Δ ≤ Γ) : arr A⟨ρ⟩ B⟨ρ⟩ = (arr A B)⟨ρ⟩.
+Lemma wk_arr {gr A B Γ Δ} (ρ : Δ ≤ Γ) : arr gr A⟨ρ⟩ B⟨ρ⟩ = (arr gr A B)⟨ρ⟩.
 Proof. now bsimpl. Qed.
 
-Lemma wk_elimSuccHypTy {P Γ Δ} A (ρ : Δ ≤ Γ) :
-  elimSuccHypTy P⟨wk_up A ρ⟩ = (elimSuccHypTy P)⟨ρ⟩.
+Lemma wk_elimSuccHypTy {gp gq P Γ Δ} A (ρ : Δ ≤ Γ) :
+  elimSuccHypTy gp gq P⟨wk_up A ρ⟩ = (elimSuccHypTy gp gq P)⟨ρ⟩.
 Proof.
   unfold elimSuccHypTy; cbn; f_equal; now bsimpl.
 Qed.
 
-Lemma wk_prod {A B Γ Δ} (ρ : Δ ≤ Γ) : tProd A⟨ρ⟩ B⟨wk_up A ρ⟩ = (tProd A B)⟨ρ⟩.
+Lemma wk_prod {gr A B Γ Δ} (ρ : Δ ≤ Γ) : tProd gr A⟨ρ⟩ B⟨wk_up A ρ⟩ = (tProd gr A B)⟨ρ⟩.
 Proof. now bsimpl. Qed.
 
-Lemma wk_lam {A t Γ Δ} (ρ : Δ ≤ Γ) : tLambda A⟨ρ⟩ t⟨wk_up A ρ⟩ = (tLambda A t)⟨ρ⟩.
+Lemma wk_lam {gr A t Γ Δ} (ρ : Δ ≤ Γ) : tLambda gr A⟨ρ⟩ t⟨wk_up A ρ⟩ = (tLambda gr A t)⟨ρ⟩.
 Proof. now bsimpl. Qed.
 
-Lemma wk_sig {A B Γ Δ} (ρ : Δ ≤ Γ) : tSig A⟨ρ⟩ B⟨wk_up A ρ⟩ = (tSig A B)⟨ρ⟩.
+Lemma wk_sig {gr A B Γ Δ} (ρ : Δ ≤ Γ) : tSig gr A⟨ρ⟩ B⟨wk_up A ρ⟩ = (tSig gr A B)⟨ρ⟩.
 Proof. now bsimpl. Qed.
 
-Lemma wk_pair {A B a b Γ Δ} (ρ : Δ ≤ Γ) : tPair A⟨ρ⟩ B⟨wk_up A ρ⟩ a⟨ρ⟩ b⟨ρ⟩ = (tPair A B a b)⟨ρ⟩.
+Lemma wk_pair {gr A B a b Γ Δ} (ρ : Δ ≤ Γ) : tPair gr A⟨ρ⟩ B⟨wk_up A ρ⟩ a⟨ρ⟩ b⟨ρ⟩ = (tPair gr A B a b)⟨ρ⟩.
 Proof. now bsimpl. Qed.
 
 Lemma wk_fst {p Γ Δ} (ρ : Δ ≤ Γ) : tFst p⟨ρ⟩ = (tFst p)⟨ρ⟩.
@@ -431,7 +431,7 @@ Proof. now cbn. Qed.
 Lemma wk_snd {p Γ Δ} (ρ : Δ ≤ Γ) : tSnd p⟨ρ⟩ = (tSnd p)⟨ρ⟩.
 Proof. now cbn. Qed.
 
-Lemma wk_comp {Γ Δ A f g} (ρ : Δ ≤ Γ) : (comp A f g)⟨ρ⟩ = comp A⟨ρ⟩ f⟨ρ⟩ g⟨ρ⟩.
+Lemma wk_comp {Γ Δ p q A f g} (ρ : Δ ≤ Γ) : (comp p q A f g)⟨ρ⟩ = comp p q A⟨ρ⟩ f⟨ρ⟩ g⟨ρ⟩.
 Proof. now bsimpl. Qed.
 
 Lemma wk_Id {A x y Γ Δ} (ρ : Δ ≤ Γ) : tId A⟨ρ⟩ x⟨ρ⟩ y⟨ρ⟩ = (tId A x y)⟨ρ⟩.

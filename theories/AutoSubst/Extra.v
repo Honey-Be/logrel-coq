@@ -34,7 +34,7 @@ Notation "↑" := (shift) : asubst_scope.
 #[global] Open Scope asubst_scope.
 
 Notation U := (tSort set).
-Notation "'eta_expand' f" := (tApp f⟨↑⟩ (tRel 0)) (at level 40, only parsing).
+Notation "'eta_expand' g f" := (tApp g f⟨↑⟩ (tRel 0)) (at level 40, g at level 0, only parsing).
 
 #[global] Instance Ren1_subst {Y Z : Type} `{Ren1 (nat -> nat) Y Z} :
   (Ren1 (nat -> nat) (nat -> Y) (nat -> Z)) :=
@@ -58,22 +58,22 @@ Arguments ren1 {_ _ _}%_type_scope {Ren1} _ !_/.
 Arguments Ren_term _ _ /.
 Arguments Ren1_subst {_ _ _} _ _/.
 
-Notation arr A B := (tProd A B⟨↑⟩).
-Notation comp A f g := (tLambda A (tApp f⟨↑⟩ (tApp g⟨↑⟩ (tRel 0)))).
-Notation idterm A  := (tLambda A (tRel 0)).
+Notation arr g A B := (tProd g A B⟨↑⟩).
+Notation comp p q A f g := (tLambda p A (tApp q f⟨↑⟩ (tApp p g⟨↑⟩ (tRel 0)))).
+Notation idterm p A  := (tLambda p A (tRel 0)).
 
-Lemma arr_ren1 {A B} : forall ρ, (arr A B)⟨ρ⟩ = arr A⟨ρ⟩ B⟨ρ⟩.
+Lemma arr_ren1 {g A B} : forall ρ, (arr g A B)⟨ρ⟩ = arr g A⟨ρ⟩ B⟨ρ⟩.
 Proof.
   now asimpl.
 Qed.
 
-Lemma subst_arr A B σ : (arr A B)[σ] = arr A[σ] B[σ].
+Lemma subst_arr g A B σ : (arr g A B)[σ] = arr g A[σ] B[σ].
 Proof. now asimpl. Qed.
 
-Lemma subst_prod X Y σ : (tProd X Y)[σ] = tProd X[σ] Y[up_term_term σ].
+Lemma subst_prod g X Y σ : (tProd g X Y)[σ] = tProd g X[σ] Y[up_term_term σ].
 Proof. now asimpl. Qed.
 
-Lemma subst_sig X Y σ : (tSig X Y)[σ] = tSig X[σ] Y[up_term_term σ].
+Lemma subst_sig g X Y σ : (tSig g X Y)[σ] = tSig g X[σ] Y[up_term_term σ].
 Proof. now asimpl. Qed.
 
 Lemma shift_up_eq {t σ} : t⟨↑⟩[up_term_term σ] = t[σ]⟨↑⟩.
@@ -108,8 +108,8 @@ Qed.
 Lemma liftSubst_scons_eq {t u v: term} σ : t[u]⇑[v .: σ] = t[u[v .: σ] .: σ].
 Proof. now asimpl. Qed.
 
-Definition elimSuccHypTy P :=
-  tProd tNat (arr P P[tSucc (tRel 0)]⇑).
+Definition elimSuccHypTy (p r : grade) P :=
+  tProd p tNat (arr r P P[tSucc (tRel 0)]⇑).
 
 
 Equations Derive NoConfusion EqDec for sort.
