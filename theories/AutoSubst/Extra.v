@@ -119,6 +119,15 @@ Definition pairWVars (gr : grade) (A B : term) : term :=
 Definition prodRecMotive (gr : grade) (A B C : term) : term :=
   C[pairWVars gr A B .: (↑ >> (↑ >> tRel))].
 
+(** Graded fork, lists: the cons of the two variables bound in the cons case of [listrec],
+    and the type of that case:
+    [Π^gp (x : A). Π^gq (xs : List A). P xs →^gr P (cons x xs)]. *)
+Definition consVars (A : term) : term := tCons A⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0).
+
+Definition elimConsHypTy (gp gq gr : grade) (A P : term) : term :=
+  tProd gp A (tProd gq (tList A⟨↑⟩)
+    (arr gr P[tRel 0 .: (↑ >> (↑ >> tRel))] P[consVars A .: (↑ >> (↑ >> tRel))])).
+
 
 
 Equations Derive NoConfusion EqDec for sort.

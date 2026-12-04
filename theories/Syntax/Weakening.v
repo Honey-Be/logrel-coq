@@ -481,6 +481,41 @@ Lemma wk_prodRecMotive {gr A B C Γ Δ} (ρ : Δ ≤ Γ) :
   prodRecMotive gr A⟨ρ⟩ B⟨wk_up A ρ⟩ C⟨wk_up (tSigW gr A B) ρ⟩.
 Proof. unfold prodRecMotive, pairWVars. now bsimpl. Qed.
 
+Lemma wk_list {A Γ Δ} (ρ : Δ ≤ Γ) : tList A⟨ρ⟩ = (tList A)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_nil {A Γ Δ} (ρ : Δ ≤ Γ) : tNil A⟨ρ⟩ = (tNil A)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_cons {A hd tl Γ Δ} (ρ : Δ ≤ Γ) : tCons A⟨ρ⟩ hd⟨ρ⟩ tl⟨ρ⟩ = (tCons A hd tl)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma elimConsHypTy_subst gp gq gr A P σ :
+  (elimConsHypTy gp gq gr A P)[σ] = elimConsHypTy gp gq gr A[σ] P[up_term_term σ].
+Proof.
+  unfold elimConsHypTy, consVars. cbn.
+  f_equal. f_equal; [now asimpl|]. f_equal.
+  all: asimpl; apply ext_term; intros [|n]; cbn; unfold funcomp.
+  all: try reflexivity.
+  2: f_equal; rewrite substRen_term; apply ext_term; intros m; unfold funcomp; rewrite renRen_term; reflexivity.
+  all: now rewrite rinstInst'_term.
+Qed.
+
+Lemma elimConsHypTy_ren gp gq gr A P (ρ : nat -> nat) :
+  (elimConsHypTy gp gq gr A P)⟨ρ⟩ = elimConsHypTy gp gq gr A⟨ρ⟩ P⟨upRen_term_term ρ⟩.
+Proof.
+  rewrite rinstInst'_term, elimConsHypTy_subst, <- !rinstInst'_term.
+  f_equal. rewrite rinstInst'_term. apply ext_term; intros [|n]; reflexivity.
+Qed.
+
+Lemma wk_elimConsHypTy {gp gq gr A P Γ Δ} (ρ : Δ ≤ Γ) :
+  (elimConsHypTy gp gq gr A P)⟨ρ⟩ = elimConsHypTy gp gq gr A⟨ρ⟩ P⟨wk_up (tList A) ρ⟩.
+Proof. apply elimConsHypTy_ren. Qed.
+
+Lemma wk_listElim {gp gq gr A P hn hc l Γ Δ} (ρ : Δ ≤ Γ) :
+  tListElim gp gq gr A⟨ρ⟩ P⟨wk_up (tList A) ρ⟩ hn⟨ρ⟩ hc⟨ρ⟩ l⟨ρ⟩ = (tListElim gp gq gr A P hn hc l)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
 Lemma wk_to_ren_inj : forall Γ Δ (ρ1 ρ2 : Γ ≤ Δ), wk_to_ren ρ1 =1 wk_to_ren ρ2 -> ρ1 = ρ2.
 Proof.
 intros * Heq; apply wk_well_wk_wk_eq.
