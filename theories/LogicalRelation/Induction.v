@@ -259,17 +259,17 @@ Section Inversions.
   Qed.
 
   Definition pidom (A : term) :=
-    match A with | tProd dom _ => dom | _ => A end.
+    match A with | tProd gr dom _ => dom | _ => A end.
 
 
   Definition picod (A : term) :=
-    match A with | tProd _ cod => cod | _ => A end.
+    match A with | tProd gr _ cod => cod | _ => A end.
 
   Definition sigdom (A : term) :=
-    match A with | tSig dom _ => dom | _ => A end.
+    match A with | tSig gr dom _ => dom | _ => A end.
 
   Definition sigcod (A : term) :=
-    match A with | tSig _ cod => cod | _ => A end.
+    match A with | tSig gr _ cod => cod | _ => A end.
 
   Definition idparam (A : term) :=
     match A with | tId P _ _ => P | _ => A end.
@@ -315,12 +315,12 @@ Section Inversions.
     intros; now unshelve eapply  (invLREqL _ redIdAlg (NeType _)).π1.
   Qed.
 
-  Lemma invLRΠ {Γ l dom cod B} : [Γ ||-<l> tProd dom cod ≅ B] -> [Γ ||-Π<l> tProd dom cod ≅ B].
+  Lemma invLRΠ {Γ gr l dom cod B} : [Γ ||-<l> tProd gr dom cod ≅ B] -> [Γ ||-Π<l> tProd gr dom cod ≅ B].
   Proof.
     intros; now unshelve eapply  (invLREqL _ redIdAlg ProdType).π1.
   Qed.
 
-  Lemma invLRΣ {Γ l dom cod B} : [Γ ||-<l> tSig dom cod ≅ B] -> [Γ ||-Σ<l> tSig dom cod ≅ B].
+  Lemma invLRΣ {Γ gr l dom cod B} : [Γ ||-<l> tSig gr dom cod ≅ B] -> [Γ ||-Σ<l> tSig gr dom cod ≅ B].
   Proof.
     intros; now unshelve eapply  (invLREqL _ redIdAlg SigType).π1.
   Qed.
