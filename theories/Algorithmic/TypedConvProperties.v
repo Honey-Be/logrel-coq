@@ -47,6 +47,10 @@ Section ConvWk.
       1: eauto.
       now eapply IHB.
     - intros; now econstructor.
+    - intros * ??? IHB ? *; do 2 rewrite <- wk_sigW.
+      econstructor.
+      1: eauto.
+      now eapply IHB.
     - intros.
       econstructor.
       3: easy.
@@ -95,6 +99,17 @@ Section ConvWk.
       + rewrite 2!(wk_up_wk1 ρ).
         eapply IHp; constructor; tea.
       + rewrite wk_refl, <- subst_ren_wk_up2; eauto.
+    - intros * ? IHn ? IHC ? IHu *.
+      cbn.
+      eapply convne_meta_conv ; [eapply (neuProdRecCong (A := A⟨ρ⟩) (B := B⟨wk_up A ρ⟩))|..] ; refold.
+      + rewrite wk_sigW; now eapply IHn.
+      + rewrite wk_sigW; now eapply (IHC _ (wk_up (tSigW gr A B) ρ)).
+      + eapply convtm_meta_conv.
+        1: now eapply (IHu _ (wk_up B (wk_up A ρ))).
+        2: reflexivity.
+        now rewrite wk_prodRecMotive.
+      + now bsimpl.
+      + reflexivity.
     - intros.
       econstructor.
       + eauto.
@@ -135,6 +150,16 @@ Section ConvWk.
       rewrite wk_fst, <- subst_ren_wk_up; eauto.
     - intros; econstructor; eauto.
     - intros; econstructor; eauto.
+    - intros * ??? IHB *.
+      do 2 rewrite <- wk_sigW.
+      econstructor.
+      1: now eauto.
+      now eapply IHB.
+    - intros * ? IHa ? IHb *.
+      rewrite <- wk_sigW, <- 2!wk_pairW.
+      econstructor.
+      1: now eapply IHa.
+      rewrite <- subst_ren_wk_up; now eapply IHb.
     - intros.
       econstructor.
       + eauto.
@@ -229,6 +254,8 @@ Proof.
     inversion Hconv; subst; clear Hconv; refold.
     match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => apply IH in H; now inversion H end.
   - intros * _ * _ * _ * ? ? ? _ ? _ * Hconv.
+    inversion Hconv; now subst.
+  - intros * ?????? * Hconv.
     inversion Hconv; now subst.
   - intros * ? IH ???? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.

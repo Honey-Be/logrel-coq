@@ -52,6 +52,16 @@ with dnf_tm : context -> term -> term -> Type :=
   dnf_tm Γ U (tId A x y)
 | termDeepRefl {Γ A A' x x' y} :
   dnf_tm Γ (tId A' x' y) (tRefl A x)
+| termDeepSigW {Γ gr A B} :
+    dnorm_tm Γ U A ->
+    dnorm_tm (Γ,,A) U B ->
+    dnf_tm Γ U (tSigW gr A B)
+(** As for [tRefl], the annotations of a weak pair are not normalised: algorithmic
+    conversion ignores them. *)
+| termDeepPairW {Γ gr A B A' B' a b} :
+  dnorm_tm Γ A a ->
+  dnorm_tm Γ B[a..] b ->
+  dnf_tm Γ (tSigW gr A B) (tPairW gr A' B' a b)
 | termDeepNeu {Γ m T P} :
   isPosType P ->
   dneu Γ T m ->
@@ -87,6 +97,11 @@ with dneu : context -> term -> term -> Type :=
   dnorm_ty (Γ ,, A ,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)) P ->
   dnorm_tm Γ P[tRefl A x .: x..] hr ->
   dneu Γ P[n .: y..] (tIdElim A x P hr y n)
+| neuDeepProdRec {Γ r gr A B C n u} :
+  dneu_red Γ (tSigW gr A B) n ->
+  dnorm_ty (Γ,, tSigW gr A B) C ->
+  dnorm_tm (Γ,, A,, B) (prodRecMotive gr A B C) u ->
+  dneu Γ C[n..] (tProdRec r gr C n u)
 
 with dneu_red : context -> term -> term -> Type :=
 | neuDeepRed {Γ n A A'} :
@@ -122,6 +137,10 @@ with dnf_ty : context -> term -> Type :=
   dnorm_tm Γ A x ->
   dnorm_tm Γ A y ->
   dnf_ty Γ (tId A x y)
+| typeDeepSigW {Γ gr A B} :
+  dnorm_ty Γ A ->
+  dnorm_ty (Γ,,A) B ->
+  dnf_ty Γ (tSigW gr A B)
 | typeDeepNeu {Γ m T} :
   dneu Γ T m ->
   dnf_ty Γ m.
@@ -210,6 +229,9 @@ Proof.
   - econstructor ; eauto.
     1: now apply whnf_ren.
     erewrite <- wk_up_ren_on, wk_fst, <- subst_ren_wk_up; eauto.
+  - intros * ? IHa ? IHb **; cbn.
+    econstructor; [now eapply IHa|].
+    erewrite <- wk_up_ren_on, <- subst_ren_wk_up; now eapply IHb.
   - econstructor ; eauto.
     now apply isPosType_ren.
   - intros.
@@ -237,6 +259,12 @@ Proof.
     econstructor ; eauto.
     + now erewrite !wk_up_wk1.
     + now rewrite wk_refl, <- subst_ren_wk_up2.
+  - intros * ? IHn ? IHC ? IHu **.
+    erewrite subst_ren_wk_up.
+    eapply (neuDeepProdRec (A := A⟨ρ⟩) (B := B⟨wk_up A ρ⟩)).
+    + rewrite wk_sigW; now eapply IHn.
+    + rewrite wk_sigW; now eapply (IHC _ (wk_up (tSigW gr A B) ρ)).
+    + rewrite <- wk_prodRecMotive; now eapply IHu.
   - econstructor ; eauto using credalg_wk.
     now apply whnf_ren.
     Unshelve.
