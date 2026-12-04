@@ -256,6 +256,67 @@ Section Symmetry.
 
   End SymId.
 
+  Section SymList.
+  Context {Γ l A B} (LA: [Γ ||-List< l > A ≅ B]) (ihdom:  sym (ListRedTy.parRed LA)).
+
+  Definition symList : [Γ ||-List<l> B ≅ A].
+  Proof.
+    pose proof (ListRedTy.parPER LA).
+    unshelve refine {| ListRedTy.parL := ListRedTy.parR LA ; ListRedTy.parR := ListRedTy.parL LA ;
+      ListRedTy.redL := ListRedTy.redR LA ; ListRedTy.redR := ListRedTy.redL LA ;
+      ListRedTy.parRed := ihdom.(symRed) |}.
+    - symmetry; apply ListRedTy.eq.
+    - constructor.
+      1: intros ?? ?%ihdom; eapply ihdom; cbn in *; now symmetry.
+      intros ??? ?%ihdom ?%ihdom; eapply ihdom; cbn in *; now etransitivity.
+  Defined.
+
+  Lemma symListRedL :
+    (forall t u, ListRedTmEq LA t u -> ListRedTmEq symList u t) ×
+    (forall t u, ListPropEq LA t u -> ListPropEq symList u t).
+  Proof.
+    pose proof (escapeEq (ListRedTy.parRed LA)) as Hpar.
+    pose proof (ListRedTy.eq LA) as Heq.
+    apply ListRedEqInduction; cbn.
+    - intros t u nfL nfR rL rR eq prop ih.
+      eapply (Build_ListRedTmEq nfR nfL); cbn.
+      1,2: eapply redtmwf_conv; tea.
+      1: eapply convtm_conv; [now symmetry|tea].
+      exact ih.
+    - intros; constructor; tea; etransitivity; tea; now symmetry.
+    - intros * ???? hd ? ih; constructor; tea.
+      1,2: etransitivity; tea; now symmetry.
+      now eapply ihdom.
+    - intros ?? h; constructor; eapply symNeNf, NeNf.conv_; tea.
+  Qed.
+
+  Lemma symListRedR :
+    (forall t u, ListRedTmEq symList t u -> ListRedTmEq LA u t) ×
+    (forall t u, ListPropEq symList t u -> ListPropEq LA u t).
+  Proof.
+    pose proof (escapeEq (ListRedTy.parRed LA)) as Hpar.
+    pose proof (ListRedTy.eq LA) as Heq.
+    apply ListRedEqInduction; cbn.
+    - intros t u nfL nfR rL rR eq prop ih.
+      eapply (Build_ListRedTmEq nfR nfL); cbn.
+      1,2: eapply redtmwf_conv; tea; now symmetry.
+      1: eapply convtm_conv; [now symmetry|now symmetry].
+      exact ih.
+    - intros; constructor; tea; etransitivity; tea.
+    - intros * ???? hd ? ih; constructor; tea.
+      1,2: etransitivity; tea.
+      now eapply ihdom.
+    - intros ?? h; constructor; eapply symNeNf, NeNf.conv_; tea; now symmetry.
+  Qed.
+
+  Lemma symLRList : sym (LRList' LA).
+  Proof.
+    exists (LRList' symList).
+    intros; split; [apply symListRedR|apply symListRedL].
+  Qed.
+
+  End SymList.
+
   End SymLemmas.
 
   Arguments sym : clear implicits.
@@ -292,6 +353,7 @@ Section Symmetry.
     - intros ΣA ihdom ihcod ih; eapply symLRΣ; intros; eauto.
     - intros IA ihdom ih; eapply symLRId; eauto.
     - intros ΣA ihdom ihcod ih; eapply symLRΣw; intros; eauto.
+    - intros LA ihdom ih; eapply symLRList; eauto.
   Qed.
 
 

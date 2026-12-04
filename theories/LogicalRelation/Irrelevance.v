@@ -187,6 +187,39 @@ Section Irrelevance.
 
   End IrrId.
 
+  Section IrrList.
+  Context {l1 l2 Γ A B1 B2} (LA: [Γ ||-List< l1 > A ≅ B1]) (LA': [Γ ||-List< l2 > A ≅ B2])
+    (ih: forall B2 (R2 : [Γ ||-< l2 > ListRedTy.parL LA ≅ B2]), irr (ListRedTy.parRed LA) R2)
+    (eqpar: ListRedTy.parL LA' = ListRedTy.parL LA).
+
+  Lemma irrListRed :
+    ((forall t u, ListRedTmEq LA t u -> ListRedTmEq LA' t u) ×
+    (forall t u, ListPropEq LA t u -> ListPropEq LA' t u)) ×
+    ((forall t u, ListRedTmEq LA' t u -> ListRedTmEq LA t u) ×
+    (forall t u, ListPropEq LA' t u -> ListPropEq LA t u)).
+  Proof.
+    destruct LA as [pL pR rL rR e pRed pPER], LA' as [pL' pR' rL' rR' e' pRed' pPER'];
+      cbn in *; subst.
+    split; apply ListRedEqInduction; cbn.
+    - intros; econstructor; tea.
+    - intros; econstructor; tea.
+    - intros; econstructor; tea.
+      now eapply ih.
+    - intros ?? []; constructor; econstructor; tea.
+    - intros; econstructor; tea.
+    - intros; econstructor; tea.
+    - intros; econstructor; tea.
+      now eapply ih.
+    - intros ?? []; constructor; econstructor; tea.
+  Qed.
+
+  Lemma irrList : irr (LRList' LA) (LRList' LA').
+  Proof.
+    intros ??; split; apply irrListRed.
+  Qed.
+
+  End IrrList.
+
 
   Lemma irrLR_rec@{h h'}
     {l1 l2}
@@ -210,6 +243,8 @@ Section Irrelevance.
       now eapply irrId.
     - intros ΣA ihdom ihcod ?? [ΣA' [? eqdom eqcod eqgrd]] ?; subst; cbn in *.
       now eapply irrΣw.
+    - intros LA ih ?? [LA' [? eqpar]] ?; subst.
+      now eapply irrList.
   Qed.
 
 
@@ -263,6 +298,16 @@ Proof.
     eapply LRSigW'; econstructor.
     5: now eapply cumPolyRed.
     all: tea.
+  - intros [] IHPar ?; cbn in *.
+    eapply LRList'; unshelve econstructor.
+    6: tea.
+    1: now eapply IHPar.
+    1-3: tea.
+    constructor.
+    + intros ?? ?%(irrLR_rec (fun l lt _ => ih l lt) parRed).
+      apply (irrLR_rec (fun l lt _ => ih l lt) parRed); now symmetry.
+    + intros ??? ?%(irrLR_rec (fun l lt _ => ih l lt) parRed) ?%(irrLR_rec (fun l lt _ => ih l lt) parRed).
+      apply (irrLR_rec (fun l lt _ => ih l lt) parRed); now etransitivity.
 Qed.
 
 End Irrelevance.
