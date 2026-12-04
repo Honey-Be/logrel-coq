@@ -20,6 +20,7 @@ Section Escapes.
     - intros [????? [] []] _ _; prod_splitter; [| |eapply convty_exp]; gtyping.
     - intros [] _ ; prod_splitter; [| |eapply convty_exp]; gtyping.
     - intros [????? [] []] _ _; prod_splitter; [| |eapply convty_exp]; gtyping.
+    - intros [] _ ; prod_splitter; [| |eapply convty_exp]; gtyping.
   Qed.
 
   Lemma escape {l Γ A B} :
@@ -84,6 +85,12 @@ Section Escapes.
     - intros ΣA ? []; cbn in *; prod_splitter.
       1,2: (eapply ty_conv; [gtyping|now symmetry]).
       destruct ΣA as [????? []]; cbn in *; eapply convtm_wfexp.
+      1-3: gtyping.
+      2: now eapply urefl.
+      tea.
+    - intros LA ? []; cbn in *; prod_splitter.
+      1,2: (eapply ty_conv; [gtyping|now symmetry]).
+      destruct LA as []; cbn in *; eapply convtm_wfexp.
       1-3: gtyping.
       2: now eapply urefl.
       tea.

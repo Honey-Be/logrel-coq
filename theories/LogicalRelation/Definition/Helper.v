@@ -1,7 +1,7 @@
 (** * LogRel.LogicalRelation.Definition.Helper: Auxilliary definitions and rebundling of structures from the logical relation *)
 From Stdlib Require Import CRelationClasses.
 From LogRel Require Import Utils Syntax.All GenericTyping.
-From LogRel.LogicalRelation.Definition Require Import Prelude Ne Universe Poly Pi Sig Nat Empty Id SigW Def.
+From LogRel.LogicalRelation.Definition Require Import Prelude Ne Universe Poly Pi Sig Nat Empty Id SigW List Def.
 
 Set Primitive Projections.
 Set Universe Polymorphism.
@@ -380,6 +380,101 @@ Instance IdRedTmWhRedRel `{GenericTypingProperties} {Γ l A B} (IA : [Γ ||-Id<l
   : WhRedTmRel Γ (IdRedTy.outTy IA) (IdRedTmEq IA) :=
   {| whredtmL := fun t u Rtu => IdRedTmEq.whredL Rtu ;
      whredtmR := fun t u Rtu => IdRedTmEq.whredR Rtu ; |}.
+Next Obligation. now destruct h. Qed.
+
+Module ListRedTy.
+Section ListRedTy.
+
+  Context `{ta : tag}
+    `{!WfContext ta} `{!WfType ta} `{!Typing ta}
+    `{!ConvType ta} `{!ConvTerm ta} `{!ConvNeuConv ta}
+    `{!RedType ta} `{!RedTerm ta}.
+
+  Record ListRedTy@{i j k l} {Γ : context} {l} {A B : term}
+  : Type :=
+  {
+    parL : term ;
+    parR : term ;
+    redL : [Γ |- A :⤳*: tList parL] ;
+    redR : [Γ |- B :⤳*: tList parR] ;
+    eq : [Γ |- tList parL ≅ tList parR] ;
+    parRed : [ LogRel@{i j k l} l | Γ ||- parL ≅ parR ] ;
+    parPER : PER parRed.(LRPack.eqTm) ;
+  }.
+
+
+
+  Definition from@{i j k l} {Γ l A B} {LA : ListRedTyPack@{k} Γ A B} (LAad : ListRedTyAdequate@{k l} (LogRel@{i j k l} l) LA)
+    : @ListRedTy@{i j k l} Γ l A B.
+  Proof.
+    unshelve econstructor; try (exact LA.(ListRedTyPack.redL) + exact LA.(ListRedTyPack.redR)).
+    - econstructor; apply LAad.
+    - exact LA.(ListRedTyPack.eq).
+    - exact LA.(ListRedTyPack.parPER).
+  Defined.
+
+  Definition toPack@{i j k l} {Γ l A B} (LA : @ListRedTy@{i j k l} Γ l A B) : ListRedTyPack@{k} Γ A B.
+  Proof.
+    unshelve econstructor; try (exact LA.(ListRedTy.redL) + exact LA.(ListRedTy.redR)).
+    - apply LA.(parRed).
+    - exact LA.(eq).
+    - exact LA.(ListRedTy.parPER).
+  Defined.
+
+  Definition to@{i j k l} {Γ l A B} (LA : @ListRedTy@{i j k l} Γ l A B) : ListRedTyAdequate@{k l} (LogRel@{i j k l} l) (toPack LA).
+  Proof.
+    econstructor; apply LA.(parRed).
+  Defined.
+
+  Lemma beta_pack@{i j k l} {Γ l A B} {LA : ListRedTyPack@{k} Γ A B} (LAad : ListRedTyAdequate@{k l} (LogRel@{i j k l} l) LA) :
+    toPack (from LAad) = LA.
+  Proof. reflexivity. Qed.
+
+  Lemma beta_ad@{i j k l} {Γ l A B} {LA : ListRedTyPack@{k} Γ A B} (LAad : ListRedTyAdequate@{k l} (LogRel@{i j k l} l) LA) :
+    to (from LAad) = LAad.
+  Proof. reflexivity. Qed.
+
+  Lemma eta@{i j k l} {Γ l A B} (LA : @ListRedTy@{i j k l} Γ l A B) : from  (to LA) = LA.
+  Proof. reflexivity. Qed.
+
+  Definition ListRedTmEq {Γ l A B} (LA : @ListRedTy Γ l A B) := ListRedTmEq (toPack LA).
+  Definition ListPropEq {Γ l A B} (LA : @ListRedTy Γ l A B) := ListPropEq (toPack LA).
+
+  Definition LRList'@{i j k l} {l Γ A B} (LA : @ListRedTy@{i j k l} Γ l A B)
+    : [ LogRel@{i j k l} l | Γ ||- A ≅ B] :=
+    LRbuild (LRList (LogRelRec l) _ (to LA)).
+End ListRedTy.
+
+Arguments ListRedTy {_ _ _ _ _ _ _ _ _}.
+
+  Definition whredL `{GenericTypingProperties} {l Γ A B} : ListRedTy Γ l A B -> [Γ |- A ↘ ].
+  Proof. intros []; econstructor; tea; constructor. Defined.
+
+  Definition whredR `{GenericTypingProperties} {l Γ A B} : ListRedTy Γ l A B -> [Γ |- B ↘ ].
+  Proof. intros []; econstructor; tea; constructor. Defined.
+
+  Definition outTy `{GenericTypingProperties} {l Γ A B} (LA : ListRedTy Γ l A B) := ListRedTyPack.outTy (toPack LA).
+
+End ListRedTy.
+
+Export ListRedTy(ListRedTy, Build_ListRedTy,ListRedTmEq,ListPropEq,LRList').
+Arguments ListRedTy.outTy _ /.
+
+Notation "[ Γ ||-List< l > A ≅ B ]" := (ListRedTy Γ l A B) (at level 0, Γ, l,  A, B at level 50).
+Notation "[ Γ ||-List< l > t : A | RA ]" := (ListRedTmEq (Γ:=Γ) (l:=l) (A:=A) RA t t) (at level 0, Γ, l, t, A, RA at level 50).
+Notation "[ Γ ||-List< l > t ≅ u : A | RA ]" := (ListRedTmEq (Γ:=Γ) (l:=l) (A:=A) RA t u) (at level 0, Γ, l, t, u, A, RA at level 50).
+
+#[program]
+Instance ListRedTyWhRed `{GenericTypingProperties} {Γ l} : WhRedTyRel Γ (ListRedTy Γ l) :=
+  {| whredtyL := fun A B RAB => ListRedTy.whredL RAB ;
+     whredtyR := fun A B RAB => ListRedTy.whredR RAB ; |}.
+Next Obligation. now destruct h. Qed.
+
+#[program]
+Instance ListRedTmWhRedRel `{GenericTypingProperties} {Γ l A B} (LA : [Γ ||-List<l> A ≅ B])
+  : WhRedTmRel Γ (ListRedTy.outTy LA) (ListRedTmEq LA) :=
+  {| whredtmL := fun t u Rtu => ListRedTmEq.whredL Rtu ;
+     whredtmR := fun t u Rtu => ListRedTmEq.whredR Rtu ; |}.
 Next Obligation. now destruct h. Qed.
 
 #[program]

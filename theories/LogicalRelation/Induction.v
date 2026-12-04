@@ -50,6 +50,7 @@ same. Both need to be proven simultaneously, because of contravariance in the pr
     | LRSig _ PA PAad => LRSig _ PA (embedPolyAd PAad)
     | LRId _ IA IAad => LRId _ IA {| IdRedTyPack.tyAd := LR_embedding l_ IAad.(IdRedTyPack.tyAd) ; |}
     | LRSigW _ PA PAad => LRSigW _ PA (embedPolyAd PAad)
+    | LRList _ LA LAad => LRList _ LA {| ListRedTyPack.parAd := LR_embedding l_ LAad.(ListRedTyPack.parAd) ; |}
     end.
 
   (** A basic induction principle, that handles only the first point in the list above *)
@@ -89,11 +90,15 @@ same. Both need to be proven simultaneously, because of contravariance in the pr
     (forall (Γ : context) (A B : term) (ΠA : SigWRedTyPack@{j} Γ A B) (HAad : SigWRedTyAdequate (LR rec) ΠA),
       PolyHyp P Γ ΠA HAad (P (LRSigW rec ΠA HAad))) ->
 
+    (forall Γ A B (LA : ListRedTyPack@{j} Γ A B) (LAad : ListRedTyAdequate (LR rec) LA),
+      P LAad.(ListRedTyPack.parAd) ->
+      P (LRList rec LA LAad)) ->
+
     forall (Γ : context) (A B : term) (tmeq  : term -> term -> Type@{j}) (lr : LR@{i j k} rec Γ A B tmeq),
       P lr.
   Proof.
     cbn.
-    intros HU Hne HPi HNat HEmpty HSig HId HSigW.
+    intros HU Hne HPi HNat HEmpty HSig HId HSigW HList.
     fix HRec 5.
     destruct lr.
     - eapply HU.
@@ -107,6 +112,7 @@ same. Both need to be proven simultaneously, because of contravariance in the pr
     - eapply HId; intros; eapply HRec.
     - eapply HSigW.
       all: intros; eapply HRec.
+    - eapply HList; intros; eapply HRec.
   Defined.
 
   Definition LR_rec@{i j k} := LR_rect@{i j k Set}.
@@ -146,16 +152,21 @@ same. Both need to be proven simultaneously, because of contravariance in the pr
     (forall (l : TypeLevel) (Γ : context) (A B : term) (ΠA : SigWRedTy@{i j k l} Γ l A B),
       PolyHypLogRel P Γ ΠA (P (LRSigW' ΠA).(LRAd.adequate ))) ->
 
+    (forall l Γ A B (LA :  [Γ ||-List<l> A ≅ B]),
+      P (LA.(ListRedTy.parRed).(LRAd.adequate)) ->
+      P (LRList' LA).(LRAd.adequate)) ->
+
     forall (l : TypeLevel) (Γ : context) (A B : term) (tmeq  : term -> term -> Type@{k})
       (lr : LR@{j k l} (LogRelRec@{i j k} l) Γ A B tmeq),
       P lr.
   Proof.
-    intros ?? HPi ?? HSig HId HSigW **; eapply LR_rect@{j k l o}.
+    intros ?? HPi ?? HSig HId HSigW HList **; eapply LR_rect@{j k l o}.
     1,2,4,5: auto.
     - intros; eapply (HPi _ _ _ _ (ParamRedTy.from HAad)); eauto.
     - intros; eapply (HSig _ _ _ _ (ParamRedTy.from HAad)); eauto.
     - intros; eapply (HId _ _ _ _ (IdRedTy.from IAad)) ; eauto.
     - intros; eapply (HSigW _ _ _ _ (ParamRedTy.from HAad)); eauto.
+    - intros; eapply (HList _ _ _ _ (ListRedTy.from LAad)) ; eauto.
   Defined.
 
   Notation PolyHypTyUr P Γ ΠA G :=
@@ -191,10 +202,14 @@ same. Both need to be proven simultaneously, because of contravariance in the pr
     (forall (l : TypeLevel) (Γ : context) (A B : term) (ΠA : SigWRedTy@{i j k l} Γ l A B),
       PolyHypTyUr P Γ ΠA (P (LRSigW' ΠA))) ->
 
+    (forall l Γ A B (LA :  [Γ ||-List<l> A ≅ B]),
+      P (LA.(ListRedTy.parRed)) ->
+      P (LRList' LA)) ->
+
     forall (l : TypeLevel) (Γ : context) (A B : term) (lr : [LogRel@{i j k l} l | Γ ||- A ≅ B]),
       P lr.
   Proof.
-    intros HU Hne HPi HNat HEmpty HSig HId HSigW l Γ A B lr.
+    intros HU Hne HPi HNat HEmpty HSig HId HSigW HList l Γ A B lr.
     apply (LR_rect_LogRelRec@{i j k l o} (fun l Γ A B _ lr => P l Γ A B (LRbuild lr))).
     all: auto.
   Defined.
@@ -223,6 +238,9 @@ same. Both need to be proven simultaneously, because of contravariance in the pr
 
     (forall (l : TypeLevel) (Γ : context) (A B : term) (ΠA : SigWRedTy@{i j k l} Γ l A B),
       P (LRSigW' ΠA)) ->
+
+    (forall l Γ A B (LA :  [Γ ||-List<l> A ≅ B]),
+      P (LRList' LA)) ->
 
     forall (l : TypeLevel) (Γ : context) (A B : term) (lr : [LogRel@{i j k l} l | Γ ||- A ≅ B]),
       P lr.
@@ -259,6 +277,7 @@ Proof.
   - apply URedTmEqWhRedRel.
   - apply neRedTmWhRedTm.
   - apply IdRedTmWhRedRel.
+  - apply ListRedTmWhRedRel.
 Defined.
 
 
@@ -302,6 +321,9 @@ Section Inversions.
   Definition sigwcod (A : term) :=
     match A with | tSigW gr _ cod => cod | _ => A end.
 
+  Definition listparam (A : term) :=
+    match A with | tList P => P | _ => A end.
+
   Definition idparam (A : term) :=
     match A with | tId P _ _ => P | _ => A end.
 
@@ -321,6 +343,7 @@ Section Inversions.
 
     | IdType => ∑ (h : [Γ||-Id<l> A ≅ B]), [× lr = LRId' h, h.(IdRedTy.tyL) = idparam A', h.(IdRedTy.lhsL) = idlhs A' & h.(IdRedTy.rhsL) = idrhs A']
     | SigWType => ∑ (h : [Γ ||-Σw<l> A ≅ B]), [× lr = LRSigW' h, h.(ParamRedTy.domL) = sigwdom A', h.(ParamRedTy.codL) = sigwcod A' & h.(ParamRedTy.grd) = sigwgrd A']
+    | ListType => ∑ (h : [Γ ||-List<l> A ≅ B]), [× lr = LRList' h & h.(ListRedTy.parL) = listparam A']
     | NeType _ => ∑ (h : [Γ ||-ne A ≅ B]), lr = LRne_ l h × h.(neRedTy.tyL) = A'
     end.
 
@@ -361,6 +384,11 @@ Section Inversions.
   Lemma invLRΣw {Γ gr l dom cod B} : [Γ ||-<l> tSigW gr dom cod ≅ B] -> [Γ ||-Σw<l> tSigW gr dom cod ≅ B].
   Proof.
     intros; now unshelve eapply  (invLREqL _ redIdAlg SigWType).π1.
+  Qed.
+
+  Lemma invLRList {Γ l A B} : [Γ ||-<l> tList A ≅ B] -> [Γ ||-List<l> tList A ≅ B].
+  Proof.
+    intros; now unshelve eapply (invLREqL _ redIdAlg ListType).π1.
   Qed.
 
   Lemma invLRId {Γ l A x y B} : [Γ ||-<l> tId A x y ≅ B] -> [Γ ||-Id<l> tId A x y ≅ B].

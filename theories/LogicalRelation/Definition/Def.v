@@ -1,7 +1,7 @@
 (** * LogRel.LogicalRelation.Definition.Def : Definition of the logical relation *)
 From Stdlib Require Import CRelationClasses.
 From LogRel Require Import Utils Syntax.All GenericTyping.
-From LogRel.LogicalRelation.Definition Require Import Prelude Ne Universe Poly Pi Sig Nat Empty Id SigW.
+From LogRel.LogicalRelation.Definition Require Import Prelude Ne Universe Poly Pi Sig Nat Empty Id SigW List.
 
 
 Set Primitive Projections.
@@ -37,6 +37,8 @@ Inductive LR@{i j k} `{ta : tag}
     LR rec Γ A B (IdRedTmEq IA)
   | LRSigW {Γ : context} {A B : term} (ΣA : SigWRedTyPack@{j} Γ A B) (ΣAad : SigWRedTyAdequate@{j k} (LR rec) ΣA) :
     LR rec Γ A B (SigWRedTmEq ΣA)
+  | LRList {Γ A B} (LA : ListRedTyPack@{j} Γ A B) (LAad : ListRedTyAdequate@{j k} (LR rec) LA) :
+    LR rec Γ A B (ListRedTmEq LA)
   .
 
 Set Elimination Schemes.
@@ -112,6 +114,11 @@ Section MoreDefs.
     (IAad : IdRedTyAdequate (LR (LogRelRec@{i j k} l)) IA)
     : [LogRel@{i j k l} l | Γ ||- A ≅ B] :=
     LRbuild (LRId (LogRelRec l) IA IAad).
+
+  Definition LRList_@{i j k l} l {Γ A B} (LA : ListRedTyPack@{k} Γ A B)
+    (LAad : ListRedTyAdequate (LR (LogRelRec@{i j k} l)) LA)
+    : [LogRel@{i j k l} l | Γ ||- A ≅ B] :=
+    LRbuild (LRList (LogRelRec l) LA LAad).
 
 End MoreDefs.
 
