@@ -36,8 +36,8 @@ Stage R4 (erasure):
 - `Graded/Target.v`: an untyped call-by-name target calculus with natural numbers, pairs and `terased`;
   weak-head evaluation and evaluation to numerals (`tevaln`).
 - `Graded/Erasure.v`: `ext` keeps computational content; arguments whose grade lies in E become
-  `terased`, as do types, `refl` and `emptyrec`; `J` becomes its `refl` case. `ext_subst` commutes with
-  substitution.
+  `terased`, as do types and `emptyrec`; `refl` becomes `tzero` and `J` forces its proof and continues
+  with its `refl` case. `ext_subst` commutes with substitution.
 - `Graded/ErasureRel.v`: a logical relation between source terms and target terms over a fixed context
   (open terms), at two universe levels; determinism, invariance under conversion, closure under
   expansion of the source and of the target. `Graded/ErasureTotal.v`: every well-formed type has a
@@ -47,6 +47,24 @@ Stage R4 (erasure):
   open term whose variables all have erased grades, with `terased` for each free variable; no
   consistency assumption, because eliminators count their scrutinee). Both are closed under the global
   context.
+
+Stage R5 (counting):
+
+- `Graded/Count.v`: the free variables of a target term are labels; forcing a label in head position
+  steps to its binding and records it in a trace (`cstep`, `cevaln`). Budgets are label vectors,
+  compared up to a slack in E (`ub`, `sub`); the laws needed beyond the modality are `CountLaws`.
+- `Graded/CountRel.v`, `Graded/CountTotal.v`: a relation between a source term, a target term and a
+  budget; at ℕ the target's trace must fit the budget.
+- `Graded/CountFund.v`: the fundamental lemma (`cfundamental`) and `count_sound`: a program `t : ℕ` in
+  `Γ`, closed by `σ`, evaluates to a numeral `k`; the labelled evaluation of `ext t` (labels bound to
+  `ext (σ x)`) reaches `k` with a trace `tr`, and `γ x ≤ cnt tr x + e` with `e ∈ E` for every `x`.
+- `Graded/Five.v`, `IntExt.v`, `IntRT.v`, `Frac.v`: grade structures, copied from the earlier
+  development. `Graded/CountInst.v`, `Graded/CountRT.v`: what `count_sound` says for each; with the
+  phase-split intervals (`count_sound_rt`) the count of every variable lies in the runtime interval of
+  its grade, both ends.
+- `Graded/CountExamples.v`: terms with no usage at all (a linear variable used twice, a ghost variable
+  used at runtime, interval contracts broken from below and above), an accepted one, and `exact_count`
+  (a variable of grade [1,1] is forced exactly once). All closed under the global context.
 
 Build: Rocq 9.2.0, with Equations 1.3.2 for Rocq 9.2 (git `80195d4`), smpl (git `36b1446`, tag v9.0) and
 coq-partialfun (git `a75b3bd`) built from source; `coq-partialfun/` is a checkout used by `Makefile.rocq`
