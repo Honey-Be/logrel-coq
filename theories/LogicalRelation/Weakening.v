@@ -58,9 +58,9 @@ Section Weakenings.
       unshelve eapply posRed; tea; eapply irrLREq; tea; now rewrite wk_comp_ren_on.
   Qed.
 
-  Lemma wkParamTy {T Γ A shp pos Δ} (ρ : Δ ≤ Γ) (wfΔ : [|-Δ])
-    (wkT : forall A B, (T A B)⟨ρ⟩ = T A⟨ρ⟩ B⟨wk_up A ρ⟩) :
-    ParamRedTyPack.ParamTy (T:=T) Γ A shp pos -> ParamRedTyPack.ParamTy (T:=T) Δ A⟨ρ⟩ shp⟨ρ⟩ pos⟨wk_up shp ρ⟩.
+  Lemma wkParamTy {T Γ A g shp pos Δ} (ρ : Δ ≤ Γ) (wfΔ : [|-Δ])
+    (wkT : forall g A B, (T g A B)⟨ρ⟩ = T g A⟨ρ⟩ B⟨wk_up A ρ⟩) :
+    ParamRedTyPack.ParamTy (T:=T) Γ A g shp pos -> ParamRedTyPack.ParamTy (T:=T) Δ A⟨ρ⟩ g shp⟨ρ⟩ pos⟨wk_up shp ρ⟩.
   Proof.
     intros []; econstructor.
     1: rewrite <- wkT; gtyping.
@@ -69,8 +69,9 @@ Section Weakenings.
   Qed.
 
   Lemma wkParamRedTy {T Γ l A B Δ} (ρ : Δ ≤ Γ) (wfΔ : [|-Δ])
-    (wkT : forall A B, (T A B)⟨ρ⟩ = T A⟨ρ⟩ B⟨wk_up A ρ⟩) :
+    (wkT : forall g A B, (T g A B)⟨ρ⟩ = T g A⟨ρ⟩ B⟨wk_up A ρ⟩) :
     ParamRedTy T Γ l A B -> ParamRedTy T Δ l A⟨ρ⟩ B⟨ρ⟩.
+
   Proof.
     intros []; econstructor.
     1,2: now eapply wkParamTy.
@@ -90,7 +91,7 @@ Section Weakenings.
   Lemma wk_isLRFun {Γ l A B} (ΠA : [Γ ||-Π< l > A ≅ B]) {t Δ} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) :
     isLRFun ΠA t -> isLRFun (wkΠ ρ wfΔ ΠA) t⟨ρ⟩.
   Proof.
-    intros * [A' t' wtdom convtydom Ht|]; rewrite <-?wk_lam; constructor; tea; refold.
+    intros * [A' t' wtdom convtydom Ht|]; rewrite <-?wk_lam; first [lam_lrfun|constructor]; tea; refold.
     + now eapply wft_wk.
     + now eapply convty_wk.
     + intros Ξ a b ρ' wfΞ *; cbn.
@@ -127,7 +128,7 @@ Section Weakenings.
   Lemma wk_isLRPair {Γ l A B} (ΣA : [Γ ||-Σ< l > A ≅ B]) {t Δ} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) :
     isLRPair ΣA t -> isLRPair (wkΣ ρ wfΔ ΣA) t⟨ρ⟩.
   Proof.
-  intros * [A' B' a b wtydom convtydom wtycod convtycod Hfst Hsnd|]; unshelve econstructor; tea; refold.
+  intros * [A' B' a b wtydom convtydom wtycod convtycod Hfst Hsnd|]; first [pair_lrpair|unshelve econstructor]; tea; refold.
   all: try first [now eapply wft_wk| now eapply convty_wk].
   + refold; intros Ξ ρ' wfΞ.
     rewrite wk_comp_ren_on; eapply irrLREq; [|now unshelve eapply Hfst].
