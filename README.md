@@ -20,6 +20,17 @@ This branch adds grades to the syntax, as data, for the CIC/graded type theory p
 - `Execution.v` has examples: a pair, `natrec`, a large elimination, and rejection of grade mismatches
   (in a λ, in an application, and in conversion of Π types).
 
+Stage R3 (usage):
+
+- `tFst g p` and `tSnd g p` carry grades too; typing asks them to equal the Σ grade, and the checkers
+  compare them (`Execution.v`: `fst_grade_mismatch_rejected`).
+- `Graded/Usage.v`: a usage judgment `usage R decode γ t` on raw terms (G4 style), parameterised by a
+  modality `R` (`Graded/Modality.v`) and `decode : grade -> M R`. Constants have usage 0, type formers
+  add their parts, annotations are not counted; strong pairs use G4's meet rule (`p·γ ∧ δ`, `fst^p` needs
+  `p ≤ 1`). Generation, renaming (`usage_ren`) and substitution (`usage_subst`, `usage_subst1`) lemmas.
+- `Graded/UsageSR.v`: `usage_sr` (if `Γ ⊢ t : A`, `γ ▸ t` and `t ⤳* u` then `γ ▸ u`), closed under the
+  global context.
+
 Build: Rocq 9.2.0, with Equations 1.3.2 for Rocq 9.2 (git `80195d4`), smpl (git `36b1446`, tag v9.0) and
 coq-partialfun (git `a75b3bd`) built from source; `coq-partialfun/` is a checkout used by `Makefile.rocq`
 (`-R coq-partialfun/theories PartialFun`). `make -f Makefile.rocq -j3`.
