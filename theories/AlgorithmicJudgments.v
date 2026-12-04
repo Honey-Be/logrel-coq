@@ -42,6 +42,9 @@ Section Definitions.
       [ Γ |- A ≅ A'] ->
       [ Γ ,, A |- B ≅ B'] ->
       [ Γ |- tSigW gr A B ≅h tSigW gr A' B']
+    | typeListCongAlg {Γ A A'} :
+      [ Γ |- A ≅ A'] ->
+      [ Γ |- tList A ≅h tList A']
     | typeNeuConvAlg {Γ M N T} :
       whne M ->
       whne N ->
@@ -86,6 +89,14 @@ Section Definitions.
       [Γ ,, tSigW gr A B |- C ≅ C'] ->
       [Γ ,, A ,, B |- u ≅ u' : prodRecMotive gr A B C] ->
       [Γ |- tProdRec r gr C n u ~ tProdRec r gr C' n' u' ▹ C[n..] ]
+    (** As for [J], the parameter annotations are not compared: the scrutinee's type
+        determines them up to conversion. *)
+    | neuListElimCong {Γ gp gq gr A A' A'' P P' hn hn' hc hc' n n'} :
+      [Γ |- n ~h n' ▹ tList A''] ->
+      [Γ,, tList A |- P ≅ P'] ->
+      [Γ |- hn ≅ hn' : P[(tNil A)..]] ->
+      [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
+      [Γ |- tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n' ▹ P[n..] ]
   (** **** Conversion of neutral terms at a type reduced to weak-head normal form*)
   with ConvNeuRedAlg : context -> term -> term -> term -> Type :=
     | neuConvRed {Γ m n A A'} :
@@ -148,6 +159,17 @@ Section Definitions.
       [Γ |- a ≅ a' : A] ->
       [Γ |- b ≅ b' : B[a..]] ->
       [Γ |- tPairW gr A' B' a b ≅h tPairW gr A'' B'' a' b' : tSigW gr A B]
+    | termListCongAlg {Γ A A'} :
+      [ Γ |- A ≅ A' : U] ->
+      [ Γ |- tList A ≅h tList A' : U]
+    (** Lists have no η rule: [nil] and [cons] are compared componentwise, without their
+        annotations, like weak pairs. *)
+    | termNilCongAlg {Γ A A' A''} :
+      [Γ |- tNil A' ≅h tNil A'' : tList A]
+    | termConsCongAlg {Γ A A' A'' hd hd' tl tl'} :
+      [Γ |- hd ≅ hd' : A] ->
+      [Γ |- tl ≅ tl' : tList A] ->
+      [Γ |- tCons A' hd tl ≅h tCons A'' hd' tl' : tList A]
     | termNeuConvAlg {Γ m n T P} :
       [Γ |- m ~ n ▹ T] ->
       isPosType P ->
@@ -192,6 +214,9 @@ Section Definitions.
       [Γ |- A ] ->
       [Γ,, A |- B] ->
       [Γ |- tSigW gr A B]
+    | wfTypeList {Γ A} :
+      [Γ |- A ] ->
+      [Γ |- tList A]
     | wfTypeUniv {Γ A} :
       ¬ isCanonical A ->
       [Γ |- A ▹h U] ->
@@ -280,6 +305,24 @@ Section Definitions.
       [Γ,, tSigW gr A B |- C] ->
       [Γ,, A,, B |- u ◃ prodRecMotive gr A B C] ->
       [Γ |- tProdRec r gr C t u ▹ C[t..]]
+    | infList {Γ A} :
+      [ Γ |- A ▹h U] ->
+      [ Γ |- tList A ▹ U ]
+    | infNil {Γ A} :
+      [ Γ |- A] ->
+      [ Γ |- tNil A ▹ tList A]
+    | infCons {Γ A hd tl} :
+      [ Γ |- A] ->
+      [ Γ |- hd ◃ A] ->
+      [ Γ |- tl ◃ tList A] ->
+      [ Γ |- tCons A hd tl ▹ tList A]
+    | infListElim {Γ gp gq gr A P hn hc l} :
+      [Γ |- A] ->
+      [Γ,, tList A |- P] ->
+      [Γ |- hn ◃ P[(tNil A)..]] ->
+      [Γ |- hc ◃ elimConsHypTy gp gq gr A P] ->
+      [Γ |- l ◃ tList A] ->
+      [Γ |- tListElim gp gq gr A P hn hc l ▹ P[l..]]
   (** **** Inference of a type reduced to weak-head normal form*)
   with InferRedAlg : context -> term -> term -> Type :=
     | infRed {Γ t A A'} :
@@ -380,6 +423,15 @@ with UConvRedAlg : term -> term -> Type :=
     [a ≅ a'] ->
     [b ≅ b'] ->
     [tPairW gr A B a b ≅h tPairW gr A' B' a' b']
+  | ListCongUAlg {A A'} :
+    [A ≅ A'] ->
+    [tList A ≅h tList A']
+  | NilCongUAlg {A A'} :
+    [tNil A ≅h tNil A']
+  | ConsCongUAlg {A hd tl A' hd' tl'} :
+    [hd ≅ hd'] ->
+    [tl ≅ tl'] ->
+    [tCons A hd tl ≅h tCons A' hd' tl']
   | NeuConvUAlg {m n} :
     [m ~ n] ->
     [m ≅h n]
@@ -418,6 +470,12 @@ with UConvNeuAlg : term  -> term -> Type :=
     [C ≅ C'] ->
     [u ≅ u'] ->
     [tProdRec r gr C n u ~ tProdRec r gr C' n' u']
+  | ListElimCongUAlg {gp gq gr A A' P P' hn hn' hc hc' n n'} :
+    [n ~ n'] ->
+    [P ≅ P'] ->
+    [hn ≅ hn'] ->
+    [hc ≅ hc'] ->
+    [tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n']
 
 where "[ A ≅ B ]" := (UConvAlg A B)
 and "[ A ≅h B ]" := (UConvRedAlg A B)
