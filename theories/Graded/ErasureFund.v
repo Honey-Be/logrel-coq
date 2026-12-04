@@ -1,0 +1,436 @@
+(** * LogRel.Graded.ErasureFund: the fundamental lemma of erasure (stage R4).
+
+    [fundamental]: if [Γ ⊢ t : A] and [γ ▸ t], then for every well-typed substitution
+    [σ : Δ → Γ] and target substitution [σ'] that agree on the variables whose grade in
+    [γ] is not in E ([Good]), [t[σ]] is related to [(ext t)[σ']] at [A[σ]].
+
+    Typing and usage are separate judgments; the proof is by induction on typing, and the
+    usage of each subterm comes from the generation lemmas of [Usage].  Type annotations
+    (λ domains, pair types, motives) have no usage: what the relation needs about them
+    (that the types involved have a relation at all) comes from [interp1_total]. *)
+From Stdlib Require Import Arith.
+From LogRel Require Import Utils Syntax.All DeclarativeTyping GenericTyping.
+From LogRel.TypingProperties Require Import PropertiesDefinition DeclarativeProperties
+  SubstConsequences TypeInjectivityConsequences NeutralConvProperties LogRelConsequences.
+From LogRel.Graded Require Import Modality Usage Target Erasure ErasureRel ErasureTotal.
+
+Import DeclarativeTypingData DeclarativeTypingProperties.
+#[local] Existing Instances TypingSubstLogRel RedCompleteLogRel TypeConstructorsInjLogRel.
+
+Section NE.
+  Variable R : Modality.
+
+  Lemma nE_add_l p q : inE R p = false -> inE R (add R p q) = false.
+  Proof. intros H. destruct (inE R (add R p q)) eqn:E; auto. apply inE_add in E as [E _]. congruence. Qed.
+  Lemma nE_add_r p q : inE R q = false -> inE R (add R p q) = false.
+  Proof. intros H. destruct (inE R (add R p q)) eqn:E; auto. apply inE_add in E as [_ E]. congruence. Qed.
+  Lemma nE_mul p q : inE R p = false -> inE R q = false -> inE R (mul R p q) = false.
+  Proof. intros H1 H2. destruct (inE R (mul R p q)) eqn:E; auto. apply inE_prime in E as [E|E]; congruence. Qed.
+  Lemma nE_meet_l p q : inE R p = false -> inE R (meet R p q) = false.
+  Proof. intros H. destruct (inE R (meet R p q)) eqn:E; auto. apply inE_meet in E as [E _]. congruence. Qed.
+  Lemma nE_meet_r p q : inE R q = false -> inE R (meet R p q) = false.
+  Proof. intros H. destruct (inE R (meet R p q)) eqn:E; auto. apply inE_meet in E as [_ E]. congruence. Qed.
+  Lemma nE_le p q : le R p q -> inE R q = false -> inE R p = false.
+  Proof. intros Hle H. destruct (inE R p) eqn:E; auto. rewrite (inE_up R p q E Hle) in H. discriminate. Qed.
+  Lemma nE_nr_z p r z s n : inE R z = false -> inE R (nr R p r z s n) = false.
+  Proof. intros H. destruct (inE R (nr R p r z s n)) eqn:E; auto. apply inE_nr in E as (E & _ & _). congruence. Qed.
+  Lemma nE_nr_s p r z s n : inE R s = false -> inE R (nr R p r z s n) = false.
+  Proof. intros H. destruct (inE R (nr R p r z s n)) eqn:E; auto. apply inE_nr in E as (_ & E & _). congruence. Qed.
+  Lemma nE_nr_n p r z s n : inE R n = false -> inE R (nr R p r z s n) = false.
+  Proof. intros H. destruct (inE R (nr R p r z s n)) eqn:E; auto. apply inE_nr in E as (_ & _ & E). congruence. Qed.
+End NE.
+
+Section Fund.
+  Variable R : Modality.
+  Variable decode : grade -> M R.
+  Variable Δ : context.
+  Variable wfΔ : [|-[de] Δ].
+
+  Local Notation usage := (usage R decode).
+  Local Notation I := (Interp1 R decode Δ).
+  Local Notation ext := (ext R decode).
+  Local Notation arg := (arg R decode).
+  Local Notation natrec_body := (natrec_body R decode).
+
+  (** ** Wrappers around the properties of the relation, at level 1 *)
+  Lemma I_det A P Q t v : I A P -> I A Q -> [Δ |-[de] t : A] -> P t v -> Q t v.
+  Proof. intros HP HQ Ht H. eapply (interp_det R decode Δ true _ A P HP Q HQ t v Ht), H. Qed.
+
+  Lemma I_conv A B P : I A P -> [Δ |-[de] A ≅ B] -> I B P.
+  Proof. intros HP H. eapply interp_conv; eassumption. Qed.
+
+  Lemma I_exp A P t t' v : I A P -> [Δ |-[de] t : A] -> [t ⤳* t'] -> P t' v -> P t v.
+  Proof. intros HP Ht Hr H. eapply (interp_exp R decode Δ true _ (interp0_exp R decode Δ)); eassumption. Qed.
+
+  Lemma I_texp A P t v v' : I A P -> [Δ |-[de] t : A] -> treds v v' -> P t v' -> P t v.
+  Proof. intros HP Ht Hr H. eapply interp_texp; eassumption. Qed.
+
+  Lemma I_univ_rel P X v : I U P -> [Δ |-[de] X : U] -> P X v.
+  Proof.
+    intros HP HX. apply interp_univ_inv in HP as [_ HP]. apply HP.
+    now apply interp0_total.
+  Qed.
+
+  Lemma I_total A : [Δ |-[de] A] -> exists P, I A P.
+  Proof. now apply interp1_total. Qed.
+
+  (** ** Substitutions *)
+  Definition Good (Γ : context) (γ : nat -> M R) (σ : nat -> term) (σ' : nat -> ttm) : Prop :=
+    forall x A, in_ctx Γ x A -> inE R (γ x) = false ->
+      forall P, I A[σ] P -> P (σ x) (σ' x).
+
+  Definition Valid (Γ : context) (γ : nat -> M R) (t A : term) : Prop :=
+    forall σ σ', [Δ |-[de]s σ : Γ] -> Good Γ γ σ σ' ->
+      forall P, I A[σ] P -> P t[σ] (tsubst σ' (ext t)).
+
+  Lemma good_mono Γ g d σ σ' :
+    (forall x, inE R (d x) = false -> inE R (g x) = false) -> Good Γ g σ σ' -> Good Γ d σ σ'.
+  Proof. intros H Hg x A Hin Hx. apply Hg; auto. Qed.
+
+  Lemma good_vle Γ g d σ σ' : vle g d -> Good Γ g σ σ' -> Good Γ d σ σ'.
+  Proof. intros H. apply good_mono. intros x Hx. eapply nE_le; [apply H|exact Hx]. Qed.
+
+  Lemma ws_cons Γ A σ a : [Δ |-[de]s σ : Γ] -> [Δ |-[de] a : A[σ]] -> [Δ |-[de]s (a .: σ) : Γ,, A].
+  Proof.
+    intros Hσ Ha. econstructor.
+    - eapply well_subst_ext; [|exact Hσ]. now intros x.
+    - cbn. replace (A[↑ >> (a .: σ)]) with A[σ] by (now asimpl). exact Ha.
+  Qed.
+
+  Lemma shift_scons T a σ : T⟨↑⟩[a .: σ] = T[σ].
+  Proof. now asimpl. Qed.
+
+  Lemma good_cons Γ γ σ σ' A a w p PA :
+    Good Γ γ σ σ' -> I A[σ] PA -> [Δ |-[de] a : A[σ]] -> (inE R p = false -> PA a w) ->
+    Good (Γ,, A) (scons p γ) (a .: σ) (tcons w σ').
+  Proof.
+    intros Hg HA Ha Hw x B Hin. inversion Hin; subst; intros Hp P HP; cbn in Hp |- *;
+      rewrite shift_scons in HP.
+    - eapply I_det; [exact HA|exact HP|exact Ha|]. now apply Hw.
+    - eapply Hg; eassumption.
+  Qed.
+
+  Lemma tm_subst_eq Γ t A σ T : [Γ |-[de] t : A] -> [Δ |-[de]s σ : Γ] -> A[σ] = T ->
+    [Δ |-[de] t[σ] : T].
+  Proof. intros Ht Hσ <-. eapply tm_subst; eassumption. Qed.
+
+  Ltac tysubst tac := eapply tm_subst_eq; [tac|eassumption|try reflexivity].
+
+  Lemma elimSuccHypTy_subst' gp gq P σ :
+    (elimSuccHypTy gp gq P)[σ] = elimSuccHypTy gp gq P[up_term_term σ].
+  Proof.
+    unfold elimSuccHypTy. cbn. do 3 f_equal.
+    unfold ren1, Ren1_subst. asimpl. apply ext_term. intros [|x]; [reflexivity|]. cbn. unfold funcomp. now rewrite rinstInst'_term.
+  Qed.
+
+  (** [natrec] on a related numeral: by induction on [RNat]. *)
+  Lemma natrec_rel gp gq P hz hs z s :
+    [Δ,, tNat |-[de] P] -> [Δ |-[de] hz : P[tZero..]] -> [Δ |-[de] hs : elimSuccHypTy gp gq P] ->
+    (forall Q, I P[tZero..] Q -> Q hz z) ->
+    (forall PH, I (elimSuccHypTy gp gq P) PH -> PH hs s) ->
+    forall m vm, RNat m vm -> [Δ |-[de] m : tNat] ->
+    forall Q, I P[m..] Q -> Q (tNatElim gp gq P hz hs m) (tnatrec z (natrec_body gp gq s) vm).
+  Proof.
+    intros HP Hz Hs Hzrel Hsrel.
+    assert (Hne : forall m, [Δ |-[de] m : tNat] -> [Δ |-[de] tNatElim gp gq P hz hs m : P[m..]])
+      by (intros; now econstructor).
+    induction 1 as [m vm Hr Hv|m vm m1 vm1 Hr Hv Hrec IH]; intros Hm Q HQ.
+    - assert (Hc : [Δ |-[de] P[m..] ≅ P[tZero..]]).
+      { eapply ty_conv_subst1; [now eapply tm_conv_red|now eapply TypeRefl]. }
+      eapply I_exp with (t' := hz); [exact HQ|now apply Hne|..].
+      { etransitivity; [exact (redalg_natElim Hr)|]. apply redalg_one_step. constructor. }
+      eapply I_texp; [eapply I_conv; [exact HQ|exact Hc]|exact Hz|..].
+      { eapply treds_trans; [exact (treds_natrec _ _ _ _ Hv)|]. apply treds_one, ts_nr_zero. }
+      apply Hzrel. eapply I_conv; [exact HQ|exact Hc].
+    - assert (Hsucc : [Δ |-[de] tSucc m1 : tNat]) by (eapply subject_reduction_raw; eassumption).
+      assert (Hm1 : [Δ |-[de] m1 : tNat]).
+      { apply termGen' in Hsucc as (? & [_ ?] & _). assumption. }
+      assert (Hc : [Δ |-[de] P[m..] ≅ P[(tSucc m1)..]]).
+      { eapply ty_conv_subst1; [now eapply tm_conv_red|now eapply TypeRefl]. }
+      pose proof (I_conv _ _ _ HQ Hc) as HQ'.
+      assert (Happ : [Δ |-[de] tApp gq (tApp gp hs m1) (tNatElim gp gq P hz hs m1) : P[(tSucc m1)..]]).
+      { pose proof (Hne _ Hsucc) as Hs1. eapply subject_reduction_raw; [|exact Hs1]. apply redalg_one_step. constructor. }
+      eapply I_exp with (t' := tApp gq (tApp gp hs m1) (tNatElim gp gq P hz hs m1));
+        [exact HQ|now apply Hne|..].
+      { etransitivity; [exact (redalg_natElim Hr)|]. apply redalg_one_step. constructor. }
+      eapply I_texp; [exact HQ'|exact Happ|..].
+      { eapply treds_trans; [exact (treds_natrec _ _ _ _ Hv)|]. eapply tr_step; [apply ts_nr_succ|].
+        rewrite natrec_body_step. apply tr_refl. }
+      destruct (I_total (elimSuccHypTy gp gq P)) as [PH HPH]; [boundary|].
+      pose proof (Hsrel PH HPH) as Hh.
+      unfold elimSuccHypTy in HPH.
+      apply interp_pi_inv in HPH as (PA & PF & HA & Htot & Hfam & Hiff).
+      apply Hiff in Hh.
+      destruct (Htot m1 Hm1) as [PB HPB].
+      specialize (Hh m1 vm1 PB Hm1 HPB).
+      assert (H1 : PB (tApp gp hs m1) (tapp s (arg gp vm1))).
+      { apply Hh. intros _. apply (interp_nat_inv R decode Δ true _ _ HA). exact Hrec. }
+      pose proof (Hfam m1 PB Hm1 HPB) as HB.
+      rewrite subst_arr in HB.
+      apply interp_pi_inv in HB as (PA2 & PF2 & HA2 & Htot2 & Hfam2 & Hiff2).
+      apply Hiff2 in H1.
+      destruct (Htot2 _ (Hne m1 Hm1)) as [PB2 HPB2].
+      specialize (H1 _ (tnatrec z (natrec_body gp gq s) vm1) PB2 (Hne m1 Hm1) HPB2).
+      assert (H2 : PB2 (tApp gq (tApp gp hs m1) (tNatElim gp gq P hz hs m1))
+                       (tapp (tapp s (arg gp vm1)) (arg gq (tnatrec z (natrec_body gp gq s) vm1)))).
+      { apply H1. intros _. apply IH; [exact Hm1|exact HA2]. }
+      pose proof (Hfam2 _ PB2 (Hne m1 Hm1) HPB2) as HB2.
+      replace (_[_][_]) with P[(tSucc m1)..] in HB2 by (now bsimpl).
+      eapply I_det; [exact HB2|exact HQ'|exact Happ|exact H2].
+  Qed.
+
+  (** The motive of [J] at a scrutinee that reduces to [refl] is convertible to the
+      motive at [refl]. *)
+  Lemma J_motive_conv A x P y e A1 x1 :
+    [Δ |-[de] A] -> [Δ |-[de] x : A] ->
+    [Δ,, A,, tId A⟨@wk1 Δ A⟩ x⟨@wk1 Δ A⟩ (tRel 0) |-[de] P] ->
+    [Δ |-[de] y : A] -> [Δ |-[de] e : tId A x y] -> [e ⤳* tRefl A1 x1] ->
+    [Δ |-[de] P[e .: y..] ≅ P[tRefl A x .: x..]].
+  Proof.
+    intros HA Hx HP Hy He Hred.
+    assert (Hr : [Δ |-[de] tRefl A1 x1 : tId A x y]) by (eapply subject_reduction_raw; eassumption).
+    apply termGen' in Hr as (T & [-> HA1 Hx1] & Hc).
+    destruct (id_ty_inj Hc) as [HAA Hxx Hxy].
+    assert (Hyx : [Δ |-[de] y ≅ x : A]).
+    { eapply TermConv; [|exact HAA]. eapply TermTrans; [eapply TermSym; exact Hxy|exact Hxx]. }
+    assert (Her : [Δ |-[de] e ≅ tRefl A x : tId A x y]).
+    { eapply TermTrans; [now eapply tm_conv_red|].
+      eapply TermConv; [|exact Hc]. now eapply TermReflCong. }
+    eapply (snd (typing_subst2 (Γ := Δ) (A := A) (B := tId A⟨@wk1 Δ A⟩ x⟨@wk1 Δ A⟩ (tRel 0)) wfΔ));
+      [exact Hyx| |now eapply TypeRefl].
+    rewrite !wk1_ren_on. cbn. replace (A⟨↑⟩[y..]) with A by (now bsimpl).
+    replace (x⟨↑⟩[y..]) with x by (now bsimpl). exact Her.
+  Qed.
+
+  (** ** The fundamental lemma *)
+  Theorem fundamental Γ t A : [Γ |-[de] t : A] -> forall γ, usage γ t -> Valid Γ γ t A.
+  Proof.
+    induction 1; intros γ Hu σ σ' Hσ Hg PP HP.
+    - (* var *)
+      apply gen_var in Hu. cbn. apply (Hg n decl); [assumption| |exact HP].
+      pose proof (Hu n) as Hn. unfold unitv in Hn. rewrite Nat.eqb_refl in Hn.
+      eapply nE_le; [exact Hn|]. apply inE_one.
+    - (* Π code *)
+      apply I_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* λ *)
+      apply gen_lam in Hu as (g & Hle & Hb).
+      assert (Hlam : [Δ |-[de] (tLambda gr A t)[σ] : (tProd gr A B)[σ]]) by (tysubst ltac:(now econstructor)).
+      cbn in HP |- *.
+      apply interp_pi_inv in HP as (PA & PF & HA & Htot & Hfam & HP).
+      apply HP. intros ea ew PB Ha HPB Hw.
+      pose proof (Hfam ea PB Ha HPB) as HB.
+      assert (Happ : [Δ |-[de] tApp gr (tLambda gr A[σ] t[up_term_term σ]) ea : B[up_term_term σ][ea..]])
+        by (econstructor; eassumption).
+      eapply I_exp; [exact HB|exact Happ|eapply redalg_one_step; constructor|].
+      assert (Hbody : [Δ |-[de] t[ea .: σ] : B[ea .: σ]]).
+      { eapply tm_subst; [exact wfΔ| |eassumption]. now apply ws_cons. }
+      replace (t[up_term_term σ][ea..]) with t[ea .: σ] by (now asimpl).
+      replace (B[up_term_term σ][ea..]) with B[ea .: σ] in HB by (now asimpl).
+      eapply I_texp; [exact HB|exact Hbody|apply treds_one, ts_beta|].
+      rewrite tbeta1.
+      eapply IHTypingDecl; [exact Hb|now apply ws_cons| |exact HB].
+      eapply good_cons; [|exact HA|exact Ha|].
+      + eapply good_vle; [exact Hle|exact Hg].
+      + intros Hp. rewrite arg_nE by exact Hp. now apply Hw.
+    - (* application *)
+      apply gen_app in Hu as (g & d & Hle & Hf & Ha).
+      assert (Hf' : [Δ |-[de] f[σ] : (tProd gr A B)[σ]]) by (tysubst eassumption).
+      assert (Ha' : [Δ |-[de] a[σ] : A[σ]]) by (tysubst eassumption).
+      destruct (I_total (tProd gr A B)[σ]) as [Pf HPf]; [boundary|].
+      pose proof (IHTypingDecl1 g Hf σ σ' Hσ) as IHf.
+      assert (Hgf : Good Γ g σ σ').
+      { eapply good_mono; [|eapply good_vle; [exact Hle|exact Hg]].
+        intros x Hx. now apply nE_add_l. }
+      specialize (IHf Hgf Pf HPf).
+      cbn in HPf. apply interp_pi_inv in HPf as (PA & PF & HA & Htot & Hfam & HPf).
+      apply HPf in IHf.
+      destruct (Htot _ Ha') as [PB HPB].
+      pose proof (IHf a[σ] (tsubst σ' (ext a)) PB Ha' HPB) as Hres.
+      cbn. rewrite tsubst_arg.
+      assert (HB : I B[up_term_term σ][a[σ]..] PB) by (now apply Hfam).
+      replace (B[a..][σ]) with (B[up_term_term σ][a[σ]..]) in HP by (now asimpl).
+      eapply I_det; [exact HB|exact HP|econstructor; eassumption|].
+      apply Hres. intros Hp.
+      eapply IHTypingDecl2; [exact Ha|exact Hσ| |exact HA].
+      eapply good_mono; [|eapply good_vle; [exact Hle|exact Hg]].
+      intros x Hx. apply nE_add_r. now apply nE_mul.
+    - (* ℕ code *)
+      apply I_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* zero *)
+      cbn in HP |- *. apply (interp_nat_inv R decode Δ true _ _ HP).
+      eapply rn_z; [reflexivity|apply tr_refl].
+    - (* succ *)
+      apply gen_succ in Hu.
+      cbn in HP |- *. apply (interp_nat_inv R decode Δ true _ _ HP).
+      eapply rn_s; [reflexivity|apply tr_refl|].
+      eapply IHTypingDecl; [exact Hu|exact Hσ|exact Hg|now constructor].
+    - (* natrec *)
+      apply gen_natelim in Hu as (g & d & e & Hle & Hz & Hs & Hn).
+      assert (Hall : [Δ |-[de] (tNatElim gp gq P hz hs n)[σ] : P[n..][σ]])
+        by (tysubst ltac:(now econstructor)).
+      cbn in Hall. apply termGen' in Hall as (? & [_ HP' Hz' Hs' Hn'] & _).
+      rewrite ext_natrec_subst.
+      change ((tNatElim gp gq P hz hs n)[σ]) with
+        (tNatElim gp gq P[up_term_term σ] hz[σ] hs[σ] n[σ]).
+      replace (P[n..][σ]) with (P[up_term_term σ][n[σ]..]) in HP by (now bsimpl).
+      eapply natrec_rel; [exact HP'|exact Hz'|exact Hs'|..|exact Hn'|exact HP].
+      + intros Q HQ. eapply IHTypingDecl1; [exact Hz|exact Hσ| |].
+        * eapply good_mono; [|exact Hg]. intros x Hx.
+          eapply nE_le; [apply Hle|]. now apply nE_nr_z.
+        * replace (P[tZero..][σ]) with (P[up_term_term σ][tZero..]) by (now bsimpl). exact HQ.
+      + intros PH HPH. eapply IHTypingDecl2; [exact Hs|exact Hσ| |].
+        * eapply good_mono; [|exact Hg]. intros x Hx.
+          eapply nE_le; [apply Hle|]. now apply nE_nr_s.
+        * rewrite elimSuccHypTy_subst'. exact HPH.
+      + eapply IHTypingDecl3; [exact Hn|exact Hσ| |constructor].
+        eapply good_mono; [|exact Hg]. intros x Hx.
+        eapply nE_le; [apply Hle|]. now apply nE_nr_n.
+    - (* Empty code *)
+      apply I_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* emptyrec: the scrutinee is related at Empty, which relates nothing *)
+      apply gen_emptyelim in Hu. exfalso.
+      eapply (IHTypingDecl γ Hu σ σ' Hσ Hg (fun _ _ => False)). cbn. constructor.
+    - (* Σ code *)
+      apply I_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* pair *)
+      apply gen_pair in Hu as (g & d & Hle & Ha & Hb).
+      assert (Hall : [Δ |-[de] (tPair gr A B a b)[σ] : (tSig gr A B)[σ]])
+        by (tysubst ltac:(now econstructor)).
+      cbn in Hall, HP |- *. rewrite tsubst_arg.
+      pose proof Hall as Hall'.
+      apply termGen' in Hall' as (? & [_ HA' HB' Ha' Hb'] & _).
+      apply interp_sig_inv in HP as (PA & PF & HA & Htot & Hfam & HP). apply HP.
+      assert (Hfst : [Δ |-[de] tFst gr (tPair gr A[σ] B[up_term_term σ] a[σ] b[σ]) : A[σ]])
+        by (econstructor; exact Hall).
+      destruct (Htot _ Hfst) as [PB HPB]. exists PB. split; [exact HPB|split].
+      + pose proof (Hfam _ _ Hfst HPB) as HB.
+        assert (Hsnd : [Δ |-[de] tSnd gr (tPair gr A[σ] B[up_term_term σ] a[σ] b[σ])
+                          : B[up_term_term σ][(tFst gr (tPair gr A[σ] B[up_term_term σ] a[σ] b[σ]))..]])
+          by (econstructor; exact Hall).
+        assert (Hc : [Δ |-[de] B[up_term_term σ][(tFst gr (tPair gr A[σ] B[up_term_term σ] a[σ] b[σ]))..]
+                                 ≅ B[up_term_term σ][a[σ]..]]).
+        { eapply ty_conv_subst1; [now eapply TermFstBeta|now eapply TypeRefl]. }
+        eapply I_exp with (t' := b[σ]); [exact HB|exact Hsnd|apply redalg_one_step; constructor|].
+        eapply I_texp; [eapply I_conv; [exact HB|exact Hc]|exact Hb'|apply treds_one, ts_snd_pair|].
+        eapply IHTypingDecl2; [exact Hb|exact Hσ| |].
+        2:{ replace (B[a..][σ]) with (B[up_term_term σ][a[σ]..]) by (now bsimpl).
+            eapply I_conv; [exact HB|exact Hc]. }
+        eapply good_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_meet_r.
+      + intros Hp.
+        eapply I_exp with (t' := a[σ]); [exact HA|exact Hfst|apply redalg_one_step; constructor|].
+        eapply I_texp; [exact HA|exact Ha'|apply treds_one, ts_fst_pair|].
+        rewrite arg_nE by exact Hp.
+        eapply IHTypingDecl1; [exact Ha|exact Hσ| |exact HA].
+        eapply good_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. apply nE_meet_l. now apply nE_mul.
+    - (* fst *)
+      apply gen_fst in Hu as [Hg1 Hu].
+      assert (Hgr : inE R (decode gr) = false) by (eapply nE_le; [exact Hg1|apply inE_one]).
+      assert (Hp' : [Δ |-[de] p[σ] : (tSig gr A B)[σ]]) by (tysubst eassumption).
+      destruct (I_total (tSig gr A B)[σ]) as [PS HPS]; [boundary|].
+      pose proof (IHTypingDecl γ Hu σ σ' Hσ Hg PS HPS) as Hrel.
+      cbn in HPS, Hp' |- *. apply interp_sig_inv in HPS as (PA & PF & HA & Htot & Hfam & Hiff).
+      apply Hiff in Hrel as (PB & HPB & Hb & Ha).
+      eapply I_det; [exact HA|exact HP|econstructor; exact Hp'|exact (Ha Hgr)].
+    - (* snd *)
+      apply gen_snd in Hu.
+      assert (Hp' : [Δ |-[de] p[σ] : (tSig gr A B)[σ]]) by (tysubst eassumption).
+      destruct (I_total (tSig gr A B)[σ]) as [PS HPS]; [boundary|].
+      pose proof (IHTypingDecl γ Hu σ σ' Hσ Hg PS HPS) as Hrel.
+      cbn in HPS, Hp' |- *. apply interp_sig_inv in HPS as (PA & PF & HA & Htot & Hfam & Hiff).
+      apply Hiff in Hrel as (PB & HPB & Hb & _).
+      assert (Hfst : [Δ |-[de] tFst gr p[σ] : A[σ]]) by (econstructor; exact Hp').
+      pose proof (Hfam _ _ Hfst HPB) as HB.
+      replace (B[(tFst gr p)..][σ]) with (B[up_term_term σ][(tFst gr p[σ])..]) in HP by (now bsimpl).
+      eapply I_det; [exact HB|exact HP|econstructor; exact Hp'|exact Hb].
+    - (* Id code *)
+      apply I_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* refl *)
+      cbn in HP |- *. apply (interp_id_inv R decode Δ true _ _ _ _ _ HP).
+      exists A[σ], x[σ]. constructor. reflexivity.
+    - (* J: the scrutinee reduces to refl, and the target is the refl case *)
+      apply gen_idelim in Hu as (g & d & Hle & Hr & He).
+      assert (Hall : [Δ |-[de] (tIdElim A x P hr y e)[σ] : P[e .: y..][σ]])
+        by (tysubst ltac:(now econstructor)).
+      cbn in Hall |- *. pose proof Hall as Hall'.
+      apply termGen' in Hall' as (? & [_ HA' Hx' HP' Hhr' Hy' He'] & _).
+      destruct (IHTypingDecl4 d He σ σ' Hσ) with (P := IdRel) as (A1 & x1 & [Hred]).
+      { eapply good_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_l. }
+      { cbn. constructor. }
+      assert (EP : P[e .: y..][σ] = P[up_term_term (up_term_term σ)][e[σ] .: y[σ]..]) by (now bsimpl).
+      rewrite EP in HP, Hall.
+      pose proof (J_motive_conv _ _ _ _ _ _ _ HA' Hx' HP' Hy' He' Hred) as Hc.
+      eapply I_exp with (t' := hr[σ]); [exact HP|exact Hall|..].
+      { etransitivity; [exact (redalg_idElim Hred)|]. apply redalg_one_step. constructor. }
+      eapply IHTypingDecl2; [exact Hr|exact Hσ| |].
+      + eapply good_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_r.
+      + replace (P[tRefl A x .: x..][σ]) with
+          (P[up_term_term (up_term_term σ)][tRefl A[σ] x[σ] .: x[σ]..]) by (now bsimpl).
+        eapply I_conv; [exact HP|exact Hc].
+    - (* conversion *)
+      eapply IHTypingDecl; [exact Hu|exact Hσ|exact Hg|].
+      eapply I_conv; [exact HP|]. eapply TypeSym.
+      eapply ty_conv_subst; [exact wfΔ|now apply subst_refl|eassumption].
+  Qed.
+
+End Fund.
+
+(** ** Soundness of erasure *)
+
+(** Weak-head evaluation of a source term to a numeral. *)
+Inductive sevaln : term -> nat -> Prop :=
+| sev_z t : [t ⤳* tZero] -> sevaln t 0
+| sev_s t t' k : [t ⤳* tSucc t'] -> sevaln t' k -> sevaln t (S k).
+
+Lemma rnat_evaln t v : RNat t v -> exists k, sevaln t k /\ tevaln v k.
+Proof.
+  induction 1 as [t v Hr Hv|t v t' v' Hr Hv _ (k & Hs & Ht)].
+  - exists 0. split; [now constructor|now constructor].
+  - exists (S k). split; [econstructor; eassumption|econstructor; eassumption].
+Qed.
+
+Section Soundness.
+  Variable R : Modality.
+  Variable decode : grade -> M R.
+
+  (** Open terms: if every variable of [Γ] has an erased grade, a term of type ℕ
+      evaluates to a numeral, and its erasure, with [terased] for every free variable,
+      evaluates to the same numeral.  No consistency assumption on [Γ] is needed: an
+      eliminator counts its scrutinee, so a variable of type [Empty] (or [Id]) that is
+      eliminated cannot have an erased grade. *)
+  Theorem erasure_sound_open Γ γ t :
+    [Γ |-[de] t : tNat] -> usage R decode γ t -> (forall x, inE R (γ x) = true) ->
+    exists k, sevaln t k /\ tevaln (tsubst (fun _ => terased) (ext R decode t)) k.
+  Proof.
+    intros Ht Hu HE.
+    assert (wfΓ : [|-[de] Γ]) by boundary.
+    apply rnat_evaln.
+    enough (H : RNat t[tRel] (tsubst (fun _ => terased) (ext R decode t)))
+      by (now rewrite instId'_term in H).
+    eapply (fundamental R decode Γ wfΓ Γ t tNat Ht γ Hu tRel (fun _ => terased)).
+    - now apply id_subst.
+    - intros x A _ Hx. rewrite HE in Hx. discriminate.
+    - constructor.
+  Qed.
+
+  (** Closed terms: the erasure itself evaluates to the same numeral. *)
+  Theorem erasure_sound_closed γ t :
+    [ε |-[de] t : tNat] -> usage R decode γ t ->
+    exists k, sevaln t k /\ tevaln (ext R decode t) k.
+  Proof.
+    intros Ht Hu.
+    apply rnat_evaln.
+    enough (H : RNat t[tRel] (tsubst tvar (ext R decode t)))
+      by (now rewrite instId'_term, tsubst_tvar in H).
+    eapply (fundamental R decode ε (wfc_nil) ε t tNat Ht γ Hu tRel tvar).
+    - constructor.
+    - intros x A Hin. inversion Hin.
+    - constructor.
+  Qed.
+End Soundness.
+
+Print Assumptions erasure_sound_open.
+Print Assumptions erasure_sound_closed.
