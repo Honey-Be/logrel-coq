@@ -100,6 +100,9 @@ Section Fund.
   Lemma shift_scons T a σ : T⟨↑⟩[a .: σ] = T[σ].
   Proof. now asimpl. Qed.
 
+  Lemma subst_shift_scons T a σ : T[↑ >> (a .: σ)] = T[σ].
+  Proof. now asimpl. Qed.
+
   Lemma good_cons Γ γ σ σ' A a w p PA :
     Good Γ γ σ σ' -> I A[σ] PA -> [Δ |-[de] a : A[σ]] -> (inE R p = false -> PA a w) ->
     Good (Γ,, A) (scons p γ) (a .: σ) (tcons w σ').
@@ -201,6 +204,13 @@ Section Fund.
     rewrite !wk1_ren_on. cbn. replace (A⟨↑⟩[y..]) with A by (now bsimpl).
     replace (x⟨↑⟩[y..]) with x by (now bsimpl). exact Her.
   Qed.
+
+  Lemma prodRecMotive_scons2' gr A B C a b σ :
+    (prodRecMotive gr A B C)[b .: (a .: σ)] = C[(tPairW gr A[σ] B[up_term_term σ] a b) .: σ].
+  Proof. unfold prodRecMotive, pairWVars; now asimpl. Qed.
+
+  Lemma nE_mul_r p q : inE R (mul R p q) = false -> inE R q = false.
+  Proof. intros H. destruct (inE R q) eqn:E; [|reflexivity]. now rewrite (inE_mul_l R p q E) in H. Qed.
 
   (** ** The fundamental lemma *)
   Theorem fundamental Γ t A : [Γ |-[de] t : A] -> forall γ, usage γ t -> Valid Γ γ t A.
@@ -372,6 +382,81 @@ Section Fund.
       + replace (P[tRefl A x .: x..][σ]) with
           (P[up_term_term (up_term_term σ)][tRefl A[σ] x[σ] .: x[σ]..]) by (now bsimpl).
         eapply I_conv; [exact HP|exact Hc].
+    - (* Σʷ code *)
+      apply I_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* weak pair *)
+      apply gen_pairW in Hu as (g & d & Hle & Ha & Hb).
+      assert (Hall : [Δ |-[de] (tPairW gr A B a b)[σ] : (tSigW gr A B)[σ]])
+        by (tysubst ltac:(now econstructor)).
+      cbn in Hall, HP |- *. rewrite tsubst_arg.
+      pose proof Hall as Hall'.
+      apply termGen' in Hall' as (? & [_ HA' HB' Ha' Hb'] & _).
+      apply interp_sigW_inv in HP as (PA & PF & HA & Htot & Hfam & HP). apply HP.
+      destruct (Htot _ Ha') as [PB HPB].
+      exists gr, A[σ], B[up_term_term σ], a[σ], b[σ], (arg gr (tsubst σ' (ext a))),
+        (tsubst σ' (ext b)), PB.
+      split; [constructor; reflexivity|split; [apply tr_refl|split; [exact HPB|split]]].
+      + pose proof (Hfam _ _ Ha' HPB) as HB.
+        eapply IHTypingDecl2; [exact Hb|exact Hσ| |].
+        2:{ replace (B[a..][σ]) with (B[up_term_term σ][a[σ]..]) by (now bsimpl). exact HB. }
+        eapply good_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_r.
+      + intros Hp. rewrite arg_nE by exact Hp.
+        eapply IHTypingDecl1; [exact Ha|exact Hσ| |exact HA].
+        eapply good_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. apply nE_add_l. now apply nE_mul.
+    - (* prodrec: the scrutinee is related at Σʷ, so it reduces to a weak pair *)
+      apply gen_prodrec in Hu as (g & d & Hle & Hr & Hgn & Hdu).
+      match goal with HC : WfTypeDecl (Γ,, tSigW gr A B) C |- _ => rename HC into HCΓ end.
+      assert (Hall : [Δ |-[de] (tProdRec r gr C t u)[σ] : C[t..][σ]])
+        by (eapply (tm_subst_eq Γ); [eapply wfTermProdRec; eassumption|eassumption|reflexivity]).
+      assert (Ht' : [Δ |-[de] t[σ] : (tSigW gr A B)[σ]]) by (tysubst eassumption).
+      destruct (I_total (tSigW gr A B)[σ]) as [PS HPS]; [boundary|].
+      assert (Hgd : Good Γ d σ σ').
+      { eapply good_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_r. }
+      pose proof (IHTypingDecl1 g Hgn σ σ' Hσ) as IHn.
+      specialize (IHn ltac:(eapply good_mono; [|exact Hg]; intros z Hz;
+        eapply nE_le; [apply Hle|]; apply nE_add_l; now apply nE_mul) PS HPS).
+      cbn in HPS, Ht'. apply interp_sigW_inv in HPS as (PA & PF & HA & Htot & Hfam & Hiff).
+      apply Hiff in IHn as (g' & A' & B' & a & b & va & vb & PB & [Hred] & Hv & HPB & Hb & Ha).
+      assert (Hpair : [Δ |-[de] tPairW g' A' B' a b : tSigW gr A[σ] B[up_term_term σ]])
+        by (eapply subject_reduction_raw; eassumption).
+      pose proof (pairW_ty_grade _ _ _ _ _ _ _ Hpair) as ->.
+      destruct (pairW_tm_inv _ _ _ _ _ _ _ _ _ Hpair) as [Hta Htb].
+      assert (Hpc : [Δ |-[de] t[σ] ≅ tPairW gr A[σ] B[up_term_term σ] a b : tSigW gr A[σ] B[up_term_term σ]]).
+      { eapply TermTrans; [now eapply tm_conv_red|].
+        pose proof Hpair as (? & [-> HA1 HB1 Ha1 Hb1] & Hc1)%termGen'.
+        assert [Δ |-[de] tSigW gr A[σ] B[up_term_term σ]] as [HA2 HB2]%sigW_ty_inv by boundary.
+        eapply TermConv; [eapply pairW_annot_conv; eassumption|exact Hc1]. }
+      assert (Hc : [Δ |-[de] C[(tPairW gr A[σ] B[up_term_term σ] a b) .: σ] ≅ C[t[σ] .: σ]]).
+      { eapply (ty_conv_subst (Γ := Γ,, tSigW gr A B)); [exact wfΔ| |now eapply TypeRefl].
+        econstructor; [exact (subst_refl _ _ _ Hσ)|]. cbn.
+        rewrite subst_shift_scons. now eapply TermSym. }
+      replace (C[t..][σ]) with (C[t[σ] .: σ]) in HP, Hall by (now asimpl).
+      cbn in Hall |- *.
+      assert (Hred2 : [tProdRec r gr C[up_term_term σ] t[σ] u[up_term_term (up_term_term σ)] ⤳* u[b .: (a .: σ)]]).
+      { etransitivity; [exact (redalg_prodRec Hred)|]. apply redalg_one_step.
+        replace (u[b .: (a .: σ)]) with (u[up_term_term (up_term_term σ)][b .: a..]) by (now asimpl).
+        constructor. }
+      assert (Hbody : [Δ |-[de] u[b .: (a .: σ)] : C[t[σ] .: σ]])
+        by (eapply subject_reduction_raw; eassumption).
+      assert (Htb' : [Δ |-[de] b : B[a .: σ]])
+        by (replace (B[a .: σ]) with (B[up_term_term σ][a..]) by (now asimpl); exact Htb).
+      assert (HB : I B[a .: σ] PB)
+        by (replace (B[a .: σ]) with (B[up_term_term σ][a..]) by (now asimpl); now apply Hfam).
+      eapply I_exp with (t' := u[b .: (a .: σ)]); [exact HP|exact Hall|exact Hred2|].
+      eapply I_texp with (v' := tsubst (tcons vb (tcons va σ')) (ext u)); [exact HP|exact Hbody|..].
+      { eapply treds_trans; [exact (treds_prodrec _ _ _ Hv)|].
+        eapply tr_step; [apply ts_pr_pair|]. rewrite tbeta2. apply tr_refl. }
+      eapply (IHTypingDecl2 _ Hdu (b .: (a .: σ)) (tcons vb (tcons va σ'))).
+      + apply ws_cons; [apply ws_cons; [exact Hσ|exact Hta]|].
+        exact Htb'.
+      + eapply good_cons; [eapply good_cons; [exact Hgd|exact HA|exact Hta|]| |exact Htb'|].
+        * intros Hp. apply Ha. eapply nE_mul_r; exact Hp.
+        * exact HB.
+        * intros _. exact Hb.
+      + rewrite prodRecMotive_scons2'. eapply I_conv; [exact HP|now eapply TypeSym].
     - (* conversion *)
       eapply IHTypingDecl; [exact Hu|exact Hσ|exact Hg|].
       eapply I_conv; [exact HP|]. eapply TypeSym.

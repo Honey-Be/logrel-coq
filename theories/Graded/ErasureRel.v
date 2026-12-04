@@ -10,6 +10,8 @@
     - [Π^p A B]: for every [a : A] (and a target [w] related to it when [p ∉ E]),
       [t ·^p a] is related to [v] applied to [w] (or to [terased] when [p ∈ E]).
     - [Σ^p A B]: the projections are related ([fst] only when [p ∉ E]).
+    - [Σʷ^p A B] (stage R2): the source evaluates to a weak pair and the target to a
+      target pair, with related components ([fst] only when [p ∉ E]).
     - [Id A x y]: the source evaluates to [refl]; the target is not looked at.
     - [U]: the source is a small type ([IU]); the target is not looked at.
     - [Empty]: nothing is related.
@@ -41,6 +43,17 @@ Section TypingHelpers.
 
   Lemma tm_conv_red Γ t t' A : [Γ |-[de] t : A] -> [t ⤳* t'] -> [Γ |-[de] t ≅ t' : A].
   Proof. intros; now eapply RedConvTeC, subject_reduction. Qed.
+
+  (** The components of a weak pair, at the type it is checked against. *)
+  Lemma pairW_tm_inv Γ g p A' B' a b A B :
+    [Γ |-[de] tPairW g A' B' a b : tSigW p A B] -> [Γ |-[de] a : A] × [Γ |-[de] b : B[a..]].
+  Proof.
+    intros (?&[-> ? ? Ha Hb]&Hconv)%termGen'.
+    destruct (sigW_ty_inj _ _ _ _ _ Hconv) as [HA HB].
+    split; [now eapply wfTermConv|].
+    eapply wfTermConv; [exact Hb|].
+    eapply ty_conv_subst1; [now eapply TermRefl|exact HB].
+  Qed.
 End TypingHelpers.
 
 Section Rel.
@@ -65,6 +78,13 @@ Section Rel.
     fun t v => exists PB, PF (tFst p t) PB /\ PB (tSnd p t) (tsnd v) /\
       (nE p -> PA (tFst p t) (tfst v)).
 
+  (** Weak Σ: the source evaluates to a weak pair, the target to a target pair; the
+      second components are related, and the first ones when [p ∉ E]. *)
+  Definition SigWRel (p : grade) (PA : Rel) (PF : term -> Rel -> Prop) : Rel :=
+    fun t v => exists g' A' B' a b va vb PB,
+      inhabited (RedClosureAlg t (tPairW g' A' B' a b)) /\ treds v (tprod va vb) /\
+      PF a PB /\ PB b vb /\ (nE p -> PA a va).
+
   Definition IdRel : Rel := fun t v =>
     (exists A' x', inhabited (RedClosureAlg t (tRefl A' x'))) /\ treds v tzero.
 
@@ -86,7 +106,12 @@ Section Rel.
   | I_id A x y : InterpExt hasU IU (tId A x y) IdRel
   | I_red A A' P : [A ⤳ A'] -> InterpExt hasU IU A' P -> InterpExt hasU IU A P
   | I_iff A P P' : InterpExt hasU IU A P -> (forall t v, P t v <-> P' t v) ->
-      InterpExt hasU IU A P'.
+      InterpExt hasU IU A P'
+  | I_sigW p A B PA (PF : term -> Rel -> Prop) :
+      InterpExt hasU IU A PA ->
+      (forall a, [Δ |-[de] a : A] -> exists PB, PF a PB) ->
+      (forall a PB, [Δ |-[de] a : A] -> PF a PB -> InterpExt hasU IU B[a..] PB) ->
+      InterpExt hasU IU (tSigW p A B) (SigWRel p PA PF).
 
   Definition Interp0 : term -> Rel -> Prop := InterpExt false (fun _ => False).
   Definition IU1 : term -> Prop := fun A => exists P, Interp0 A P.
@@ -183,6 +208,22 @@ Section Rel.
       (forall a PB, [Δ |-[de] a : A] -> PF a PB -> I B[a..] PB) /\
       (forall t v, P t v <-> SigRel p PA PF t v).
 
+  Definition SigWData p A B P :=
+    exists PA PF, I A PA /\ (forall a, [Δ |-[de] a : A] -> exists PB, PF a PB) /\
+      (forall a PB, [Δ |-[de] a : A] -> PF a PB -> I B[a..] PB) /\
+      (forall t v, P t v <-> SigWRel p PA PF t v).
+
+  Lemma interp_sigW_inv p A B P : I (tSigW p A B) P -> SigWData p A B P.
+  Proof.
+    intros H. remember (tSigW p A B) as T eqn:E. revert p A B E.
+    induction H; intros; try discriminate.
+    - subst; match goal with Hw : whne _ |- _ => inversion Hw end.
+    - subst. nored.
+    - destruct (IHInterpExt _ _ _ E) as (PA & PF & H1 & H2 & H3 & H4).
+      exists PA, PF. repeat split; auto; intros; [apply H4, H0|apply H0, H4]; auto.
+    - injection E as -> -> ->. exists PA, PF. repeat split; auto.
+  Qed.
+
   Lemma interp_pi_inv p A B P : I (tProd p A B) P -> PiData p A B P.
   Proof.
     intros H. remember (tProd p A B) as T eqn:E. revert p A B E.
@@ -248,6 +289,20 @@ Section Rel.
     - now rewrite (interp_id_inv _ _ _ _ HQ).
     - apply IHInterpExt; [now eapply interp_fwd1|]. eapply typed_red_conv; eassumption.
     - rewrite <- H0. now apply IHInterpExt.
+    - apply interp_sigW_inv in HQ as (PA' & PF' & HA' & Htot' & Hfam' & HQ).
+      rewrite HQ. unfold SigWRel. split.
+      + intros (g' & A' & B' & a & b & va & vb & PB & [Hr] & Hv & HPB & Hb & Ha).
+        destruct (pairW_tm_inv _ _ _ _ _ _ _ _ _ (subject_reduction_raw _ _ _ _ Hr Ht)) as [Hta Htb].
+        destruct (Htot' a Hta) as [PB' HPB'].
+        exists g', A', B', a, b, va, vb, PB'. repeat split; auto.
+        * apply (H2 a PB Hta HPB PB' (Hfam' a PB' Hta HPB') _ _ Htb), Hb.
+        * intros Hp. apply (IHInterpExt PA' HA' a va Hta), Ha, Hp.
+      + intros (g' & A' & B' & a & b & va & vb & PB' & [Hr] & Hv & HPB' & Hb & Ha).
+        destruct (pairW_tm_inv _ _ _ _ _ _ _ _ _ (subject_reduction_raw _ _ _ _ Hr Ht)) as [Hta Htb].
+        destruct (H0 a Hta) as [PB HPB].
+        exists g', A', B', a, b, va, vb, PB. repeat split; auto.
+        * apply (H2 a PB Hta HPB PB' (Hfam' a PB' Hta HPB') _ _ Htb), Hb.
+        * intros Hp. apply (IHInterpExt PA' HA' a va Hta), Ha, Hp.
   Qed.
 
   (** *** Invariance under type conversion *)
@@ -291,6 +346,15 @@ Section Rel.
     - apply IHInterpExt. etransitivity; [|eassumption]. symmetry.
       eapply ty_conv_red; [boundary|]. now apply redalg_one_step.
     - eapply I_iff; eauto.
+    - apply red_compl_sigW_l in HC as (A' & B' & [HrC HA' HB']).
+      eapply interp_reds; [eapply redty_red; eassumption|].
+      eapply I_sigW.
+      + now eapply IHInterpExt.
+      + intros a Ha. apply H0. eapply wfTermConv; [eassumption|now eapply TypeSym].
+      + intros a PB Ha HPB.
+        assert (Ha' : [Δ |-[de] a : A]) by (eapply wfTermConv; [eassumption|now eapply TypeSym]).
+        eapply H2; [exact Ha'|eassumption|].
+        eapply ty_conv_subst1; [now eapply TermRefl|eassumption].
   Qed.
 
   Corollary interp_conv_det A B P Q : I A P -> I B Q -> [Δ |-[de] A ≅ B] ->
@@ -317,6 +381,9 @@ Section Rel.
     - destruct Hv as [Hv1 Hv2]. split; [exact Hv1|eapply treds_trans; eassumption].
     - eapply IHInterpExt; [eapply typed_red_conv|..]; eassumption.
     - apply H0. eapply IHInterpExt; [eassumption|eassumption|]. apply H0, Hv.
+    - destruct Hv as (g' & A' & B' & a & b & va & vb & PB & Hr' & Hv & Hrest).
+      exists g', A', B', a, b, va, vb, PB. split; [exact Hr'|split; [|exact Hrest]].
+      eapply treds_trans; eassumption.
   Qed.
 
   (** *** Expansion of the source *)
@@ -351,6 +418,9 @@ Section Rel.
     - destruct Hv as [(A' & x' & [Hr']) Hv]. split; [|exact Hv]. exists A', x'. constructor. etransitivity; eassumption.
     - eapply IHInterpExt; [eapply typed_red_conv|..]; eassumption.
     - apply H0. eapply IHInterpExt; [eassumption|eassumption|]. apply H0, Hv.
+    - destruct Hv as (g' & A' & B' & a & b & va & vb & PB & [Hr'] & Hrest).
+      exists g', A', B', a, b, va, vb, PB. split; [|exact Hrest].
+      constructor. etransitivity; eassumption.
   Qed.
 
   End Props.

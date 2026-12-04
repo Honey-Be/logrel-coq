@@ -1,6 +1,8 @@
 (** * LogRel.Graded.Target: the target calculus of erasure (graded fork, stage R4).
 
-    An untyped λ-calculus with natural numbers, pairs and a constant [terased] (G4's ↯),
+    An untyped λ-calculus with natural numbers, pairs (with projections, and with
+    [tprodrec t u], which forces [t] once and binds both components in [u]; stage R2)
+    and a constant [terased] (G4's ↯),
     which stands for erased arguments and for everything without computational content
     (types, equality proofs).  [tnatrec z s n]: [s] binds two variables, [tvar 1] is the
     predecessor and [tvar 0] the recursive result.  Evaluation is weak-head, call-by-name
@@ -17,6 +19,7 @@ Inductive ttm : Type :=
 | tprod (a b : ttm)
 | tfst (t : ttm)
 | tsnd (t : ttm)
+| tprodrec (t u : ttm)                (* u binds 2: tvar 1 first component, tvar 0 second *)
 | terased.
 
 Definition tcons {X} (a : X) (f : nat -> X) : nat -> X :=
@@ -33,6 +36,7 @@ Fixpoint tren (xi : nat -> nat) (t : ttm) : ttm :=
   | tprod a b => tprod (tren xi a) (tren xi b)
   | tfst t => tfst (tren xi t)
   | tsnd t => tsnd (tren xi t)
+  | tprodrec t u => tprodrec (tren xi t) (tren (turen (turen xi)) u)
   | tzero => tzero
   | terased => terased
   end.
@@ -49,6 +53,7 @@ Fixpoint tsubst (s : nat -> ttm) (t : ttm) : ttm :=
   | tprod a b => tprod (tsubst s a) (tsubst s b)
   | tfst t => tfst (tsubst s t)
   | tsnd t => tsnd (tsubst s t)
+  | tprodrec t u => tprodrec (tsubst s t) (tsubst (tup (tup s)) u)
   | tzero => tzero
   | terased => terased
   end.
@@ -134,7 +139,9 @@ Inductive tstep : ttm -> ttm -> Prop :=
 | ts_fst_pair a b : tstep (tfst (tprod a b)) a
 | ts_snd_pair a b : tstep (tsnd (tprod a b)) b
 | ts_fst t t' : tstep t t' -> tstep (tfst t) (tfst t')
-| ts_snd t t' : tstep t t' -> tstep (tsnd t) (tsnd t').
+| ts_snd t t' : tstep t t' -> tstep (tsnd t) (tsnd t')
+| ts_pr_pair a b u : tstep (tprodrec (tprod a b) u) (tsubst (tcons b (tcons a tvar)) u)
+| ts_pr t t' u : tstep t t' -> tstep (tprodrec t u) (tprodrec t' u).
 
 Inductive treds : ttm -> ttm -> Prop :=
 | tr_refl t : treds t t
@@ -156,6 +163,9 @@ Lemma treds_fst t t' : treds t t' -> treds (tfst t) (tfst t').
 Proof. induction 1; eauto using treds, tstep. Qed.
 
 Lemma treds_snd t t' : treds t t' -> treds (tsnd t) (tsnd t').
+Proof. induction 1; eauto using treds, tstep. Qed.
+
+Lemma treds_prodrec t t' u : treds t t' -> treds (tprodrec t u) (tprodrec t' u).
 Proof. induction 1; eauto using treds, tstep. Qed.
 
 (** Numerals and evaluation to a numeral (weak-head, under [tsucc]). *)

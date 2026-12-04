@@ -8,7 +8,9 @@
     the usage rule of [J] charges for, so the counting theorem (stage R5) needs it; the
     erasure theorem does not care.  [natrec]'s successor case [hs] is a function of two
     arguments in the source; in the target it becomes a body with two bound variables,
-    which applies [hs] to them, erasing the ones whose grade lies in E. *)
+    which applies [hs] to them, erasing the ones whose grade lies in E.  A weak pair
+    becomes a target pair (its first component erased when its grade lies in E) and
+    [prodrec] becomes [tprodrec], which forces the scrutinee once (stage R2). *)
 From LogRel Require Import Utils Syntax.All.
 From LogRel.Graded Require Import Modality Target.
 
@@ -34,8 +36,10 @@ Section Erasure.
     | tSnd _ t => tsnd (ext t)
     | tIdElim _ _ _ hr _ e => tnatrec (ext hr) terased (ext e)
     | tRefl _ _ => tzero
+    | tPairW p _ _ a b => tprod (arg p (ext a)) (ext b)
+    | tProdRec _ _ _ n u => tprodrec (ext n) (ext u)
     | tSort _ | tProd _ _ _ | tNat | tEmpty | tEmptyElim _ _ | tSig _ _ _
-    | tId _ _ _ => terased
+    | tId _ _ _ | tSigW _ _ _ => terased
     end.
 
   Lemma tren_arg xi p w : tren xi (arg p w) = arg p (tren xi w).
@@ -53,7 +57,7 @@ Section Erasure.
   Lemma ext_ren t : forall ρ, ext (ren_term ρ t) = tren ρ (ext t).
   Proof.
     induction t; intros ρ; cbn; rewrite ?tren_arg; ihrw; try reflexivity.
-    all: try (f_equal; apply tren_ext; intros []; reflexivity).
+    all: try (f_equal; apply tren_ext; intros [|[]]; reflexivity).
     unfold natrec_body. rewrite ?tren_arg, !tren_tren. cbn. reflexivity.
   Qed.
 
@@ -62,6 +66,7 @@ Section Erasure.
     induction t; intros σ; cbn; rewrite ?tsubst_arg; ihrw; try reflexivity.
     all: try (f_equal; apply tsubst_ext; intros []; cbn; [reflexivity|];
       unfold funcomp; now rewrite ext_ren).
+    2:{ f_equal. apply tsubst_ext. intros [|[]]; cbn; [reflexivity|reflexivity|]. now rewrite !ext_ren. }
     unfold natrec_body. rewrite ?tsubst_arg, tsubst_tren. cbn.
     rewrite tren_tsubst. do 3 f_equal. apply tsubst_ext. intros x. now rewrite tren_tren.
   Qed.

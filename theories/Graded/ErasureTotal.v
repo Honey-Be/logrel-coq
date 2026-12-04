@@ -95,6 +95,21 @@ Section Total.
     - intros IA _ ->. destruct IA as [tyL tyR lhsL lhsR rhsL rhsR redL].
       exists IdRel.
       eapply interp_reds; [eapply redtywf_red; exact redL|]. now constructor.
+    - intros ΣA IHdom IHcod ->.
+      destruct ΣA as [domL domR codL codR grd [redL domTy codTy] redR eqdom eq [shpRed posRed]].
+      cbn in *.
+      destruct (IHdom Δ wk_id wfΔ eq_refl) as [PA HA].
+      rewrite wk_id_ren_on in HA.
+      exists (SigWRel R decode grd PA (fun a PB => IL l codL[a..] PB)).
+      eapply interp_reds; [eapply redtywf_red; exact redL|].
+      eapply I_sigW; [exact HA| |now intros].
+      intros a Ha.
+      assert (ha : [shpRed Δ wk_id wfΔ | Δ ||- a ≅ a : domL⟨@wk_id Δ⟩]).
+      { eapply irrLREqCum; [|eapply (typed_reducible (shpRed Δ wk_id wfΔ))].
+        - reflexivity.
+        - now rewrite wk_id_ren_on. }
+      destruct (IHcod Δ a a wk_id wfΔ ha eq_refl) as [PB HB].
+      rewrite subst_wk_id_scons in HB. now exists PB.
   Qed.
 
   Theorem interp1_total A : [Δ |-[de] A] -> exists P, Interp1 R decode Δ A P.
