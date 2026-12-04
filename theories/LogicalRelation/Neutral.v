@@ -254,6 +254,19 @@ Proof.
   all: now eapply convneu_conv.
 Qed.
 
+Lemma reflect_List {l Γ A B} (LA : [Γ ||-List<l> A ≅ B]) :
+  reflect (LRList' LA).
+Proof.
+  red; intros; pose proof (whredL_conv (LRList' LA)).
+  assert [Γ |- n : ListRedTy.outTy LA] by now eapply ty_conv.
+  assert [Γ |- n' : ListRedTy.outTy LA] by now eapply ty_conv.
+  econstructor.
+  1,2: eapply redtmwf_refl; tea; now eapply ty_conv.
+  2: eapply ListRedTmEq.neReq; constructor; tea.
+  1: eapply convtm_convneu ; [now constructor|..].
+  all: now eapply convneu_conv.
+Qed.
+
 Lemma reflectLR {l Γ A B} (RA : [Γ ||-<l> A ≅ B]) : reflect RA.
 Proof.
   indLR RA; intros.
@@ -265,6 +278,7 @@ Proof.
   - now apply reflect_Sig.
   - now apply reflect_Id.
   - now apply reflect_SigW.
+  - now apply reflect_List.
 Qed.
 
 Definition neuTerm {l Γ A B} (RA : [Γ ||-<l> A ≅ B]) {n} :=
