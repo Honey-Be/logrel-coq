@@ -45,6 +45,7 @@ Section CFund.
   Local Notation ext := (ext R decode).
   Local Notation arg := (arg R decode).
   Local Notation natrec_body := (natrec_body R decode).
+  Local Notation listrec_body := (listrec_body R decode).
   Local Notation lv := (lv R).
   Local Notation sub := (@sub R).
   Local Notation ub := (@ub R).
@@ -170,6 +171,57 @@ Section CFund.
     apply ub_eq. rewrite (mul_add_l R), (mul_assoc R), !(add_assoc R). f_equal. apply add_swap.
   Qed.
 
+  (** [listrec] charges [x] times its scrutinee and [C] for the two cases, where [x] and
+      [C] solve the inequalities of the usage rule ([LXSol], [LChiSol]).  For [nil], [x ≤ 1]
+      makes the trace that reached [nil] pay for [x] times the scrutinee, and [C ≤ N] is
+      paid by the [nil] case. *)
+  Lemma bud_lr_nil (x : M R) (L C N : lv) tr : Modality.le R x (one R) -> sub L (embt tr) ->
+    (forall l, Modality.le R (C l) (N l)) -> sub (vadd (vmul x L) C) (vadd (embt tr) N).
+  Proof.
+    intros Hx HL HC l. unfold vadd, vmul.
+    eapply (ub_trans R CL); [apply (ub_add_r R CL), ub_mul, HL|].
+    apply ub_le, add_mono; [|apply HC].
+    eapply le_trans; [apply mul_mono_r, Hx|]. rewrite mul_1_l. apply le_refl.
+  Qed.
+
+  Lemma add_ac5 (T a b c d e : M R) :
+    add R (add R T (add R a (add R b c))) (add R d e) =
+    add R T (add R (add R (add R d a) b) (add R c e)).
+  Proof.
+    rewrite !(add_assoc R). f_equal.
+    rewrite (add_swap R d a), (add_swap R d b), (add_swap R d c). reflexivity.
+  Qed.
+
+  (** For [cons], the scrutinee's trace, head and tail are paid by [x ≤ 1], [x ≤ p] and
+      [x ≤ q + r·x]: the head goes to the cons case with grade [p], the tail with grade
+      [q] and, through the recursive call, [r·x]; [C ≤ D + r·C] is paid by the cons case
+      and [r] times the recursive call. *)
+  Lemma bud_lr_cons (x gp gq gr : M R) (L C Cc gh gtl : lv) tr :
+    Modality.le R x (one R) -> Modality.le R x gp -> Modality.le R x (add R gq (mul R gr x)) ->
+    (forall l, Modality.le R (C l) (add R (Cc l) (mul R gr (C l)))) ->
+    sub L (vadd (embt tr) (vadd gh gtl)) ->
+    sub (vadd (vmul x L) C)
+      (vadd (embt tr) (vadd (vadd (vadd Cc (vmul gp gh)) (vmul gq gtl)) (vmul gr (vadd (vmul x gtl) C)))).
+  Proof.
+    intros Hx1 Hxp Hxq HC HL l. unfold vadd, vmul.
+    eapply (ub_trans R CL); [apply (ub_add_r R CL), ub_mul, HL|]. unfold vadd.
+    apply ub_le. rewrite (mul_add_l R gr), <- add_ac5.
+    apply add_mono; [|apply HC].
+    rewrite !(mul_add_l R x). apply add_mono; [|apply add_mono].
+    - eapply le_trans; [apply mul_mono_r, Hx1|]. rewrite mul_1_l. apply le_refl.
+    - now apply mul_mono_r.
+    - eapply le_trans; [apply mul_mono_r, Hxq|]. rewrite (mul_add_r R), (mul_assoc R). apply le_refl.
+  Qed.
+
+  Lemma bud_listrec n γ x e c gs : vle γ (vadd (vmul x e) c) ->
+    sub (sumv n γ gs) (vadd (vmul x (sumv n e gs)) (sumv n c gs)).
+  Proof.
+    intros H l.
+    change (vadd (vmul x (sumv n e gs)) (sumv n c gs) l) with (add R (mul R x (sumv n e gs l)) (sumv n c gs l)).
+    rewrite <- sumv_mul, <- sumv_add.
+    apply ub_le, sumv_le, H.
+  Qed.
+
   (** ** Substitutions *)
   Definition CGood (Γ : context) (γ : nat -> M R) (σ : nat -> term) (s : nat -> ttm) (gs : nat -> lv) : Prop :=
     forall x A, in_ctx Γ x A -> inE R (γ x) = false ->
@@ -263,6 +315,85 @@ Section CFund.
       { eapply csteps_snoc; [exact (csteps_nr _ _ _ _ _ _ Hv)|apply c_nrS]. }
       { rewrite natrec_body_step. eapply C_det; [exact HB2|exact HQ'|exact Happ|]. apply H1. intros _. apply IH; [exact Hm1|exact HA2]. }
       intros l. unfold vadd, vmul. apply (nrS_budget R CL), HN.
+  Qed.
+
+  (** [listrec] on a related list: by induction on [ListC]. *)
+  Lemma clistrec_rel gp gq gr A P hn hc n c PA (x : M R) (N Cc C : lv) :
+    [Δ |-[de] A] -> [Δ,, tList A |-[de] P] -> [Δ |-[de] hn : P[(tNil A)..]] ->
+    [Δ |-[de] hc : elimConsHypTy gp gq gr A P] -> I A PA ->
+    Modality.le R x (one R) -> Modality.le R x (decode gp) ->
+    Modality.le R x (add R (decode gq) (mul R (decode gr) x)) ->
+    (forall l, Modality.le R (C l) (N l)) ->
+    (forall l, Modality.le R (C l) (add R (Cc l) (mul R (decode gr) (C l)))) ->
+    (forall Q, I P[(tNil A)..] Q -> Q hn n N) ->
+    (forall PH, I (elimConsHypTy gp gq gr A P) PH -> PH hc c Cc) ->
+    forall l vl L, ListC R ρ PA l vl L -> [Δ |-[de] l : tList A] ->
+    forall Q, I P[l..] Q ->
+      Q (tListElim gp gq gr A P hn hc l) (tlistrec n (listrec_body gp gq gr c) vl) (vadd (vmul x L) C).
+  Proof.
+    intros HA HP Hn Hc HPA Hx1 Hxp Hxq HCN HCC Hnrel Hcrel.
+    assert (Hne : forall l, [Δ |-[de] l : tList A] -> [Δ |-[de] tListElim gp gq gr A P hn hc l : P[l..]])
+      by (intros; now econstructor).
+    induction 1 as [l vl A' tr L Hr Hv HL|l vl A' h tl vh vtl tr L gh gtl Hr Hv Hh Htlrel IH HL];
+      intros Hl Q HQ.
+    - assert (Hnil : [Δ |-[de] tNil A' : tList A]) by (eapply subject_reduction_raw; eassumption).
+      assert (Hc0 : [Δ |-[de] P[l..] ≅ P[(tNil A)..]]).
+      { eapply ty_conv_subst1; [|now eapply TypeRefl].
+        eapply TermTrans; [now eapply tm_conv_red|].
+        apply termGen' in Hnil as (? & [-> HA'] & Hconv).
+        pose proof (list_ty_inj Hconv) as HAA.
+        eapply TermNilCong; [exact HA|now eapply TypeSym|now eapply TypeRefl]. }
+      eapply C_exp with (t' := hn); [exact HQ|now apply Hne|..].
+      { etransitivity; [exact (redalg_listElim Hr)|]. apply redalg_one_step. constructor. }
+      eapply C_back; [eapply C_conv; [exact HQ|exact Hc0]|exact Hn|..].
+      { eapply csteps_snoc; [exact (csteps_lr _ _ _ _ _ _ Hv)|apply c_lrN]. }
+      { apply Hnrel. eapply C_conv; [exact HQ|exact Hc0]. }
+      now apply bud_lr_nil.
+    - assert (Hcons : [Δ |-[de] tCons A' h tl : tList A]) by (eapply subject_reduction_raw; eassumption).
+      destruct (cons_tm_inv _ _ _ _ _ Hcons) as [Hh' Htl].
+      assert (HAA : [Δ |-[de] A' ≅ A]).
+      { apply termGen' in Hcons as (? & [-> ? ? ?] & Hconv). exact (list_ty_inj Hconv). }
+      assert (Hc0 : [Δ |-[de] P[l..] ≅ P[(tCons A h tl)..]]).
+      { eapply ty_conv_subst1; [|now eapply TypeRefl].
+        eapply TermTrans; [now eapply tm_conv_red|].
+        eapply TermConsCong; [exact HA|now eapply TypeSym|now eapply TypeRefl|now eapply TermRefl|now eapply TermRefl]. }
+      pose proof (C_conv _ _ _ HQ Hc0) as HQ'.
+      assert (Hred : [tListElim gp gq gr A P hn hc l ⤳*
+                      tApp gr (tApp gq (tApp gp hc h) tl) (tListElim gp gq gr A P hn hc tl)]).
+      { etransitivity; [exact (redalg_listElim Hr)|]. apply redalg_one_step. constructor. }
+      assert (Happ : [Δ |-[de] tApp gr (tApp gq (tApp gp hc h) tl) (tListElim gp gq gr A P hn hc tl)
+                        : P[(tCons A h tl)..]]).
+      { eapply wfTermConv; [|exact Hc0]. eapply subject_reduction_raw; [exact Hred|exact (Hne l Hl)]. }
+      eapply C_exp; [exact HQ|now apply Hne|exact Hred|].
+      destruct (C_total (elimConsHypTy gp gq gr A P)) as [PH HPH]; [boundary|].
+      pose proof (Hcrel PH HPH) as H0.
+      unfold elimConsHypTy in HPH.
+      apply cinterp_pi_inv in HPH as (PA1 & PF1 & HA1 & Htot1 & Hfam1 & Hiff1).
+      apply Hiff1 in H0.
+      destruct (Htot1 h Hh') as [PB1 HPB1].
+      specialize (H0 h vh gh PB1 Hh' HPB1).
+      assert (H1 : PB1 (tApp gp hc h) (tapp c (arg gp vh)) (vadd Cc (vmul (decode gp) gh))).
+      { apply H0. intros _. eapply C_det; [exact HPA|exact HA1|exact Hh'|exact Hh]. }
+      pose proof (Hfam1 h PB1 Hh' HPB1) as HB1. rewrite consHyp_inst1 in HB1.
+      apply cinterp_pi_inv in HB1 as (PA2 & PF2 & HA2 & Htot2 & Hfam2 & Hiff2).
+      apply Hiff2 in H1.
+      destruct (Htot2 tl Htl) as [PB2 HPB2].
+      specialize (H1 tl vtl gtl PB2 Htl HPB2).
+      assert (H2 : PB2 (tApp gq (tApp gp hc h) tl) (tapp (tapp c (arg gp vh)) (arg gq vtl))
+                     (vadd (vadd Cc (vmul (decode gp) gh)) (vmul (decode gq) gtl))).
+      { apply H1. intros _. eapply C_det; [constructor; exact HPA|exact HA2|exact Htl|exact Htlrel]. }
+      pose proof (Hfam2 tl PB2 Htl HPB2) as HB2. rewrite consHyp_inst2 in HB2.
+      apply cinterp_pi_inv in HB2 as (PA3 & PF3 & HA3 & Htot3 & Hfam3 & Hiff3).
+      apply Hiff3 in H2.
+      destruct (Htot3 _ (Hne tl Htl)) as [PB3 HPB3].
+      specialize (H2 _ (tlistrec n (listrec_body gp gq gr c) vtl) (vadd (vmul x gtl) C) PB3 (Hne tl Htl) HPB3).
+      pose proof (Hfam3 _ PB3 (Hne tl Htl) HPB3) as HB3.
+      rewrite shift_scons, instId'_term in HB3.
+      eapply C_back; [exact HQ'|exact Happ|..].
+      { eapply csteps_snoc; [exact (csteps_lr _ _ _ _ _ _ Hv)|apply c_lrC]. }
+      { rewrite listrec_body_step. eapply C_det; [exact HB3|exact HQ'|exact Happ|].
+        apply H2. intros _. apply IH; [exact Htl|exact HA3]. }
+      now apply bud_lr_cons.
   Qed.
 
   (** ** The fundamental lemma *)
@@ -534,6 +665,56 @@ Section CFund.
           + intros _. exact Hb.
         - rewrite prodRecMotive_scons2'. eapply C_conv; [exact HP|now eapply TypeSym]. }
       cbn [length]. eapply bud_prodrec; [now apply HPR|exact Hle|exact Hgb].
+    - (* List code *)
+      apply C_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* nil *)
+      apply gen_nil in Hu.
+      cbn in HP |- *. apply cinterp_list_inv in HP as (PA & HA & HP). apply HP.
+      eapply lc_nil; [reflexivity|apply cs_refl|now apply bud_zero].
+    - (* cons: the head is used once *)
+      apply gen_cons in Hu as (g & d & Hle & Hh & Htl).
+      cbn in HP |- *. apply cinterp_list_inv in HP as (PA & HA & HP). apply HP.
+      eapply lc_cons with (gh := sumv (length Γ) g gs) (gtl := sumv (length Γ) d gs);
+        [reflexivity|apply cs_refl| | |].
+      + eapply IHTypingDecl1; [exact Hh|exact Hσ| |exact HA].
+        eapply cgood_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_l.
+      + eapply IHTypingDecl2; [exact Htl|exact Hσ| |cbn; constructor; exact HA].
+        eapply cgood_mono; [|exact Hg]. intros z Hz.
+        eapply nE_le; [apply Hle|]. now apply nE_add_r.
+      + intros l. apply ub_le. unfold vadd. rewrite embt_nil, (add_0_l R), <- sumv_add.
+        apply sumv_le, Hle.
+    - (* listrec *)
+      apply gen_listelim in Hu as (g & d & e & c & x & Hle & [Hx1 [Hxp Hxq]] & [Hcg Hcd] & Hn & Hc & Hl).
+      assert (HxE : inE R x = false) by (eapply nE_le; [exact Hx1|apply inE_one]).
+      assert (Hall : [Δ |-[de] (tListElim gp gq gr A P hn hc l)[σ] : P[l..][σ]])
+        by (tysubst ltac:(now econstructor)).
+      cbn in Hall. pose proof Hall as Hall'.
+      apply termGen' in Hall' as (? & [_ HA' HP' Hn' Hc' Hl'] & _).
+      rewrite ext_listrec_subst.
+      change ((tListElim gp gq gr A P hn hc l)[σ]) with
+        (tListElim gp gq gr A[σ] P[up_term_term σ] hn[σ] hc[σ] l[σ]).
+      assert (EP : P[l..][σ] = P[up_term_term σ][l[σ]..]) by (now bsimpl).
+      rewrite EP in HP, Hall.
+      eapply C_sub; [exact HP|exact Hall| |apply (bud_listrec _ _ _ _ _ _ Hle)].
+      destruct (C_total (tList A[σ])) as [PL HPL]; [boundary|].
+      pose proof (IHTypingDecl3 e Hl σ s gs Hσ) as IHl.
+      specialize (IHl ltac:(eapply cgood_mono; [|exact Hg]; intros z Hz;
+        eapply nE_le; [apply Hle|]; apply nE_add_l; now apply nE_mul) PL HPL).
+      apply cinterp_list_inv in HPL as (PA & HA & Hiff). apply Hiff in IHl.
+      eapply clistrec_rel with (N := sumv (length Γ) g gs) (Cc := sumv (length Γ) d gs);
+        [exact HA'|exact HP'|exact Hn'|exact Hc'|exact HA|exact Hx1|exact Hxp|exact Hxq|..
+        |exact IHl|exact Hl'|exact HP].
+      + intros z. apply sumv_le, Hcg.
+      + intros z. rewrite <- sumv_mul, <- sumv_add. apply sumv_le, Hcd.
+      + intros Q HQ. eapply IHTypingDecl1; [exact Hn|exact Hσ| |].
+        * eapply cgood_mono; [|exact Hg]. intros z Hz.
+          eapply nE_le; [apply Hle|]. apply nE_add_r. eapply nE_le; [apply Hcg|exact Hz].
+        * replace (P[(tNil A)..][σ]) with (P[up_term_term σ][(tNil A[σ])..]) by (now bsimpl). exact HQ.
+      + intros PH HPH. eapply IHTypingDecl2; [exact Hc|exact Hσ| |].
+        * eapply cgood_mono; [|exact Hg]. intros z Hz.
+          eapply nE_le; [apply Hle|]. apply nE_add_r. eapply nE_le; [apply Hcd|]. now apply nE_add_l.
+        * rewrite elimConsHypTy_subst. exact HPH.
     - (* conversion *)
       eapply IHTypingDecl; [exact Hu|exact Hσ|exact Hg|].
       eapply C_conv; [exact HP|]. eapply TypeSym.
