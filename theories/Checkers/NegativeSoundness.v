@@ -68,6 +68,10 @@ Section ConvSoundNeg.
 
   Ltac grade_split :=
     match goal with
+    | |- context [andb (grade_eqb ?a ?b) (andb (grade_eqb ?c ?d) (grade_eqb ?e ?f))] =>
+      let Hg := fresh "Hg" in let Hg' := fresh "Hg" in let Hg'' := fresh "Hg" in
+      destruct (grade_eqb a b) eqn:Hg, (grade_eqb c d) eqn:Hg', (grade_eqb e f) eqn:Hg''; cbn;
+      [ apply grade_eqb_true in Hg, Hg', Hg''; subst | grade_mismatch .. ]
     | |- context [andb (grade_eqb ?a ?b) (grade_eqb ?c ?d)] =>
       let Hg := fresh "Hg" in let Hg' := fresh "Hg" in
       destruct (grade_eqb a b) eqn:Hg, (grade_eqb c d) eqn:Hg'; cbn;
@@ -87,7 +91,7 @@ Section ConvSoundNeg.
 
     6: simp conv_ne_red ; cbn.
     5: simp conv_ne ; destruct (build_ne_view2 _ _) eqn:e ; cbn ; try easy.
-    4: simp conv_tm_red ; destruct (build_nf_view3 _ _ _) as [??? [] | | | | | | | | | ]  eqn:e ;
+    4: simp conv_tm_red ; destruct (build_nf_view3 _ _ _) as [??? [] | | | | | | | | | | | ]  eqn:e ;
       cbn ; try easy.
     3: simp conv_tm ; cbn.
     2: simp conv_ty_red ; cbn ; destruct (build_nf_ty_view2 _ _) eqn:e ; cbn.
@@ -153,6 +157,12 @@ Section ConvSoundNeg.
       split ; [easy|..].
       intros [|] ? Hty' ; [easy|..].
       now intros []%sigW_ty_inj.
+
+    - destruct pre as [_ _ [pre [[]]%typeListCongAlg_prem0%dup]%dup].
+      split ; [easy|..].
+      intros [|] ? Hneg ; cbn in * ; [easy|..].
+      intros ?%list_ty_inj.
+      now apply Hneg.
 
     - eapply ty_view2_neutral_can in e as [].
       destruct pre as [?%not_can_whne ?%not_can_whne pre] ; tea.
@@ -237,6 +247,13 @@ Section ConvSoundNeg.
       intros [|] ? Hty' ; [easy|..].
       now intros []%sigW_tm_inj.
 
+    - destruct s.
+      destruct pre as [??? [pre [[]]%termListCongAlg_prem0%dup]%dup].
+      split ; [easy|..].
+      intros [|] ? Hneg ; cbn in * ; [easy|..].
+      intros ?%list_tm_inj.
+      now apply Hneg.
+
     - destruct pre as [??? [pre [[]]%termNeuConvAlg_prem0%dup]%dup] ; tea.
       eapply whnf_view3_ty_neutral_can in e as [?%not_can_whne ?%not_can_whne] ; tea.
       split ; [now split|..].
@@ -312,6 +329,18 @@ Section ConvSoundNeg.
       intros Hpw ; pose proof (pairW_conv_inj _ _ _ _ _ _ PairWPairW PairWPairW Hpw) as Hv.
       cbn in Hv ; prod_hyp_splitter ; now eauto.
 
+    - destruct pre as [??? [pre [[]]%termConsCongAlg_prem0%dup]%dup].
+      split ; [easy|..].
+      intros [|] Hty ? ; cbn in *.
+      2:{ intros Hc ; pose proof (list_conv_inj _ _ _ _ ConsList ConsList Hc) as Hv.
+          cbn in Hv ; prod_hyp_splitter ; now eauto. }
+      eapply implem_tconv_graph, algo_conv_sound in Hty ; tea.
+      eapply dup in pre as [pre ?%termConsCongAlg_prem1] ; tea.
+      split ; [easy|..].
+      intros [|] ? Hty' ; [easy|..].
+      intros Hc ; pose proof (list_conv_inj _ _ _ _ ConsList ConsList Hc) as Hv.
+      cbn in Hv ; prod_hyp_splitter ; now eauto.
+
     - destruct pre as [??? [pre [[]]%termNeuConvAlg_prem0%dup]%dup] ; tea.
       eapply whnf_view3_neutrals_can in e as [Wa Wn Wn'] ; tea.
       split.
@@ -326,7 +355,7 @@ Section ConvSoundNeg.
     - destruct pre as [w ?? []].
       eapply type_isType in w.
       2: boundary.
-      unshelve eapply mismatch_hd_view in e as [(?&?&[->])|[(?&?&?&?&?&[->])|(?&?&?&?&?&[->])]] ; tea.
+      unshelve eapply mismatch_hd_view in e as [(?&?&[->])|[(?&?&?&?&?&[->])|[(?&?&?&?&?&[->])|(?&?&?&[->])]]] ; tea.
       + unshelve eintros ?%nat_conv_inj ; tea.
         now rewrite e in H.
 
@@ -334,6 +363,9 @@ Section ConvSoundNeg.
         now rewrite e in H.
 
       + unshelve eintros ?%pairW_conv_inj ; tea.
+        now rewrite e in H.
+
+      + unshelve eintros ?%list_conv_inj ; tea.
         now rewrite e in H.
 
     - destruct (Nat.eqb_spec n n') ; cbn.
@@ -513,6 +545,36 @@ Section ConvSoundNeg.
       eapply prodRec_conv_transport ; [|eassumption|eassumption].
       eapply conv_neu_typing ; [eassumption|].
       now eapply boundary_neu_conv_r.
+
+    - destruct pre as [[wn wn'] [pre [[] ]%neuListElimCong_prem0%dup]%dup] ; eauto.
+      inversion wn ; inversion wn' ; subst.
+      split ; [easy|..].
+      intros [T|] ; cbn.
+      2:{ intros ? Hneg [? (?&?&?&?&?&[[= <- <- <- <- <-] HA' HP' Hhn' Hhc' Hn' ?])%neuConvGen].
+          apply Hneg ; eexists ; split ; [eassumption|constructor]. }
+
+      intros [Hpost]%implem_tconv_graph ; tea.
+      eapply algo_conv_sound in Hpost as Hconv ; tea.
+      destruct T ; cbn ; try easy.
+      eapply dup in pre as [pre [ []]%neuListElimCong_prem1%dup] ; eauto.
+      split ; [easy|..].
+      intros [|] ; cbn.
+      2:{ intros ? Hneg [? (?&?&?&?&?&[[= <- <- <- <- <-] HA' HP' Hhn' Hhc' Hn' ?])%neuConvGen].
+          now apply Hneg. }
+
+      intros [HP]%implem_tconv_graph%algo_conv_sound%dup ; tea.
+      eapply neuListElimCong_prem2, dup in HP as [HP []] ; eauto.
+      split ; [easy|..].
+      intros [|] ; cbn.
+      2:{ intros ? Hneg [? (?&?&?&?&?&[[= <- <- <- <- <-] HA' HP' Hhn' Hhc' Hn' ?])%neuConvGen].
+          now apply Hneg. }
+
+      intros [Hhn]%implem_tconv_graph%algo_conv_sound%dup ; tea.
+      eapply neuListElimCong_prem3, dup in Hhn as [Hhn []] ; eauto.
+      split ; [easy|..].
+      intros [|] ; cbn ; [easy|..].
+      intros ? Hneg [? (?&?&?&?&?&[[= <- <- <- <- <-] HA' HP' Hhn' Hhc' Hn' ?])%neuConvGen].
+      now apply Hneg.
 
     - intros [? ?%neuConvGen].
       destruct t ; cbn in * ; try solve [easy].
@@ -925,6 +987,54 @@ Section TypingSoundNeg.
       eapply algo_infer_unique in Hn ; tea.
       now eapply prodRec_ty_transport.
 
+    - split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+      intros Hty%implem_typing_sound _ ; cbn in * ; tea.
+      destruct x ; cbn ; try easy.
+      all: eintros ? (?&[-> ?%infer_U]&?)%termGen' ; tea ; congruence.
+
+    - split ; tea.
+      intros [|] ; cbn ; try easy.
+      intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+    - split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+      intros HA%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HA ; tea.
+      split ; [assumption|..].
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+      intros _ _.
+      split ; [gen_typing|..].
+      intros [|] ; cbn ; try easy.
+      intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+    - split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+      intros HA%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HA ; tea.
+      split ; [gen_typing|..].
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+      intros HP%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HP ; tea ; [..|gen_typing].
+      split.
+      1: now eapply typing_subst1 ; [econstructor|..].
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+      intros _ _.
+      split.
+      1: now eapply elimConsHypTy_ty.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+      intros _ _.
+      split ; [gen_typing|..].
+      intros [|] ; cbn ; try easy.
+      intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
     - intros ? (?&(?&[?? i])&?)%termGen' ; subst.
       eapply ctx_access_complete in i.
       congruence.
@@ -986,6 +1096,10 @@ Section TypingSoundNeg.
       intros ?? []%sigW_ty_inv ; eauto.
 
     - split ; tea.
+      intros [|] ; cbn ; try easy.
+      intros _ IH ?%list_ty_inv ; now eapply IH.
+
+    - split ; tea.
       intros [|] ; cbn.
       + intros ?%implem_typing_sound _ ; tea ; cbn in *.
         destruct x ; cbn ; try easy.
@@ -997,7 +1111,7 @@ Section TypingSoundNeg.
 
     - intros Hty.
       inversion Hty ; subst ; refold.
-      1-7: now inversion He.
+      1-8: now inversion He.
       eapply build_ty_view1_anomaly in He as [n i].
       eapply n, Uterm_isType ; tea.
       now apply whnf_can_whne.
