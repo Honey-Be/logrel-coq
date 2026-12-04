@@ -113,3 +113,6 @@ theories/Checkers/UntypedTermination.v
 
 theories/Execution.v
 theories/Decidability.v
+
+theories/Graded/Modality.v
+theories/Graded/Usage.v
