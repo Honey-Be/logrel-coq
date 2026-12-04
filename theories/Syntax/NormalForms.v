@@ -18,6 +18,8 @@ Inductive whnf : term -> Type :=
   | whnf_tPair {gr A B a b} : whnf (tPair gr A B a b)
   | whnf_tId {A x y} : whnf (tId A x y)
   | whnf_tRefl {A x} : whnf (tRefl A x)
+  | whnf_tSigW {gr A B} : whnf (tSigW gr A B)
+  | whnf_tPairW {gr A B a b} : whnf (tPairW gr A B a b)
   | whnf_whne {n} : whne n -> whnf n
 with whne : term -> Type :=
   | whne_tRel {v} : whne (tRel v)
@@ -26,7 +28,8 @@ with whne : term -> Type :=
   | whne_tEmptyElim {P e} : whne e -> whne (tEmptyElim P e)
   | whne_tFst {gr p} : whne p -> whne (tFst gr p)
   | whne_tSnd {gr p} : whne p -> whne (tSnd gr p)
-  | whne_tIdElim {A x P hr y e} : whne e -> whne (tIdElim A x P hr y e).
+  | whne_tIdElim {A x P hr y e} : whne e -> whne (tIdElim A x P hr y e)
+  | whne_tProdRec {r gr C t u} : whne t -> whne (tProdRec r gr C t u).
 
 #[global] Hint Constructors whne whnf : gen_typing.
 
@@ -64,6 +67,7 @@ Inductive isType : term -> Type :=
   | EmptyType : isType tEmpty
   | SigType {gr A B} : isType (tSig gr A B)
   | IdType {A x y} : isType (tId A x y)
+  | SigWType {gr A B} : isType (tSigW gr A B)
   | NeType {A}  : whne A -> isType A.
 
 Inductive isPosType : term -> Type :=
@@ -71,6 +75,7 @@ Inductive isPosType : term -> Type :=
   | NatPos : isPosType tNat
   | EmptyPos : isPosType tEmpty
   | IdPos {A x y} : isPosType (tId A x y)
+  | SigWPos {gr A B} : isPosType (tSigW gr A B)
   | NePos {A}  : whne A -> isPosType A.
 
 Inductive isFun : term -> Type :=
@@ -89,6 +94,10 @@ Inductive isPair : term -> Type :=
 Inductive isId : term -> Type :=
   | ReflId {A a} : isId (tRefl A a)
   | NeId {n} : whne n -> isId n.
+
+Inductive isPairW : term -> Type :=
+  | PairWPairW {gr A B a b} : isPairW (tPairW gr A B a b)
+  | NePairW {n} : whne n -> isPairW n.
 
 Definition isPosType_isType t (i : isPosType t) : isType t.
 Proof. destruct i; now constructor. Defined.
@@ -123,8 +132,14 @@ Definition isId_whnf t (i : isId t) : whnf t :=
   | NeId n => whnf_whne n
   end.
 
-#[global] Hint Resolve isPosType_isType isType_whnf isFun_whnf isNat_whnf isPair_whnf isId_whnf : gen_typing.
-#[global] Hint Constructors isPosType isType isFun isNat isId : gen_typing.
+Definition isPairW_whnf t (i : isPairW t) : whnf t :=
+  match i with
+  | PairWPairW => whnf_tPairW
+  | NePairW n => whnf_whne n
+  end.
+
+#[global] Hint Resolve isPosType_isType isType_whnf isFun_whnf isNat_whnf isPair_whnf isId_whnf isPairW_whnf : gen_typing.
+#[global] Hint Constructors isPosType isType isFun isNat isId isPairW : gen_typing.
 
 Equations Derive Signature for isNat.
 
@@ -167,6 +182,23 @@ Proof.
   now eexists.
 Qed.
 
+Derive Signature for isPairW.
+
+Lemma isPairW_pair gr A B a b (n : isPairW (tPairW gr A B a b)) : n = PairWPairW.
+Proof.
+  depelim n.
+  1: reflexivity.
+  inversion w ; cbn ; easy.
+Qed.
+
+Lemma isPairW_ne t (n : isPairW t) : whne t -> ∑ w, n = NePairW w.
+Proof.
+  intros w.
+  dependent inversion n ; subst.
+  1: inversion w.
+  now eexists.
+Qed.
+
 (** * Unicity of witnesses *)
 
 Definition whne_uniq {t} (w1 w2 : whne t) : w1 = w2.
@@ -194,6 +226,12 @@ Proof.
   f_equal; eapply whne_uniq.
 Qed.
 
+Lemma isPairW_uniq {t} (p q : isPairW t) : p = q.
+Proof.
+  destruct p; depind q; try easy; try now inversion w.
+  f_equal; eapply whne_uniq.
+Qed.
+
 
 (** ** Canonical forms *)
 
@@ -208,7 +246,9 @@ Inductive isCanonical : term -> Type :=
   | can_tSig {gr A B} : isCanonical (tSig gr A B)
   | can_tPair {gr A B a b}: isCanonical (tPair gr A B a b)
   | can_tId {A x y}: isCanonical (tId A x y)
-  | can_tRefl {A x}: isCanonical (tRefl A x).
+  | can_tRefl {A x}: isCanonical (tRefl A x)
+  | can_tSigW {gr A B} : isCanonical (tSigW gr A B)
+  | can_tPairW {gr A B a b}: isCanonical (tPairW gr A B a b).
 
 #[global] Hint Constructors isCanonical : gen_typing.
 
@@ -248,7 +288,8 @@ Variant dest_entry : Type :=
 | eApp (gr : grade) (u : term)
 | eFst (gr : grade)
 | eSnd (gr : grade)
-| eIdElim (A x P hr y : term).
+| eIdElim (A x P hr y : term)
+| eProdRec (r gr : grade) (C u : term).
 
 Definition zip1 (t : term) (e : dest_entry) : term :=
 match e with
@@ -258,6 +299,7 @@ match e with
   | eFst gr => tFst gr t
   | eSnd gr => tSnd gr t
   | eIdElim A x P hr y => tIdElim A x P hr y t
+  | eProdRec r gr C u => tProdRec r gr C t u
 end.
 
 Definition stack := list dest_entry.
@@ -274,7 +316,8 @@ Variant ty_entry : term -> Type :=
 | eNat : ty_entry tNat
 | eEmpty : ty_entry tEmpty
 | eSig gr A B : ty_entry (tSig gr A B)
-| eId A x y : ty_entry (tId A x y).
+| eId A x y : ty_entry (tId A x y)
+| eSigW gr A B : ty_entry (tSigW gr A B).
 
 Variant nat_entry : term -> Type :=
 | eZero : nat_entry tZero
@@ -383,6 +426,19 @@ Section RenWhnf.
       now eapply whne_ren.
   Qed.
 
+  Lemma isPairW_ren p : isPairW (p⟨ρ⟩) <~> isPairW p.
+  Proof.
+    split.
+    - remember p⟨ρ⟩ as p'.
+      intros Hid.
+      induction Hid in p, Heqp' |- * ; cbn.
+      all: push_renaming ; econstructor ; eauto.
+      all: now eapply whne_ren ; cbn.
+    - induction 1 ; cbn.
+      all: econstructor.
+      now eapply whne_ren.
+  Qed.
+
   Lemma isCanonical_ren t : isCanonical (t⟨ρ⟩) <~> isCanonical t.
   Proof.
     split.
@@ -392,4 +448,4 @@ Section RenWhnf.
 
 End RenWhnf.
 
-#[global] Hint Resolve whne_ren whnf_ren isType_ren isPosType_ren isFun_ren isId_ren isCanonical_ren : gen_typing.
+#[global] Hint Resolve whne_ren whnf_ren isType_ren isPosType_ren isFun_ren isId_ren isPairW_ren isCanonical_ren : gen_typing.

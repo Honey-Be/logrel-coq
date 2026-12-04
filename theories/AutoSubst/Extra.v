@@ -111,6 +111,15 @@ Proof. now asimpl. Qed.
 Definition elimSuccHypTy (p r : grade) P :=
   tProd p tNat (arr r P P[tSucc (tRel 0)]⇑).
 
+(** Graded fork, weak Σ: the pair of the two variables bound by the [prodrec] branch, and
+    the type of the branch: the motive at that pair. *)
+Definition pairWVars (gr : grade) (A B : term) : term :=
+  tPairW gr A⟨↑⟩⟨↑⟩ B⟨upRen_term_term ↑⟩⟨upRen_term_term ↑⟩ (tRel 1) (tRel 0).
+
+Definition prodRecMotive (gr : grade) (A B C : term) : term :=
+  C[pairWVars gr A B .: (↑ >> (↑ >> tRel))].
+
+
 
 Equations Derive NoConfusion EqDec for sort.
 Equations Derive NoConfusion Subterm EqDec for term.

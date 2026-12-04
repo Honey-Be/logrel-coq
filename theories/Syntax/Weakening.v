@@ -452,6 +452,35 @@ Lemma wk_idElim {A x P hr y e Δ Γ} (ρ : Δ ≤ Γ) :
   tIdElim A⟨ρ⟩ x⟨ρ⟩ P⟨wk_up (tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)) (wk_up A ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩ e⟨ρ⟩ = (tIdElim A x P hr y e)⟨ρ⟩.
 Proof.  now cbn. Qed.
 
+Lemma wk_sigW {gr A B Γ Δ} (ρ : Δ ≤ Γ) : tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩ = (tSigW gr A B)⟨ρ⟩.
+Proof. now bsimpl. Qed.
+
+Lemma wk_pairW {gr A B a b Γ Δ} (ρ : Δ ≤ Γ) : tPairW gr A⟨ρ⟩ B⟨wk_up A ρ⟩ a⟨ρ⟩ b⟨ρ⟩ = (tPairW gr A B a b)⟨ρ⟩.
+Proof. now bsimpl. Qed.
+
+Lemma prodRecMotive_subst gr A B C σ :
+  (prodRecMotive gr A B C)[up_term_term (up_term_term σ)] =
+  prodRecMotive gr A[σ] B[up_term_term σ] C[up_term_term σ].
+Proof.
+  unfold prodRecMotive, pairWVars. bsimpl. apply ext_term. intros [|n]; cbn.
+  all: try (f_equal; apply ext_term; intros [|m]; reflexivity).
+  all: unfold funcomp; now rewrite rinstInst'_term.
+Qed.
+
+Lemma prodRecMotive_ren gr A B C (ρ : nat -> nat) :
+  (prodRecMotive gr A B C)⟨upRen_term_term (upRen_term_term ρ)⟩ =
+  prodRecMotive gr A⟨ρ⟩ B⟨upRen_term_term ρ⟩ C⟨upRen_term_term ρ⟩.
+Proof. unfold prodRecMotive, pairWVars. bsimpl. reflexivity. Qed.
+
+Lemma prodRecMotive_beta gr A B C a b :
+  (prodRecMotive gr A B C)[b .: a..] = C[(tPairW gr A B a b)..].
+Proof. unfold prodRecMotive, pairWVars. now bsimpl. Qed.
+
+Lemma wk_prodRecMotive {gr A B C Γ Δ} (ρ : Δ ≤ Γ) :
+  (prodRecMotive gr A B C)⟨wk_up B (wk_up A ρ)⟩ =
+  prodRecMotive gr A⟨ρ⟩ B⟨wk_up A ρ⟩ C⟨wk_up (tSigW gr A B) ρ⟩.
+Proof. unfold prodRecMotive, pairWVars. now bsimpl. Qed.
+
 Lemma wk_to_ren_inj : forall Γ Δ (ρ1 ρ2 : Γ ≤ Δ), wk_to_ren ρ1 =1 wk_to_ren ρ2 -> ρ1 = ρ2.
 Proof.
 intros * Heq; apply wk_well_wk_wk_eq.
