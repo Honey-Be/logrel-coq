@@ -116,6 +116,8 @@ Section TypeConstructors.
     - intros RΣ _ ?; split. 1: reflexivity. 1: now destruct RΣ.
       now unshelve eapply escapeEq, (instKripkeFam _ RΣ.(PolyRed.posRed)).
     - intros [] _ _; escape; now split.
+    - intros RΣ _ ?; split. 1: reflexivity. 1: now destruct RΣ.
+      now unshelve eapply escapeEq, (instKripkeFam _ RΣ.(PolyRed.posRed)).
   Qed.
 End TypeConstructors.
 
@@ -232,6 +234,30 @@ Section TermConstructors.
     + intros []; cbn; intros ih eql [? [? [[-> ??] _]]%termGen']%dup [? [? [[-> ??] _]]%termGen']%dup.
       escape; constructor; tea.
       eapply (escapeEqzero_bwd tyRed); tea; eauto.
+    + intros [dom dom' cod cod'] IHdom IHcod eql
+      [? [? [[-> ??] _]]%termGen']%dup
+      [? [? [[-> ??] _]]%termGen']%dup
+      ; cbn in *.
+      assert (wfΓ : [|- Γ]) by gtyping.
+
+      assert (hdom : [Γ |-[de] dom ≅ dom' : U]).
+      {
+        unshelve epose proof (H := escapeEqzero_bwd _ _ _ (IHdom Γ wk_id wfΓ eql)).
+        1,2: now rewrite wk_id_ren_on.
+        now rewrite 2! wk_id_ren_on in H.
+      }
+
+      assert [Γ,, dom |-[ de ] cod ≅ cod' : U].
+      {
+        unshelve epose proof (IHcod (Γ,,dom) _ _ (wk1 dom) _ (Neutral.var0 _ _ _) eql) as IHcod'.
+        2: now rewrite wk1_ren_on.
+        1,2: gtyping.
+        unshelve epose proof (H := escapeEqzero_bwd _ _ _ IHcod').
+        1,2: rewrite var0_wk1_id; tea; now eapply stability1.
+        now rewrite 2! var0_wk1_id in H.
+      }
+
+      now constructor.
   Qed.
 
 
@@ -269,6 +295,13 @@ Section TermConstructors.
     - intros []; cbn; intros -> ? [? [[->] _]]%termGen' [? [[->] _]]%termGen'.
       escape; split; tea.
       now eapply escapeEqzero.
+    - intros []; cbn; intros -> ? [? [? [[-> ??] _]]%termGen']%dup [? [? [[-> ??] _]]%termGen']%dup.
+      split.
+      + reflexivity.
+      + eapply escapeEqzero; tea.
+        apply (instKripke wfΓ (PolyRed.shpRed polyRed)).
+      + eapply escapeEqzero; tea; [| now eapply stability1].
+        apply (instKripkeFam wfΓ (PolyRed.posRed polyRed)).
   Qed.
 
 
@@ -331,6 +364,37 @@ Section TermConstructors.
   Qed.
 
 
+  Lemma _pairW_prop_inj {Γ l gr A B} {t t' : term} (wfΓ : [|- Γ])
+    (IA : [Γ ||-<l> tSigW gr A B ≅ tSigW gr A B])
+    (Rt : SigWPropEq (normRedΣw IA) t t') (nftt' := SigWPropEq_isPairW Rt) :
+    pairW_hd_view Γ gr A B (fst nftt') (snd nftt').
+  Proof.
+    destruct Rt as [A0 A1 B0 B1 a a' b b' ???????? e0 e1 rfst rsnd| ?? []]; cbn in *; [|gtyping].
+    pose proof (ra := rfst Γ (@wk_id Γ) wfΓ).
+    pose proof (rb := rsnd Γ (@wk_id Γ) wfΓ).
+    escape.
+    rewrite !wk_id_ren_on in Escra, Escrb.
+    split; tea; try reflexivity.
+    eapply convtm_meta_conv; [exact Escrb| |reflexivity].
+    now bsimpl.
+  Qed.
+
+  Lemma _pairW_conv_inj Γ gr A B t t' (nft : isPairW t) (nft' : isPairW t') :
+    [Γ |-[de] t ≅ t' : tSigW gr A B] ->
+    pairW_hd_view Γ gr A B nft nft' × (whne t -> [Γ |-[de] t ~ t' : tSigW gr A B]).
+  Proof.
+    intros * Hconv.
+    eapply Fundamental in Hconv as [HΓ Hsw Hconv].
+    eapply redValidTm in Hconv.
+    assert (wfΓ : [|- Γ]) by (escape; gtyping).
+    assert (Rt : [LRSigW' (normRedΣw (redValidTy Hsw))| _ ||- t ≅ t' : _]) by now eapply irrLR.
+    pose proof (whredtm_whnf (whredtmL Rt) (isPairW_whnf _ nft)).
+    pose proof (whredtm_whnf (whredtmR Rt) (isPairW_whnf _ nft')).
+    destruct Rt; cbn in *; subst; split.
+    1: (unshelve now eapply pairW_hd_view_irr, _pairW_prop_inj); cycle 2; tea.
+    destruct prop as [| ?? []]; intros h; tea; now inversion h.
+  Qed.
+
 End TermConstructors.
 
 #[local, refine] Instance TermConstructorsInjLogRel : TermConstructorsInj de := {}.
@@ -338,6 +402,7 @@ Proof.
   - intros. now eapply _univ_conv_inj.
   - intros. now eapply _nat_conv_inj.
   - intros. now eapply _id_conv_inj.
+  - intros. now eapply _pairW_conv_inj.
 Qed.
 
 (** ** Inversion of conversion of neutrals *)
@@ -387,6 +452,7 @@ Proof.
   - eapply _nat_conv_inj ; gen_typing.
   - eapply _empty_conv_inj ; gen_typing.
   - eapply _id_conv_inj ; gen_typing.
+  - eapply _pairW_conv_inj ; gen_typing.
   - eapply _neu_conv_inj ; gen_typing.
 Qed.
 
@@ -519,6 +585,7 @@ Section Normalisation.
   + intros * []; split; now constructor.
   + intros * []; split; now constructor.
   + intros * ??????? []; split; now constructor.
+  + intros * ??? []; split; now constructor.
   Qed.
 
   #[local, refine] Instance RedTermNfProperties : RedTermProperties (ta := nf) := {}.
@@ -533,6 +600,7 @@ Section Normalisation.
   + intros; now apply redalg_fst.
   + intros; now apply redalg_snd.
   + intros; now eapply redalg_idElim.
+  + intros; now eapply redalg_prodRec.
   + intros; assumption.
   + intros; reflexivity.
   Qed.

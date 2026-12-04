@@ -162,6 +162,16 @@ Section Properties.
       | _, _ => False
     end.
 
+  Lemma pairW_hd_view_irr {Γ gr A B t0 t0' t1 t1'}
+    (nft0 : isPairW t0) (nft0' : isPairW t0') (nft1 : isPairW t1) (nft1' : isPairW t1') :
+    t0 = t1 -> t0' = t1' -> pairW_hd_view Γ gr A B nft0 nft0' -> pairW_hd_view Γ gr A B nft1 nft1'.
+  Proof.
+    intros ??.
+    enough (h : pairW_hd_view Γ gr A B nft0 nft0' = pairW_hd_view Γ gr A B nft1 nft1')
+    by now rewrite h.
+    subst; f_equal; apply isPairW_uniq.
+  Qed.
+
   Class TermConstructorsInj :=
   {
     univ_conv_inj (Γ : context) (T T' : term)
