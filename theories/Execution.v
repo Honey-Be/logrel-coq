@@ -58,12 +58,15 @@ end ; auto using implem_tconv_sound.
 
 Import TermNotations.
 
+(** Graded fork: every binder, application and eliminator carries a grade
+    (written [^ g]); the checker compares grades, so they must match. *)
+
 (*** A series of example, each time the term in Coq first, then a proof that it type-checks
   in our system, proven via reification. *)
 
 Check ((0;0) : ∑ x : nat, nat).
 
-Goal ⟪ ε |- (0 : ℕ; 0 : ℕ) : ℕ × ℕ⟫.
+Goal ⟪ ε |- (0 : ℕ ;^ 1 0 : ℕ) : ℕ ×^ 1 ℕ⟫.
 Proof.
   infer_auto.
 Qed.
@@ -71,15 +74,47 @@ From LogRel.TypingProperties Require Import LogRelConsequences.
 
 Succeed Check ((fun x => nat_rec (fun _ => nat) 0 (fun _ ih => S (S ih)) x) : nat -> nat).
 
-Goal ⟪ε |- λ ℕ, indℕ ℕ 0 (λ ℕ ℕ, x₀.+2) 2 : ℕ → ℕ⟫.
+Goal ⟪ε |- λ^ 1 ℕ, indℕ^ 1 1 ℕ 0 (λ^ 1 ℕ, λ^ 1 ℕ, x₀.+2) 2 : ℕ →^ 1 ℕ⟫.
 Proof.
   infer_auto.
 Qed.
 
 Succeed Check (eq_refl : (nat_rect (fun _ => Type) nat (fun _ ih => nat -> ih) 3) = (nat -> nat -> nat -> nat)).
 
-Goal ⟪ ε |- rfl □ (ℕ → ℕ → ℕ → ℕ) :
-  (ℕ → ℕ → ℕ → ℕ) =⟨ □ ⟩ indℕ □ ℕ (λ ℕ □, ℕ → x₀) 3⟫.
+Goal ⟪ ε |- rfl □ (ℕ →^ 1 ℕ →^ 1 ℕ →^ 1 ℕ) :
+  (ℕ →^ 1 ℕ →^ 1 ℕ →^ 1 ℕ) =⟨ □ ⟩ indℕ^ 1 1 □ ℕ (λ^ 1 ℕ, λ^ 1 □, ℕ →^ 1 x₀) 3⟫.
 Proof.
   check_auto.
+Qed.
+(** Graded fork: the checker rejects a grade mismatch. The identity with grade 0
+    does not check against a Π type of grade 1, ... *)
+Example grade_mismatch_rejected :
+  match check ε ⟪tm ℕ →^ 1 ℕ⟫ ⟪tm λ^ 0 ℕ, x₀⟫ with
+  | Success (exception _) => True
+  | _ => False
+  end.
+Proof. vm_compute. exact I. Qed.
+
+(** ... nor does an application whose grade differs from the function's Π grade, ... *)
+Example app_grade_mismatch_rejected :
+  match infer ε ⟪tm (λ^ 1 ℕ, x₀) @^ 0 0⟫ with
+  | Success (exception _) => True
+  | _ => False
+  end.
+Proof. vm_compute. exact I. Qed.
+
+(** ... and conversion separates types that differ only in a grade. *)
+Example conv_grade_mismatch_rejected :
+  match conv_tm ε U ⟪tm ℕ →^ 0 ℕ⟫ ⟪tm ℕ →^ 1 ℕ⟫ with
+  | Success (exception _) => True
+  | _ => False
+  end.
+Proof. vm_compute. exact I. Qed.
+
+(** The declarative side agrees (by type injectivity). *)
+Example grade_mismatch_untypable :
+  ¬ ⟪ ε |- λ^ 0 ℕ, x₀ : ℕ →^ 1 ℕ ⟫.
+Proof.
+  intros H%TypeInjectivityConsequences.lam_ty_grade.
+  discriminate.
 Qed.
