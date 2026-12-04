@@ -11,8 +11,8 @@ Smpl Add fold_subst_term : refold.
 Section Application.
 Context `{GenericTypingProperties}.
 
-Lemma codSubst {Γ u u' F F' G G' l l'}
-  (RΠ : [Γ ||-<l> tProd F G ≅ tProd F' G'])
+Lemma codSubst {Γ gr u u' F F' G G' l l'}
+  (RΠ : [Γ ||-<l> tProd gr F G ≅ tProd gr F' G'])
   {RF : [Γ ||-<l'> F ≅ F']}
   (Ruu' : [Γ ||-<l'> u ≅ u' : F | RF ]) :
   [Γ ||-<l> G[u..] ≅ G'[u'..]].
@@ -27,13 +27,13 @@ Proof.
   escape; gtyping.
 Qed.
 
-Lemma appcongTerm {Γ t t' u u' F F' G G' l l'}
-  (RΠ : [Γ ||-<l> tProd F G ≅ tProd F' G'])
+Lemma appcongTerm {Γ gr t t' u u' F F' G G' l l'}
+  (RΠ : [Γ ||-<l> tProd gr F G ≅ tProd gr F' G'])
   {RF : [Γ ||-<l'> F ≅ F']}
-  (Rtt' : [Γ ||-<l> t ≅ t' : tProd F G | RΠ])
+  (Rtt' : [Γ ||-<l> t ≅ t' : tProd gr F G | RΠ])
   (Ruu' : [Γ ||-<l'> u ≅ u' : F | RF ])
   (RGu : [Γ ||-<l'> G[u..] ≅ G'[u'..]]) :
-    [Γ ||-<l'> tApp t u ≅ tApp t' u' : G[u..] | RGu].
+    [Γ ||-<l'> tApp gr t u ≅ tApp gr t' u' : G[u..] | RGu].
 Proof.
   set (RΠ' :=normRedΠ RΠ).
   assert [LRPi' RΠ' | _ ||- t ≅ t' : _ ] as [Rt Rt' ? app] by now eapply irrLREq.

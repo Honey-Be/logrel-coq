@@ -28,7 +28,8 @@ Next Obligation. destruct h; cbn; now redSubst A. Qed.
 
 Program Definition normRedΠl {Γ gr F G B l} (h : [Γ ||-Π<l> tProd gr F G ≅ B])
   : [Γ ||-Π<l> tProd gr F G ≅ B] :=
-  {| ParamRedTy.domL := F ;
+  {| ParamRedTy.grd := gr ;
+     ParamRedTy.domL := F ;
      ParamRedTy.codL := G ;
      ParamRedTy.domR := h.(ParamRedTy.domR) ;
      ParamRedTy.codR := h.(ParamRedTy.codR) ; |}.
@@ -38,7 +39,8 @@ Solve All Obligations with
 
 Program Definition normRedΠr {Γ gr A F G l} (h : [Γ ||-Π<l> A ≅ tProd gr F G ])
   : [Γ ||-Π<l> A ≅ tProd gr F G] :=
-  {| ParamRedTy.domR := F ;
+  {| ParamRedTy.grd := gr ;
+     ParamRedTy.domR := F ;
      ParamRedTy.codR := G ;
      ParamRedTy.domL := h.(ParamRedTy.domL) ;
      ParamRedTy.codL := h.(ParamRedTy.codL) ; |}.
@@ -48,7 +50,8 @@ Solve All Obligations with
 
 Program Definition normRedΣl {Γ gr F G B l} (h : [Γ ||-Σ<l> tSig gr F G ≅ B])
   : [Γ ||-Σ<l> tSig gr F G ≅ B] :=
-  {| ParamRedTy.domL := F ;
+  {| ParamRedTy.grd := gr ;
+     ParamRedTy.domL := F ;
      ParamRedTy.codL := G ;
      ParamRedTy.domR := h.(ParamRedTy.domR) ;
      ParamRedTy.codR := h.(ParamRedTy.codR) ; |}.
@@ -58,7 +61,8 @@ Solve All Obligations with
 
 Program Definition normRedΣr {Γ gr F G B l} (h : [Γ ||-Σ<l> B ≅ tSig gr F G])
   : [Γ ||-Σ<l> B ≅ tSig gr F G ] :=
-  {| ParamRedTy.domR := F ;
+  {| ParamRedTy.grd := gr ;
+     ParamRedTy.domR := F ;
      ParamRedTy.codR := G ;
      ParamRedTy.domL := h.(ParamRedTy.domL) ;
      ParamRedTy.codL := h.(ParamRedTy.codL) ; |}.
