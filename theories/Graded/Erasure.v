@@ -1,0 +1,78 @@
+(** * LogRel.Graded.Erasure: erasure of source terms into the target calculus (stage R4).
+
+    [ext] keeps the computational content of a term.  An argument (of an application or
+    of the first component of a pair) whose grade lies in E is replaced by [terased];
+    types, [refl], [emptyrec] become [terased]; [J] becomes its [refl] case (the target
+    never looks at equality proofs).  [natrec]'s successor case [hs] is a function of two
+    arguments in the source; in the target it becomes a body with two bound variables,
+    which applies [hs] to them, erasing the ones whose grade lies in E. *)
+From LogRel Require Import Utils Syntax.All.
+From LogRel.Graded Require Import Modality Target.
+
+Section Erasure.
+  Variable R : Modality.
+  Variable decode : grade -> M R.
+
+  Definition arg (p : grade) (w : ttm) : ttm := if inE R (decode p) then terased else w.
+
+  Definition natrec_body (gp gq : grade) (s : ttm) : ttm :=
+    tapp (tapp (tren (fun x => S (S x)) s) (arg gp (tvar 1))) (arg gq (tvar 0)).
+
+  Fixpoint ext (t : term) : ttm :=
+    match t with
+    | tRel x => tvar x
+    | tLambda _ _ t => tlam (ext t)
+    | tApp p t u => tapp (ext t) (arg p (ext u))
+    | tZero => tzero
+    | tSucc t => tsucc (ext t)
+    | tNatElim gp gq _ hz hs n => tnatrec (ext hz) (natrec_body gp gq (ext hs)) (ext n)
+    | tPair p _ _ a b => tprod (arg p (ext a)) (ext b)
+    | tFst _ t => tfst (ext t)
+    | tSnd _ t => tsnd (ext t)
+    | tIdElim _ _ _ hr _ _ => ext hr
+    | tSort _ | tProd _ _ _ | tNat | tEmpty | tEmptyElim _ _ | tSig _ _ _
+    | tId _ _ _ | tRefl _ _ => terased
+    end.
+
+  Lemma tren_arg xi p w : tren xi (arg p w) = arg p (tren xi w).
+  Proof. unfold arg; destruct (inE R (decode p)); reflexivity. Qed.
+
+  Lemma tsubst_arg s p w : tsubst s (arg p w) = arg p (tsubst s w).
+  Proof. unfold arg; destruct (inE R (decode p)); reflexivity. Qed.
+
+  Lemma arg_nE p w : inE R (decode p) = false -> arg p w = w.
+  Proof. unfold arg; intros ->; reflexivity. Qed.
+
+  Ltac ihrw := repeat match goal with
+    | IH : forall _, ext (_ _ ?t) = _ |- context [ext (_ _ ?t)] => rewrite IH end.
+
+  Lemma ext_ren t : forall ρ, ext (ren_term ρ t) = tren ρ (ext t).
+  Proof.
+    induction t; intros ρ; cbn; rewrite ?tren_arg; ihrw; try reflexivity.
+    all: try (f_equal; apply tren_ext; intros []; reflexivity).
+    unfold natrec_body. rewrite ?tren_arg, !tren_tren. cbn. reflexivity.
+  Qed.
+
+  Lemma ext_subst t : forall σ, ext (subst_term σ t) = tsubst (fun x => ext (σ x)) (ext t).
+  Proof.
+    induction t; intros σ; cbn; rewrite ?tsubst_arg; ihrw; try reflexivity.
+    all: try (f_equal; apply tsubst_ext; intros []; cbn; [reflexivity|];
+      unfold funcomp; now rewrite ext_ren).
+    unfold natrec_body. rewrite ?tsubst_arg, tsubst_tren. cbn.
+    rewrite tren_tsubst. do 3 f_equal. apply tsubst_ext. intros x. now rewrite tren_tren.
+  Qed.
+
+  Corollary ext_beta t a : ext (t[a..]) = tsubst (tcons (ext a) tvar) (ext t).
+  Proof. rewrite ext_subst. apply tsubst_ext. intros []; reflexivity. Qed.
+
+  (** The target of [natrec] on a successor applies [hs] to the predecessor and to the
+      recursive result. *)
+  Lemma natrec_body_step gp gq s z n :
+    tsubst (tcons (tnatrec z (natrec_body gp gq s) n) (tcons n tvar)) (natrec_body gp gq s)
+    = tapp (tapp s (arg gp n)) (arg gq (tnatrec z (natrec_body gp gq s) n)).
+  Proof.
+    unfold natrec_body at 2. cbn. rewrite !tsubst_arg, tsubst_tren. cbn.
+    now rewrite tsubst_tvar.
+  Qed.
+
+End Erasure.
