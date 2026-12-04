@@ -118,6 +118,7 @@ Section TypeConstructors.
     - intros [] _ _; escape; now split.
     - intros RΣ _ ?; split. 1: reflexivity. 1: now destruct RΣ.
       now unshelve eapply escapeEq, (instKripkeFam _ RΣ.(PolyRed.posRed)).
+    - intros [] _ _; now escape.
   Qed.
 End TypeConstructors.
 
@@ -258,6 +259,9 @@ Section TermConstructors.
       }
 
       now constructor.
+    + intros []; cbn; intros ih eql [? [? [[-> ?] _]]%termGen']%dup [? [? [[-> ?] _]]%termGen']%dup.
+      constructor.
+      eapply (escapeEqzero_bwd parRed); tea; eauto.
   Qed.
 
 
@@ -302,6 +306,8 @@ Section TermConstructors.
         apply (instKripke wfΓ (PolyRed.shpRed polyRed)).
       + eapply escapeEqzero; tea; [| now eapply stability1].
         apply (instKripkeFam wfΓ (PolyRed.posRed polyRed)).
+    - intros []; cbn; intros -> ? [? [[-> ?] _]]%termGen' [? [[-> ?] _]]%termGen'.
+      now eapply escapeEqzero.
   Qed.
 
 
@@ -395,6 +401,33 @@ Section TermConstructors.
     destruct prop as [| ?? []]; intros h; tea; now inversion h.
   Qed.
 
+  Lemma _list_prop_inj {Γ l A} {t t' : term}
+    (IA : [Γ ||-<l> tList A ≅ tList A])
+    (Rt : ListPropEq (normRedList IA) t t') (nftt' := ListPropEq_isList Rt) :
+    list_hd_view Γ A (fst nftt') (snd nftt').
+  Proof.
+    destruct Rt as [| ?????? ???? Rhd Rtl | ?? []]; cbn in *; [now split | | gtyping].
+    split; tea.
+    - now escape.
+    - now pose proof (escapeTm (LRList' (normRedList IA)) Rtl) as [? []].
+  Qed.
+
+  Lemma _list_conv_inj Γ A t t' (nft : isList t) (nft' : isList t') :
+    [Γ |-[de] t ≅ t' : tList A] ->
+    list_hd_view Γ A nft nft' × (whne t -> [Γ |-[de] t ~ t' : tList A]).
+  Proof.
+    intros * Hconv.
+    eapply Fundamental in Hconv as [HΓ Hl Hconv].
+    eapply redValidTm in Hconv.
+    assert (wfΓ : [|- Γ]) by (escape; gtyping).
+    assert (Rt : [LRList' (normRedList (redValidTy Hl))| _ ||- t ≅ t' : _]) by now eapply irrLR.
+    pose proof (whredtm_whnf (whredtmL Rt) (isList_whnf _ nft)).
+    pose proof (whredtm_whnf (whredtmR Rt) (isList_whnf _ nft')).
+    destruct Rt; cbn in *; subst; split.
+    1: (unshelve now eapply list_hd_view_irr, _list_prop_inj); cycle 2; tea.
+    destruct prop as [| | ?? []]; intros h; tea; now inversion h.
+  Qed.
+
 End TermConstructors.
 
 #[local, refine] Instance TermConstructorsInjLogRel : TermConstructorsInj de := {}.
@@ -403,6 +436,7 @@ Proof.
   - intros. now eapply _nat_conv_inj.
   - intros. now eapply _id_conv_inj.
   - intros. now eapply _pairW_conv_inj.
+  - intros. now eapply _list_conv_inj.
 Qed.
 
 (** ** Inversion of conversion of neutrals *)
@@ -453,6 +487,7 @@ Proof.
   - eapply _empty_conv_inj ; gen_typing.
   - eapply _id_conv_inj ; gen_typing.
   - eapply _pairW_conv_inj ; gen_typing.
+  - eapply _list_conv_inj ; gen_typing.
   - eapply _neu_conv_inj ; gen_typing.
 Qed.
 
@@ -586,6 +621,7 @@ Section Normalisation.
   + intros * []; split; now constructor.
   + intros * ??????? []; split; now constructor.
   + intros * ??? []; split; now constructor.
+  + intros * ????? []; split; now constructor.
   Qed.
 
   #[local, refine] Instance RedTermNfProperties : RedTermProperties (ta := nf) := {}.
@@ -601,6 +637,7 @@ Section Normalisation.
   + intros; now apply redalg_snd.
   + intros; now eapply redalg_idElim.
   + intros; now eapply redalg_prodRec.
+  + intros; now eapply redalg_listElim.
   + intros; assumption.
   + intros; reflexivity.
   Qed.

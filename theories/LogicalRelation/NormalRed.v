@@ -124,4 +124,23 @@ Solve All Obligations with
 Definition normRedId {Γ A A' x x' y y' l} (h : [Γ ||-<l> tId A x y ≅ tId A' x' y']) : [Γ ||-Id<l> tId A x y ≅ tId A' x' y'] :=
   normRedIdr (normRedIdl (invLRId h)).
 
+#[program]
+Definition normRedListl {Γ A B l} (h : [Γ ||-List<l> tList A ≅ B])
+  : [Γ ||-List<l> tList A ≅ B] :=
+  {| ListRedTy.parL := A ; ListRedTy.parR := h.(ListRedTy.parR) |}.
+Solve All Obligations with
+  intros ; destruct h ; tea; cbn; redSubst (tList A);
+  tea; first [now eapply irrLR | eapply redtywf_refl; gtyping].
+
+#[program]
+Definition normRedListr {Γ A B l} (h : [Γ ||-List<l> B ≅ tList A])
+  : [Γ ||-List<l> B ≅ tList A] :=
+  {| ListRedTy.parR := A ; ListRedTy.parL := h.(ListRedTy.parL) |}.
+Solve All Obligations with
+  intros ; destruct h ; tea; cbn; redSubst (tList A);
+  tea; first [now eapply irrLR | eapply redtywf_refl; gtyping].
+
+Definition normRedList {Γ A A' l} (h : [Γ ||-<l> tList A ≅ tList A']) : [Γ ||-List<l> tList A ≅ tList A'] :=
+  normRedListr (normRedListl (invLRList h)).
+
 End Normalization.
