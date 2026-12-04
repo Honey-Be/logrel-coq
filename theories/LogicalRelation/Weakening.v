@@ -168,6 +168,49 @@ Section Weakenings.
         cbn; now rewrite <-wk_up_ren_subst, wk_comp_ren_on.
   Qed.
 
+  Lemma wkΣw  {Γ Δ A B l} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) (ΣA : [Γ ||-Σw< l > A ≅ B]) :
+    [Δ ||-Σw< l > A⟨ρ⟩ ≅ B⟨ρ⟩].
+  Proof. eapply wkParamRedTy; tea; intros; now rewrite wk_sigW. Defined.
+
+  Lemma wkNeNfEq {Γ Δ k k' A} (ρ : Δ ≤ Γ) (wfΔ : [|-Δ]) :
+    [Γ ||-NeNf k ≅ k' : A] -> [Δ ||-NeNf k⟨ρ⟩ ≅ k'⟨ρ⟩ : A⟨ρ⟩].
+  Proof.
+    intros []; constructor; gen_typing.
+  Qed.
+
+  Lemma wk_SigWPropEq {Γ l A B} (ΣA : [Γ ||-Σw< l > A ≅ B]) {t u Δ} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) :
+    SigWPropEq ΣA t u -> SigWPropEq (wkΣw ρ wfΔ ΣA) t⟨ρ⟩ u⟨ρ⟩.
+  Proof.
+    intros [A0 A0' B0 B0' a a' b b' wA wB wa wb wA' wB' wa' wb' cv cv' Hfst Hsnd|].
+    - rewrite <- 2!wk_pairW.
+      assert [|- Δ,, A0⟨ρ⟩] by (eapply wfc_cons; tea; now eapply wft_wk).
+      assert [|- Δ,, A0'⟨ρ⟩] by (eapply wfc_cons; tea; now eapply wft_wk).
+      pairw_req; refold.
+      all: try first [now eapply wft_wk | now eapply (wft_wk (wk_up _ ρ)) | now eapply ty_wk].
+      + refold; intros Ξ ρ' wfΞ.
+        rewrite 2!wk_comp_ren_on; eapply irrLREq; [|now unshelve eapply Hfst].
+        cbn; now rewrite wk_comp_ren_on.
+      + rewrite wk_up_subst1; now eapply ty_wk.
+      + rewrite wk_up_subst1; now eapply ty_wk.
+      + cbn; rewrite 2!wk_sigW; now eapply convty_wk.
+      + cbn; rewrite 2!wk_sigW; now eapply convty_wk.
+      + refold; intros Ξ ρ' wfΞ.
+        eapply irrLREq.
+        2:rewrite 2!wk_comp_ren_on ; now unshelve apply Hsnd.
+        cbn; now rewrite <-wk_up_ren_subst, wk_comp_ren_on.
+    - constructor; cbn; rewrite wk_sigW; now eapply wkNeNfEq.
+  Qed.
+
+  Lemma wkLRΣw {Γ l A B} (ΣA : [Γ ||-Σw< l > A ≅ B]) : kripke (LRSigW' ΣA).
+  Proof.
+    unshelve econstructor.
+    - intros; now apply LRSigW', wkΣw.
+    - cbn ; intros * [????? prop]; econstructor; cbn; rewrite ?wk_sigW.
+      1,2: now eapply redtmwf_wk.
+      1: now eapply convtm_wk.
+      now eapply wk_SigWPropEq.
+  Qed.
+
   Lemma wkNat {Γ A B Δ} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) : [Γ ||-Nat A ≅ B] -> [Δ ||-Nat A⟨ρ⟩ ≅ B⟨ρ⟩].
   Proof.
     intros []; constructor.
@@ -191,13 +234,6 @@ Section Weakenings.
     - eapply wkRedTm; now destruct IA.
     - apply perLRTm.
   Defined.
-
-  Lemma wkNeNfEq {Γ Δ k k' A} (ρ : Δ ≤ Γ) (wfΔ : [|-Δ]) :
-    [Γ ||-NeNf k ≅ k' : A] -> [Δ ||-NeNf k⟨ρ⟩ ≅ k'⟨ρ⟩ : A⟨ρ⟩].
-  Proof.
-    intros []; constructor; gen_typing.
-  Qed.
-
 
   Lemma wkLR_rec@{h i j k l} {l} (ih : forall l', l' << l -> wkStmt@{h i j k} l') :
     wkStmt@{i j k l} l.
@@ -239,6 +275,7 @@ Section Weakenings.
         1,2: now eapply convty_wk.
         5: now eapply wkNeNfEq.
         all: now eapply ihty.
+    - intros; eapply wkLRΣw.
   Qed.
 
   Theorem wkLR0@{i j k l} : wkStmt@{i j k l} zero.
