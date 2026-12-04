@@ -10,17 +10,17 @@ Module Core.
 Inductive term : Type :=
   | tRel : nat -> term
   | tSort : sort -> term
-  | tProd : term -> term -> term
-  | tLambda : term -> term -> term
-  | tApp : term -> term -> term
+  | tProd : grade -> term -> term -> term
+  | tLambda : grade -> term -> term -> term
+  | tApp : grade -> term -> term -> term
   | tNat : term
   | tZero : term
   | tSucc : term -> term
-  | tNatElim : term -> term -> term -> term -> term
+  | tNatElim : grade -> grade -> term -> term -> term -> term -> term
   | tEmpty : term
   | tEmptyElim : term -> term -> term
-  | tSig : term -> term -> term
-  | tPair : term -> term -> term -> term -> term
+  | tSig : grade -> term -> term -> term
+  | tPair : grade -> term -> term -> term -> term -> term
   | tFst : term -> term
   | tSnd : term -> term
   | tId : term -> term -> term -> term
@@ -33,25 +33,25 @@ Proof.
 exact (eq_trans eq_refl (ap (fun x => tSort x) H0)).
 Qed.
 
-Lemma congr_tProd {s0 : term} {s1 : term} {t0 : term} {t1 : term}
-  (H0 : s0 = t0) (H1 : s1 = t1) : tProd s0 s1 = tProd t0 t1.
+Lemma congr_tProd {g : grade} {s0 : term} {s1 : term} {t0 : term} {t1 : term}
+  (H0 : s0 = t0) (H1 : s1 = t1) : tProd g s0 s1 = tProd g t0 t1.
 Proof.
-exact (eq_trans (eq_trans eq_refl (ap (fun x => tProd x s1) H0))
-         (ap (fun x => tProd t0 x) H1)).
+exact (eq_trans (eq_trans eq_refl (ap (fun x => tProd g x s1) H0))
+         (ap (fun x => tProd g t0 x) H1)).
 Qed.
 
-Lemma congr_tLambda {s0 : term} {s1 : term} {t0 : term} {t1 : term}
-  (H0 : s0 = t0) (H1 : s1 = t1) : tLambda s0 s1 = tLambda t0 t1.
+Lemma congr_tLambda {g : grade} {s0 : term} {s1 : term} {t0 : term} {t1 : term}
+  (H0 : s0 = t0) (H1 : s1 = t1) : tLambda g s0 s1 = tLambda g t0 t1.
 Proof.
-exact (eq_trans (eq_trans eq_refl (ap (fun x => tLambda x s1) H0))
-         (ap (fun x => tLambda t0 x) H1)).
+exact (eq_trans (eq_trans eq_refl (ap (fun x => tLambda g x s1) H0))
+         (ap (fun x => tLambda g t0 x) H1)).
 Qed.
 
-Lemma congr_tApp {s0 : term} {s1 : term} {t0 : term} {t1 : term}
-  (H0 : s0 = t0) (H1 : s1 = t1) : tApp s0 s1 = tApp t0 t1.
+Lemma congr_tApp {g : grade} {s0 : term} {s1 : term} {t0 : term} {t1 : term}
+  (H0 : s0 = t0) (H1 : s1 = t1) : tApp g s0 s1 = tApp g t0 t1.
 Proof.
-exact (eq_trans (eq_trans eq_refl (ap (fun x => tApp x s1) H0))
-         (ap (fun x => tApp t0 x) H1)).
+exact (eq_trans (eq_trans eq_refl (ap (fun x => tApp g x s1) H0))
+         (ap (fun x => tApp g t0 x) H1)).
 Qed.
 
 Lemma congr_tNat : tNat = tNat.
@@ -70,18 +70,18 @@ Proof.
 exact (eq_trans eq_refl (ap (fun x => tSucc x) H0)).
 Qed.
 
-Lemma congr_tNatElim {s0 : term} {s1 : term} {s2 : term} {s3 : term}
+Lemma congr_tNatElim {gp : grade} {gr : grade} {s0 : term} {s1 : term} {s2 : term} {s3 : term}
   {t0 : term} {t1 : term} {t2 : term} {t3 : term} (H0 : s0 = t0)
   (H1 : s1 = t1) (H2 : s2 = t2) (H3 : s3 = t3) :
-  tNatElim s0 s1 s2 s3 = tNatElim t0 t1 t2 t3.
+  tNatElim gp gr s0 s1 s2 s3 = tNatElim gp gr t0 t1 t2 t3.
 Proof.
 exact (eq_trans
          (eq_trans
             (eq_trans
-               (eq_trans eq_refl (ap (fun x => tNatElim x s1 s2 s3) H0))
-               (ap (fun x => tNatElim t0 x s2 s3) H1))
-            (ap (fun x => tNatElim t0 t1 x s3) H2))
-         (ap (fun x => tNatElim t0 t1 t2 x) H3)).
+               (eq_trans eq_refl (ap (fun x => tNatElim gp gr x s1 s2 s3) H0))
+               (ap (fun x => tNatElim gp gr t0 x s2 s3) H1))
+            (ap (fun x => tNatElim gp gr t0 t1 x s3) H2))
+         (ap (fun x => tNatElim gp gr t0 t1 t2 x) H3)).
 Qed.
 
 Lemma congr_tEmpty : tEmpty = tEmpty.
@@ -96,23 +96,23 @@ exact (eq_trans (eq_trans eq_refl (ap (fun x => tEmptyElim x s1) H0))
          (ap (fun x => tEmptyElim t0 x) H1)).
 Qed.
 
-Lemma congr_tSig {s0 : term} {s1 : term} {t0 : term} {t1 : term}
-  (H0 : s0 = t0) (H1 : s1 = t1) : tSig s0 s1 = tSig t0 t1.
+Lemma congr_tSig {g : grade} {s0 : term} {s1 : term} {t0 : term} {t1 : term}
+  (H0 : s0 = t0) (H1 : s1 = t1) : tSig g s0 s1 = tSig g t0 t1.
 Proof.
-exact (eq_trans (eq_trans eq_refl (ap (fun x => tSig x s1) H0))
-         (ap (fun x => tSig t0 x) H1)).
+exact (eq_trans (eq_trans eq_refl (ap (fun x => tSig g x s1) H0))
+         (ap (fun x => tSig g t0 x) H1)).
 Qed.
 
-Lemma congr_tPair {s0 : term} {s1 : term} {s2 : term} {s3 : term} {t0 : term}
+Lemma congr_tPair {g : grade} {s0 : term} {s1 : term} {s2 : term} {s3 : term} {t0 : term}
   {t1 : term} {t2 : term} {t3 : term} (H0 : s0 = t0) (H1 : s1 = t1)
-  (H2 : s2 = t2) (H3 : s3 = t3) : tPair s0 s1 s2 s3 = tPair t0 t1 t2 t3.
+  (H2 : s2 = t2) (H3 : s3 = t3) : tPair g s0 s1 s2 s3 = tPair g t0 t1 t2 t3.
 Proof.
 exact (eq_trans
          (eq_trans
-            (eq_trans (eq_trans eq_refl (ap (fun x => tPair x s1 s2 s3) H0))
-               (ap (fun x => tPair t0 x s2 s3) H1))
-            (ap (fun x => tPair t0 t1 x s3) H2))
-         (ap (fun x => tPair t0 t1 t2 x) H3)).
+            (eq_trans (eq_trans eq_refl (ap (fun x => tPair g x s1 s2 s3) H0))
+               (ap (fun x => tPair g t0 x s2 s3) H1))
+            (ap (fun x => tPair g t0 t1 x s3) H2))
+         (ap (fun x => tPair g t0 t1 t2 x) H3)).
 Qed.
 
 Lemma congr_tFst {s0 : term} {t0 : term} (H0 : s0 = t0) : tFst s0 = tFst t0.
@@ -171,25 +171,25 @@ Fixpoint ren_term (xi_term : nat -> nat) (s : term) {struct s} : term :=
   match s with
   | tRel s0 => tRel (xi_term s0)
   | tSort s0 => tSort s0
-  | tProd s0 s1 =>
-      tProd (ren_term xi_term s0) (ren_term (upRen_term_term xi_term) s1)
-  | tLambda s0 s1 =>
-      tLambda (ren_term xi_term s0) (ren_term (upRen_term_term xi_term) s1)
-  | tApp s0 s1 => tApp (ren_term xi_term s0) (ren_term xi_term s1)
+  | tProd g s0 s1 =>
+      tProd g (ren_term xi_term s0) (ren_term (upRen_term_term xi_term) s1)
+  | tLambda g s0 s1 =>
+      tLambda g (ren_term xi_term s0) (ren_term (upRen_term_term xi_term) s1)
+  | tApp g s0 s1 => tApp g (ren_term xi_term s0) (ren_term xi_term s1)
   | tNat => tNat
   | tZero => tZero
   | tSucc s0 => tSucc (ren_term xi_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      tNatElim (ren_term (upRen_term_term xi_term) s0) (ren_term xi_term s1)
+  | tNatElim gp gr s0 s1 s2 s3 =>
+      tNatElim gp gr (ren_term (upRen_term_term xi_term) s0) (ren_term xi_term s1)
         (ren_term xi_term s2) (ren_term xi_term s3)
   | tEmpty => tEmpty
   | tEmptyElim s0 s1 =>
       tEmptyElim (ren_term (upRen_term_term xi_term) s0)
         (ren_term xi_term s1)
-  | tSig s0 s1 =>
-      tSig (ren_term xi_term s0) (ren_term (upRen_term_term xi_term) s1)
-  | tPair s0 s1 s2 s3 =>
-      tPair (ren_term xi_term s0) (ren_term (upRen_term_term xi_term) s1)
+  | tSig g s0 s1 =>
+      tSig g (ren_term xi_term s0) (ren_term (upRen_term_term xi_term) s1)
+  | tPair g s0 s1 s2 s3 =>
+      tPair g (ren_term xi_term s0) (ren_term (upRen_term_term xi_term) s1)
         (ren_term xi_term s2) (ren_term xi_term s3)
   | tFst s0 => tFst (ren_term xi_term s0)
   | tSnd s0 => tSnd (ren_term xi_term s0)
@@ -212,29 +212,29 @@ term :=
   match s with
   | tRel s0 => sigma_term s0
   | tSort s0 => tSort s0
-  | tProd s0 s1 =>
-      tProd (subst_term sigma_term s0)
+  | tProd g s0 s1 =>
+      tProd g (subst_term sigma_term s0)
         (subst_term (up_term_term sigma_term) s1)
-  | tLambda s0 s1 =>
-      tLambda (subst_term sigma_term s0)
+  | tLambda g s0 s1 =>
+      tLambda g (subst_term sigma_term s0)
         (subst_term (up_term_term sigma_term) s1)
-  | tApp s0 s1 => tApp (subst_term sigma_term s0) (subst_term sigma_term s1)
+  | tApp g s0 s1 => tApp g (subst_term sigma_term s0) (subst_term sigma_term s1)
   | tNat => tNat
   | tZero => tZero
   | tSucc s0 => tSucc (subst_term sigma_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      tNatElim (subst_term (up_term_term sigma_term) s0)
+  | tNatElim gp gr s0 s1 s2 s3 =>
+      tNatElim gp gr (subst_term (up_term_term sigma_term) s0)
         (subst_term sigma_term s1) (subst_term sigma_term s2)
         (subst_term sigma_term s3)
   | tEmpty => tEmpty
   | tEmptyElim s0 s1 =>
       tEmptyElim (subst_term (up_term_term sigma_term) s0)
         (subst_term sigma_term s1)
-  | tSig s0 s1 =>
-      tSig (subst_term sigma_term s0)
+  | tSig g s0 s1 =>
+      tSig g (subst_term sigma_term s0)
         (subst_term (up_term_term sigma_term) s1)
-  | tPair s0 s1 s2 s3 =>
-      tPair (subst_term sigma_term s0)
+  | tPair g s0 s1 s2 s3 =>
+      tPair g (subst_term sigma_term s0)
         (subst_term (up_term_term sigma_term) s1) (subst_term sigma_term s2)
         (subst_term sigma_term s3)
   | tFst s0 => tFst (subst_term sigma_term s0)
@@ -267,19 +267,19 @@ subst_term sigma_term s = s :=
   match s with
   | tRel s0 => Eq_term s0
   | tSort s0 => congr_tSort (eq_refl s0)
-  | tProd s0 s1 =>
+  | tProd g s0 s1 =>
       congr_tProd (idSubst_term sigma_term Eq_term s0)
         (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s1)
-  | tLambda s0 s1 =>
+  | tLambda g s0 s1 =>
       congr_tLambda (idSubst_term sigma_term Eq_term s0)
         (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s1)
-  | tApp s0 s1 =>
+  | tApp g s0 s1 =>
       congr_tApp (idSubst_term sigma_term Eq_term s0)
         (idSubst_term sigma_term Eq_term s1)
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 => congr_tSucc (idSubst_term sigma_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim gp gr s0 s1 s2 s3 =>
       congr_tNatElim
         (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s0)
         (idSubst_term sigma_term Eq_term s1)
@@ -290,10 +290,10 @@ subst_term sigma_term s = s :=
       congr_tEmptyElim
         (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s0)
         (idSubst_term sigma_term Eq_term s1)
-  | tSig s0 s1 =>
+  | tSig g s0 s1 =>
       congr_tSig (idSubst_term sigma_term Eq_term s0)
         (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s1)
-  | tPair s0 s1 s2 s3 =>
+  | tPair g s0 s1 s2 s3 =>
       congr_tPair (idSubst_term sigma_term Eq_term s0)
         (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s1)
         (idSubst_term sigma_term Eq_term s2)
@@ -333,21 +333,21 @@ ren_term xi_term s = ren_term zeta_term s :=
   match s with
   | tRel s0 => ap (tRel) (Eq_term s0)
   | tSort s0 => congr_tSort (eq_refl s0)
-  | tProd s0 s1 =>
+  | tProd g s0 s1 =>
       congr_tProd (extRen_term xi_term zeta_term Eq_term s0)
         (extRen_term (upRen_term_term xi_term) (upRen_term_term zeta_term)
            (upExtRen_term_term _ _ Eq_term) s1)
-  | tLambda s0 s1 =>
+  | tLambda g s0 s1 =>
       congr_tLambda (extRen_term xi_term zeta_term Eq_term s0)
         (extRen_term (upRen_term_term xi_term) (upRen_term_term zeta_term)
            (upExtRen_term_term _ _ Eq_term) s1)
-  | tApp s0 s1 =>
+  | tApp g s0 s1 =>
       congr_tApp (extRen_term xi_term zeta_term Eq_term s0)
         (extRen_term xi_term zeta_term Eq_term s1)
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 => congr_tSucc (extRen_term xi_term zeta_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim gp gr s0 s1 s2 s3 =>
       congr_tNatElim
         (extRen_term (upRen_term_term xi_term) (upRen_term_term zeta_term)
            (upExtRen_term_term _ _ Eq_term) s0)
@@ -360,11 +360,11 @@ ren_term xi_term s = ren_term zeta_term s :=
         (extRen_term (upRen_term_term xi_term) (upRen_term_term zeta_term)
            (upExtRen_term_term _ _ Eq_term) s0)
         (extRen_term xi_term zeta_term Eq_term s1)
-  | tSig s0 s1 =>
+  | tSig g s0 s1 =>
       congr_tSig (extRen_term xi_term zeta_term Eq_term s0)
         (extRen_term (upRen_term_term xi_term) (upRen_term_term zeta_term)
            (upExtRen_term_term _ _ Eq_term) s1)
-  | tPair s0 s1 s2 s3 =>
+  | tPair g s0 s1 s2 s3 =>
       congr_tPair (extRen_term xi_term zeta_term Eq_term s0)
         (extRen_term (upRen_term_term xi_term) (upRen_term_term zeta_term)
            (upExtRen_term_term _ _ Eq_term) s1)
@@ -407,21 +407,21 @@ subst_term sigma_term s = subst_term tau_term s :=
   match s with
   | tRel s0 => Eq_term s0
   | tSort s0 => congr_tSort (eq_refl s0)
-  | tProd s0 s1 =>
+  | tProd g s0 s1 =>
       congr_tProd (ext_term sigma_term tau_term Eq_term s0)
         (ext_term (up_term_term sigma_term) (up_term_term tau_term)
            (upExt_term_term _ _ Eq_term) s1)
-  | tLambda s0 s1 =>
+  | tLambda g s0 s1 =>
       congr_tLambda (ext_term sigma_term tau_term Eq_term s0)
         (ext_term (up_term_term sigma_term) (up_term_term tau_term)
            (upExt_term_term _ _ Eq_term) s1)
-  | tApp s0 s1 =>
+  | tApp g s0 s1 =>
       congr_tApp (ext_term sigma_term tau_term Eq_term s0)
         (ext_term sigma_term tau_term Eq_term s1)
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 => congr_tSucc (ext_term sigma_term tau_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim gp gr s0 s1 s2 s3 =>
       congr_tNatElim
         (ext_term (up_term_term sigma_term) (up_term_term tau_term)
            (upExt_term_term _ _ Eq_term) s0)
@@ -434,11 +434,11 @@ subst_term sigma_term s = subst_term tau_term s :=
         (ext_term (up_term_term sigma_term) (up_term_term tau_term)
            (upExt_term_term _ _ Eq_term) s0)
         (ext_term sigma_term tau_term Eq_term s1)
-  | tSig s0 s1 =>
+  | tSig g s0 s1 =>
       congr_tSig (ext_term sigma_term tau_term Eq_term s0)
         (ext_term (up_term_term sigma_term) (up_term_term tau_term)
            (upExt_term_term _ _ Eq_term) s1)
-  | tPair s0 s1 s2 s3 =>
+  | tPair g s0 s1 s2 s3 =>
       congr_tPair (ext_term sigma_term tau_term Eq_term s0)
         (ext_term (up_term_term sigma_term) (up_term_term tau_term)
            (upExt_term_term _ _ Eq_term) s1)
@@ -480,24 +480,24 @@ Fixpoint compRenRen_term (xi_term : nat -> nat) (zeta_term : nat -> nat)
   match s with
   | tRel s0 => ap (tRel) (Eq_term s0)
   | tSort s0 => congr_tSort (eq_refl s0)
-  | tProd s0 s1 =>
+  | tProd g s0 s1 =>
       congr_tProd (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
         (compRenRen_term (upRen_term_term xi_term)
            (upRen_term_term zeta_term) (upRen_term_term rho_term)
            (up_ren_ren _ _ _ Eq_term) s1)
-  | tLambda s0 s1 =>
+  | tLambda g s0 s1 =>
       congr_tLambda (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
         (compRenRen_term (upRen_term_term xi_term)
            (upRen_term_term zeta_term) (upRen_term_term rho_term)
            (up_ren_ren _ _ _ Eq_term) s1)
-  | tApp s0 s1 =>
+  | tApp g s0 s1 =>
       congr_tApp (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s1)
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 =>
       congr_tSucc (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim gp gr s0 s1 s2 s3 =>
       congr_tNatElim
         (compRenRen_term (upRen_term_term xi_term)
            (upRen_term_term zeta_term) (upRen_term_term rho_term)
@@ -512,12 +512,12 @@ Fixpoint compRenRen_term (xi_term : nat -> nat) (zeta_term : nat -> nat)
            (upRen_term_term zeta_term) (upRen_term_term rho_term)
            (up_ren_ren _ _ _ Eq_term) s0)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s1)
-  | tSig s0 s1 =>
+  | tSig g s0 s1 =>
       congr_tSig (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
         (compRenRen_term (upRen_term_term xi_term)
            (upRen_term_term zeta_term) (upRen_term_term rho_term)
            (up_ren_ren _ _ _ Eq_term) s1)
-  | tPair s0 s1 s2 s3 =>
+  | tPair g s0 s1 s2 s3 =>
       congr_tPair (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
         (compRenRen_term (upRen_term_term xi_term)
            (upRen_term_term zeta_term) (upRen_term_term rho_term)
@@ -567,25 +567,25 @@ subst_term tau_term (ren_term xi_term s) = subst_term theta_term s :=
   match s with
   | tRel s0 => Eq_term s0
   | tSort s0 => congr_tSort (eq_refl s0)
-  | tProd s0 s1 =>
+  | tProd g s0 s1 =>
       congr_tProd (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
         (compRenSubst_term (upRen_term_term xi_term) (up_term_term tau_term)
            (up_term_term theta_term) (up_ren_subst_term_term _ _ _ Eq_term)
            s1)
-  | tLambda s0 s1 =>
+  | tLambda g s0 s1 =>
       congr_tLambda
         (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
         (compRenSubst_term (upRen_term_term xi_term) (up_term_term tau_term)
            (up_term_term theta_term) (up_ren_subst_term_term _ _ _ Eq_term)
            s1)
-  | tApp s0 s1 =>
+  | tApp g s0 s1 =>
       congr_tApp (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s1)
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 =>
       congr_tSucc (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim gp gr s0 s1 s2 s3 =>
       congr_tNatElim
         (compRenSubst_term (upRen_term_term xi_term) (up_term_term tau_term)
            (up_term_term theta_term) (up_ren_subst_term_term _ _ _ Eq_term)
@@ -600,12 +600,12 @@ subst_term tau_term (ren_term xi_term s) = subst_term theta_term s :=
            (up_term_term theta_term) (up_ren_subst_term_term _ _ _ Eq_term)
            s0)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s1)
-  | tSig s0 s1 =>
+  | tSig g s0 s1 =>
       congr_tSig (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
         (compRenSubst_term (upRen_term_term xi_term) (up_term_term tau_term)
            (up_term_term theta_term) (up_ren_subst_term_term _ _ _ Eq_term)
            s1)
-  | tPair s0 s1 s2 s3 =>
+  | tPair g s0 s1 s2 s3 =>
       congr_tPair (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
         (compRenSubst_term (upRen_term_term xi_term) (up_term_term tau_term)
            (up_term_term theta_term) (up_ren_subst_term_term _ _ _ Eq_term)
@@ -668,19 +668,19 @@ ren_term zeta_term (subst_term sigma_term s) = subst_term theta_term s :=
   match s with
   | tRel s0 => Eq_term s0
   | tSort s0 => congr_tSort (eq_refl s0)
-  | tProd s0 s1 =>
+  | tProd g s0 s1 =>
       congr_tProd
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s0)
         (compSubstRen_term (up_term_term sigma_term)
            (upRen_term_term zeta_term) (up_term_term theta_term)
            (up_subst_ren_term_term _ _ _ Eq_term) s1)
-  | tLambda s0 s1 =>
+  | tLambda g s0 s1 =>
       congr_tLambda
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s0)
         (compSubstRen_term (up_term_term sigma_term)
            (upRen_term_term zeta_term) (up_term_term theta_term)
            (up_subst_ren_term_term _ _ _ Eq_term) s1)
-  | tApp s0 s1 =>
+  | tApp g s0 s1 =>
       congr_tApp
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s0)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s1)
@@ -689,7 +689,7 @@ ren_term zeta_term (subst_term sigma_term s) = subst_term theta_term s :=
   | tSucc s0 =>
       congr_tSucc
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim gp gr s0 s1 s2 s3 =>
       congr_tNatElim
         (compSubstRen_term (up_term_term sigma_term)
            (upRen_term_term zeta_term) (up_term_term theta_term)
@@ -704,13 +704,13 @@ ren_term zeta_term (subst_term sigma_term s) = subst_term theta_term s :=
            (upRen_term_term zeta_term) (up_term_term theta_term)
            (up_subst_ren_term_term _ _ _ Eq_term) s0)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s1)
-  | tSig s0 s1 =>
+  | tSig g s0 s1 =>
       congr_tSig
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s0)
         (compSubstRen_term (up_term_term sigma_term)
            (upRen_term_term zeta_term) (up_term_term theta_term)
            (up_subst_ren_term_term _ _ _ Eq_term) s1)
-  | tPair s0 s1 s2 s3 =>
+  | tPair g s0 s1 s2 s3 =>
       congr_tPair
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s0)
         (compSubstRen_term (up_term_term sigma_term)
@@ -781,19 +781,19 @@ subst_term tau_term (subst_term sigma_term s) = subst_term theta_term s :=
   match s with
   | tRel s0 => Eq_term s0
   | tSort s0 => congr_tSort (eq_refl s0)
-  | tProd s0 s1 =>
+  | tProd g s0 s1 =>
       congr_tProd
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s0)
         (compSubstSubst_term (up_term_term sigma_term)
            (up_term_term tau_term) (up_term_term theta_term)
            (up_subst_subst_term_term _ _ _ Eq_term) s1)
-  | tLambda s0 s1 =>
+  | tLambda g s0 s1 =>
       congr_tLambda
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s0)
         (compSubstSubst_term (up_term_term sigma_term)
            (up_term_term tau_term) (up_term_term theta_term)
            (up_subst_subst_term_term _ _ _ Eq_term) s1)
-  | tApp s0 s1 =>
+  | tApp g s0 s1 =>
       congr_tApp
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s0)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s1)
@@ -802,7 +802,7 @@ subst_term tau_term (subst_term sigma_term s) = subst_term theta_term s :=
   | tSucc s0 =>
       congr_tSucc
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim gp gr s0 s1 s2 s3 =>
       congr_tNatElim
         (compSubstSubst_term (up_term_term sigma_term)
            (up_term_term tau_term) (up_term_term theta_term)
@@ -817,13 +817,13 @@ subst_term tau_term (subst_term sigma_term s) = subst_term theta_term s :=
            (up_term_term tau_term) (up_term_term theta_term)
            (up_subst_subst_term_term _ _ _ Eq_term) s0)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s1)
-  | tSig s0 s1 =>
+  | tSig g s0 s1 =>
       congr_tSig
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s0)
         (compSubstSubst_term (up_term_term sigma_term)
            (up_term_term tau_term) (up_term_term theta_term)
            (up_subst_subst_term_term _ _ _ Eq_term) s1)
-  | tPair s0 s1 s2 s3 =>
+  | tPair g s0 s1 s2 s3 =>
       congr_tPair
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s0)
         (compSubstSubst_term (up_term_term sigma_term)
@@ -945,21 +945,21 @@ Fixpoint rinst_inst_term (xi_term : nat -> nat) (sigma_term : nat -> term)
   match s with
   | tRel s0 => Eq_term s0
   | tSort s0 => congr_tSort (eq_refl s0)
-  | tProd s0 s1 =>
+  | tProd g s0 s1 =>
       congr_tProd (rinst_inst_term xi_term sigma_term Eq_term s0)
         (rinst_inst_term (upRen_term_term xi_term) (up_term_term sigma_term)
            (rinstInst_up_term_term _ _ Eq_term) s1)
-  | tLambda s0 s1 =>
+  | tLambda g s0 s1 =>
       congr_tLambda (rinst_inst_term xi_term sigma_term Eq_term s0)
         (rinst_inst_term (upRen_term_term xi_term) (up_term_term sigma_term)
            (rinstInst_up_term_term _ _ Eq_term) s1)
-  | tApp s0 s1 =>
+  | tApp g s0 s1 =>
       congr_tApp (rinst_inst_term xi_term sigma_term Eq_term s0)
         (rinst_inst_term xi_term sigma_term Eq_term s1)
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 => congr_tSucc (rinst_inst_term xi_term sigma_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim gp gr s0 s1 s2 s3 =>
       congr_tNatElim
         (rinst_inst_term (upRen_term_term xi_term) (up_term_term sigma_term)
            (rinstInst_up_term_term _ _ Eq_term) s0)
@@ -972,11 +972,11 @@ Fixpoint rinst_inst_term (xi_term : nat -> nat) (sigma_term : nat -> term)
         (rinst_inst_term (upRen_term_term xi_term) (up_term_term sigma_term)
            (rinstInst_up_term_term _ _ Eq_term) s0)
         (rinst_inst_term xi_term sigma_term Eq_term s1)
-  | tSig s0 s1 =>
+  | tSig g s0 s1 =>
       congr_tSig (rinst_inst_term xi_term sigma_term Eq_term s0)
         (rinst_inst_term (upRen_term_term xi_term) (up_term_term sigma_term)
            (rinstInst_up_term_term _ _ Eq_term) s1)
-  | tPair s0 s1 s2 s3 =>
+  | tPair g s0 s1 s2 s3 =>
       congr_tPair (rinst_inst_term xi_term sigma_term Eq_term s0)
         (rinst_inst_term (upRen_term_term xi_term) (up_term_term sigma_term)
            (rinstInst_up_term_term _ _ Eq_term) s1)
