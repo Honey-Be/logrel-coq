@@ -897,3 +897,70 @@ Proof.
   - now symmetry.
   - etransitivity ; symmetry ; tea ; symmetry ; now econstructor.
 Qed.
+
+(** ** Annotations of weak pairs *)
+
+Section PairWAnnot.
+  Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
+
+  (** A weak pair can be re-annotated with any convertible Σ type. *)
+  Lemma pairW_annot_conv {Γ gr A B A' B' a b} :
+    [Γ |- A] -> [Γ,, A |- B] -> [Γ |- A'] -> [Γ,, A' |- B'] ->
+    [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ->
+    [Γ |- a : A] -> [Γ |- b : B[a..]] ->
+    [Γ |- tPairW gr A B a b ≅ tPairW gr A' B' a b : tSigW gr A B].
+  Proof.
+    intros hA hB hA' hB' hΣ ha hb.
+    destruct (sigW_ty_inj _ _ _ _ _ hΣ) as [eA eB].
+    assert [Γ |- a ≅ a : A] by now eapply TermRefl.
+    eapply TermPairWCong; tea.
+    - eapply TypeRefl; now constructor.
+    - now eapply TermRefl.
+    - now eapply wfTermConv.
+    - eapply wfTermConv; tea.
+      now eapply typing_subst1.
+  Qed.
+
+  Lemma prodRecMotive_conv_annot {Γ gr A B A' B' C C'} :
+    [Γ |- A] -> [Γ,, A |- B] -> [Γ |- A'] -> [Γ,, A' |- B'] ->
+    [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ->
+    [Γ,, tSigW gr A B |- C ≅ C'] ->
+    [Γ,, A,, B |- prodRecMotive gr A B C ≅ prodRecMotive gr A' B' C'].
+  Proof.
+    intros hA hB hA' hB' hΣ hC.
+    assert [|- Γ] by boundary.
+    assert [|- Γ,, A] by now econstructor.
+    assert [|- Γ,, A,, B] by now econstructor.
+    pose proof (Hσ := prodRecMotive_well_subst (gr := gr) hA hB).
+    eapply ty_conv_subst; [tea| |exact hC].
+    inversion Hσ as [|? ? ? Htail Hhd]; subst.
+    econstructor.
+    1: now eapply subst_refl.
+    cbn; unfold pairWVars.
+    pose (ρ := wk_step B (@wk1 Γ A)).
+    assert (HA1 : [Γ,, A,, B |- A⟨ρ⟩]) by now eapply wft_wk.
+    assert [|- Γ,, A,, B,, A⟨ρ⟩] by now econstructor.
+    assert (HB1 : [Γ,, A,, B,, A⟨ρ⟩ |- B⟨wk_up A ρ⟩]) by now eapply wft_wk.
+    assert (HA2 : [Γ,, A,, B |- A'⟨ρ⟩]) by now eapply wft_wk.
+    assert [|- Γ,, A,, B,, A'⟨ρ⟩] by now econstructor.
+    assert (HB2 : [Γ,, A,, B,, A'⟨ρ⟩ |- B'⟨wk_up A' ρ⟩]) by now eapply wft_wk.
+    assert (hΣ' : [Γ,, A,, B |- (tSigW gr A B)⟨ρ⟩ ≅ (tSigW gr A' B')⟨ρ⟩]) by now eapply typing_wk.
+    assert (eA : A⟨ρ⟩ = A⟨↑⟩⟨↑⟩) by (unfold ρ; now bsimpl).
+    assert (eB : B⟨wk_up A ρ⟩ = B⟨upRen_term_term ↑⟩⟨upRen_term_term ↑⟩) by (unfold ρ; now bsimpl).
+    assert (eA' : A'⟨ρ⟩ = A'⟨↑⟩⟨↑⟩) by (unfold ρ; now bsimpl).
+    assert (eB' : B'⟨wk_up A' ρ⟩ = B'⟨upRen_term_term ↑⟩⟨upRen_term_term ↑⟩) by (unfold ρ; now bsimpl).
+    rewrite <- eB, <- eA, <- eB', <- eA'.
+    eapply convtm_meta_conv.
+    1: eapply pairW_annot_conv; tea.
+    + eapply typing_meta_conv.
+      1: econstructor; tea; do 2 econstructor.
+      now rewrite eA.
+    + eapply typing_meta_conv.
+      1: econstructor; tea; econstructor.
+      rewrite eB; asimpl; rewrite rinstInst'_term; apply ext_term; now intros [|].
+    + rewrite eB, eA; cbn; f_equal; asimpl; rewrite ?rinstInst'_term; apply ext_term; now intros [|].
+    + reflexivity.
+    Unshelve. all: exact de.
+  Qed.
+
+End PairWAnnot.

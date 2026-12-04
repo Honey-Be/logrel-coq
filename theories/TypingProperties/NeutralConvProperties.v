@@ -76,6 +76,26 @@ Section NeuConvProperties.
       + now bsimpl.
       + now bsimpl.
 
+    - assert [|- Γ,, A,, B] by boundary.
+      assert [Γ,, A |- B] by boundary.
+      assert [|- Γ,, A] by boundary.
+      assert [Γ |- A] by boundary.
+      assert [Γ |- tSigW gr A B] by now constructor.
+      assert [|- Δ,, A⟨ρ⟩] by (constructor; tea; now eapply typing_wk).
+      assert [|- Δ,, A⟨ρ⟩,, B⟨wk_up A ρ⟩] by (constructor; tea; now eapply typing_wk).
+      assert [|- Δ,, (tSigW gr A B)⟨ρ⟩] by (constructor; tea; now eapply typing_wk).
+      cbn in *; eapply convne_meta_conv.
+      1: eapply neuConvProdRec; [| exact IHDeclNeutralConversion |].
+      + rewrite <- (wk_up_ren_on _ _ ρ (tSigW gr A B) C).
+        change (tSigW gr A⟨ρ⟩ B⟨upRen_term_term ρ⟩) with (tSigW gr A B)⟨ρ⟩.
+        eapply typing_wk; tea.
+      + rewrite <- prodRecMotive_ren.
+        change (upRen_term_term (upRen_term_term ρ)) with (wk_up B (wk_up A ρ) :> nat -> nat).
+        change (upRen_term_term ρ) with (wk_up A ρ :> nat -> nat).
+        eapply typing_wk; tea.
+      + now bsimpl.
+      + cbn; f_equal; now bsimpl.
+
     - econstructor ; eauto.
       now eapply typing_wk.
 
@@ -89,6 +109,11 @@ Section NeuConvProperties.
     - now econstructor.
     - boundary.
     - boundary.
+    - assert [|- Γ,, A,, B] by boundary.
+      assert [|- Γ,, A] by boundary.
+      boundary.
+    - assert [|- Γ,, A,, B] by boundary.
+      boundary.
   Qed.
 
   Lemma boundary_neu_conv_l Γ A m n :
@@ -140,6 +165,10 @@ Section NeuConvProperties.
           [Γ |- A ≅ A'], [Γ |- x ≅ x' : A], [Γ,, A,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) |- P ≅ P'],
           [Γ |- hr ≅ hr' : P[tRefl A x .: x..]], [Γ |- y ≅ y' : A], [Γ |- e ~ e' : tId A x y]
           & [Γ |- P[e .: y..] ≅ T]]
+      | tProdRec r gr C n u => ∑ A B C' n' u',
+        [× t' = tProdRec r gr C' n' u',
+          [Γ,, tSigW gr A B |- C ≅ C'], [Γ |- n ~ n' : tSigW gr A B],
+          [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] & [Γ |- C[n..] ≅ T]]
       | _ => False
     end.
 
@@ -178,6 +207,9 @@ Section NeuConvProperties.
         now bsimpl.
       + boundary.
       + boundary.
+    - econstructor.
+      eapply typing_subst1.
+      all: eauto using conv_neu_sound with boundary.
     - destruct n ; cbn in * ; eauto.
       all: prod_hyp_splitter ; subst.
       all: repeat esplit ; eauto.
@@ -306,6 +338,16 @@ Section NeuConvProperties.
         eapply convtm_meta_conv ; eauto using conv_neu_sound.
         now bsimpl.
 
+    - assert [|- Γ,, A,, B] by boundary.
+      assert [Γ,, A |- B] by boundary.
+      assert [|- Γ,, A] by boundary.
+      assert [Γ |- A] by boundary.
+      eapply neuConvConv.
+      1: eapply neuConvProdRec; [now eapply TypeSym| eassumption |].
+      + eapply TermConv; refold; [now eapply TermSym|].
+        now eapply prodRecMotive_conv.
+      + eapply TypeSym, typing_subst1; eauto using conv_neu_sound.
+
     - econstructor ; eauto.
 
   Qed.
@@ -359,6 +401,11 @@ Section NeuConvProperties.
       1: now eapply conv_neu_sound.
       all: now bsimpl.
 
+    - eapply termGen' in Hty as [? [(?&?&[->])]] ; refold.
+      eapply TypeTrans ; tea.
+      eapply typing_subst1 ; tea.
+      now eapply conv_neu_sound.
+
     - eapply TypeTrans ; refold ; eauto.
       now eapply TypeSym.
 
@@ -387,7 +434,7 @@ Section NeuConvProperties.
   Proof.
     intros H H'.
     induction H in n3, H' |- *.
-    1-7: eapply neuConvGen in H' ; cbn in * ; refold ; prod_hyp_splitter ; subst.
+    1-8: eapply neuConvGen in H' ; cbn in * ; refold ; prod_hyp_splitter ; subst.
     - now econstructor.
     - eapply conv_neu_typing in H.
       2: clear H ; eauto using conv_neu_sound with boundary.
@@ -459,6 +506,33 @@ Section NeuConvProperties.
         econstructor ; tea.
         eapply TypeSym.
         now econstructor.
+    - match goal with
+      | hC : [Γ,, tSigW gr ?A' ?B' |- C' ≅ _], hn : [Γ |- n' ~ _ : tSigW gr ?A' ?B'],
+        hu : [Γ,, ?A',, ?B' |- u' ≅ _ : _] |- _ =>
+        rename hC into hC2; rename hn into hn2; rename hu into hu2;
+        assert (hΣ : [Γ |- tSigW gr A B ≅ tSigW gr A' B'])
+          by (eapply conv_neu_typing; [exact H| now eapply boundary_neu_conv_l]);
+        assert [|- Γ,, A',, B'] by boundary;
+        assert [|- Γ,, A'] by boundary;
+        assert [Γ |- A'] by boundary;
+        assert [Γ,, A' |- B'] by boundary
+      end.
+      assert [|- Γ,, A,, B] by boundary.
+      assert [|- Γ,, A] by boundary.
+      assert [Γ |- A] by boundary.
+      assert [Γ,, A |- B] by boundary.
+      assert [|- Γ] by boundary.
+      destruct (sigW_ty_inj _ _ _ _ _ hΣ) as [eA eB].
+      eapply neuConvProdRec.
+      + eapply TypeTrans; [exact c|].
+        eapply stability1; tea.
+      + eapply IHDeclNeutralConversion.
+        eapply neuConvConv; [exact hn2| now eapply TypeSym].
+      + eapply TermTrans; [exact c0|].
+        eapply TermConv; refold.
+        1: eapply stability; [exact hu2|].
+        1: econstructor; [econstructor; [now eapply ctx_refl| exact eA]| exact eB].
+        eapply TypeSym, prodRecMotive_conv_annot; tea.
     - econstructor ; eauto.
       eapply IHDeclNeutralConversion.
       econstructor ; eauto.
