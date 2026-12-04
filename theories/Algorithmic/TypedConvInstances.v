@@ -68,6 +68,15 @@ Module AlgorithmicConvProperties.
       + econstructor.
         1,2: now reflexivity.
         now econstructor.
+    - intros_bn.
+      + now econstructor.
+      + econstructor ; tea.
+        eapply stability ; tea.
+        econstructor.
+        * now eapply ctx_refl.
+        * symmetry.
+          now eapply algo_conv_sound in bun_conv_ty0.
+      + now do 2 econstructor.
 Qed.
 
   #[export, refine] Instance ConvTermAlgProperties
@@ -180,6 +189,27 @@ Qed.
         1: econstructor; tea; now econstructor.
         symmetry; econstructor; tea.
       + econstructor; try reflexivity.
+        now econstructor.
+    - intros_bn.
+      + now constructor.
+      + constructor ; tea.
+        eapply stability ; tea.
+        econstructor.
+        1: now apply ctx_refl.
+        eapply algo_conv_sound in bun_conv_tm0 ; tea.
+        symmetry.
+        now constructor.
+      + now do 2 econstructor.
+    - intros * ???? convΣ.
+      pose proof convΣ as ?%bn_conv_sound.
+      revert convΣ; intros_bn.
+      + econstructor.
+        all: first [now eapply algo_typing_sound | now eapply inf_conv_decl].
+      + eapply wfTermConv.
+        1: econstructor ; first [now eapply algo_typing_sound | now eapply inf_conv_decl].
+        now eapply TypeSym.
+      + econstructor.
+        1-3: reflexivity.
         now econstructor.
   Qed.
 
@@ -369,6 +399,47 @@ Qed.
       cbn; rewrite 2!wk1_ren_on, 2!shift_one_eq.
       apply algo_conv_sound, conv_neu_sound in conve ; tea.
       econstructor; [boundary|]; tea.
+  - intros * tyA tyB convC [] convu.
+    pose proof convC as hC%bn_conv_sound.
+    pose proof convu as hu%bn_conv_sound.
+    assert [Γ |-[de] A] by (destruct tyA; now eapply algo_typing_sound).
+    assert [Γ,, A |-[de] B] by (destruct tyB; now eapply algo_typing_sound).
+    assert [Γ |-[de] tSigW gr A B] by now constructor.
+    eapply algo_conv_sound in bun_conv_ne_conv as hnn ; tea.
+    assert [Γ |-[de] n ~ n' : tSigW gr A B] as hnnΣ by now econstructor.
+    assert [Γ |-[de] n ≅ n' : tSigW gr A B] as hnnc by now eapply conv_neu_sound.
+    assert [Γ,, tSigW gr A B |-[de] C] by boundary.
+    assert [Γ,, tSigW gr A B |-[de] C'] by boundary.
+    assert [Γ,, A,, B |-[de] u : prodRecMotive gr A B C] by boundary.
+    assert [Γ,, A,, B |-[de] u' : prodRecMotive gr A B C] by boundary.
+    assert [Γ |-[de] n : tSigW gr A B] by boundary.
+    assert [Γ |-[de] n' : tSigW gr A B] by boundary.
+    pose proof bun_conv_ne_conv_conv as [A1 [B1 [redT eA eB]]]%red_compl_sigW_r.
+    assert [Γ |-[de] A1] by boundary.
+    assert [Γ,, A1 |-[de] B1] by boundary.
+    assert [|-[de] Γ,, A1 ≅ Γ,, A] by (eapply conv_ccons; [eapply ctx_refl; boundary|tea]).
+    assert [|-[de] Γ,, A1,, B1 ≅ Γ,, A,, B] by (eapply conv_ccons; tea).
+    assert [Γ |-[de] tSigW gr A1 B1 ≅ tSigW gr A B] by (constructor; tea).
+    assert [|-[de] Γ,, tSigW gr A1 B1 ≅ Γ,, tSigW gr A B] by (eapply conv_ccons; [eapply ctx_refl; boundary|tea]).
+    econstructor; tea.
+    + eexists; eapply (wfTermProdRec (A := A) (B := B)); tea.
+    + eexists; eapply (wfTermProdRec (A := A) (B := B)); tea.
+      eapply wfTermConv; tea.
+      now eapply prodRecMotive_conv.
+    + eapply (neuProdRecCong (A := A1) (B := B1)).
+      * econstructor; tea.
+        2: constructor.
+        now eapply redty_red.
+      * eapply (fst bundled_conv_conv); tea.
+      * eapply algo_conv_conv.
+        -- destruct convu; eassumption.
+        -- eassumption.
+        -- eapply TypeSym, prodRecMotive_conv_annot; tea.
+           eapply TypeRefl, stability; tea.
+        -- eassumption.
+        -- eassumption.
+    + eapply TypeRefl.
+      now eapply typing_subst1.
   Qed.
 
 End AlgorithmicConvProperties.
@@ -395,6 +466,9 @@ Module IntermediateTypingProperties.
     TypingProperties (ta := bni) := {}.
   Proof.
     all: unfold_bni.
+    - gen_typing.
+    - gen_typing.
+    - gen_typing.
     - gen_typing.
     - gen_typing.
     - gen_typing.
@@ -461,6 +535,16 @@ Module IntermediateTypingProperties.
         now eapply algo_conv_sound in bun_conv_ty.
       + now do 2 econstructor.
     - intros. gen_typing.
+    - intros * ?  [] [].
+      split ; tea.
+      + now econstructor.
+      + econstructor ; tea.
+        eapply stability ; tea.
+        econstructor.
+        1: now eapply ctx_refl.
+        symmetry.
+        now eapply algo_conv_sound in bun_conv_ty.
+      + now do 2 econstructor.
   Qed.
 
   #[export, refine] Instance ConvTermIntProperties
@@ -532,6 +616,26 @@ Module IntermediateTypingProperties.
       now econstructor.
     - intros; gen_typing.
     - intros. gen_typing.
+    - intros * ? [] [].
+      split ; tea.
+      + now econstructor.
+      + econstructor ; tea.
+        eapply stability ; tea.
+        econstructor.
+        1: now eapply ctx_refl.
+        symmetry.
+        econstructor.
+        now eapply algo_conv_sound in bun_conv_tm.
+      + now do 2 econstructor.
+    - intros * ???? convΣ [] [] ????.
+      pose proof convΣ as ?%bn_conv_sound.
+      split ; tea.
+      + now constructor.
+      + now constructor.
+      + eapply wfTermConv; [now constructor| now eapply TypeSym].
+      + econstructor.
+        1-3: reflexivity.
+        now econstructor.
   Qed.
 
   #[export, refine] Instance ConvNeuIntProperties
@@ -591,6 +695,45 @@ Module IntermediateTypingProperties.
         cbn; rewrite 2!wk1_ren_on, 2!shift_one_eq.
         apply algo_conv_sound,conv_neu_sound in conve ; tea.
         econstructor; [boundary|]; tea.
+    - intros * tyA tyB convC [] convu.
+      pose proof convC as hC%bn_conv_sound.
+      pose proof convu as hu%bn_conv_sound.
+      assert [Γ |-[de] tSigW gr A B] by now constructor.
+      eapply algo_conv_sound in bun_conv_ne_conv as hnn ; tea.
+      assert [Γ |-[de] n ~ n' : tSigW gr A B] as hnnΣ by now econstructor.
+      assert [Γ |-[de] n ≅ n' : tSigW gr A B] as hnnc by now eapply conv_neu_sound.
+      assert [Γ,, tSigW gr A B |-[de] C] by boundary.
+      assert [Γ,, tSigW gr A B |-[de] C'] by boundary.
+      assert [Γ,, A,, B |-[de] u : prodRecMotive gr A B C] by boundary.
+      assert [Γ,, A,, B |-[de] u' : prodRecMotive gr A B C] by boundary.
+      assert [Γ |-[de] n : tSigW gr A B] by boundary.
+      assert [Γ |-[de] n' : tSigW gr A B] by boundary.
+      pose proof bun_conv_ne_conv_conv as [A1 [B1 [redT eA eB]]]%red_compl_sigW_r.
+      assert [Γ |-[de] A1] by boundary.
+      assert [Γ,, A1 |-[de] B1] by boundary.
+      assert [|-[de] Γ,, A1 ≅ Γ,, A] by (eapply conv_ccons; [eapply ctx_refl; boundary|tea]).
+      assert [|-[de] Γ,, A1,, B1 ≅ Γ,, A,, B] by (eapply conv_ccons; tea).
+      assert [Γ |-[de] tSigW gr A1 B1 ≅ tSigW gr A B] by (constructor; tea).
+      assert [|-[de] Γ,, tSigW gr A1 B1 ≅ Γ,, tSigW gr A B] by (eapply conv_ccons; [eapply ctx_refl; boundary|tea]).
+      econstructor; tea.
+      + eexists; eapply (wfTermProdRec (A := A) (B := B)); tea.
+      + eexists; eapply (wfTermProdRec (A := A) (B := B)); tea.
+        eapply wfTermConv; tea.
+        now eapply prodRecMotive_conv.
+      + eapply (neuProdRecCong (A := A1) (B := B1)).
+        * econstructor; tea.
+          2: constructor.
+          now eapply redty_red.
+        * eapply (fst bundled_conv_conv); tea.
+        * eapply algo_conv_conv.
+          -- destruct convu; eassumption.
+          -- eassumption.
+          -- eapply TypeSym, prodRecMotive_conv_annot; tea.
+             eapply TypeRefl, stability; tea.
+          -- eassumption.
+          -- eassumption.
+      + eapply TypeRefl.
+        now eapply typing_subst1.
   Qed.
 
   #[export, refine] Instance RedTermIntProperties
@@ -685,6 +828,17 @@ Module IntermediateTypingProperties.
       econstructor; tea.
       2: now eapply redalg_idElim.
       now econstructor.
+    - intros * ????? convΣ ?????.
+      pose proof convΣ as ?%bn_conv_sound.
+      destruct convΣ.
+      econstructor; tea.
+      2: eapply redalg_one_step; constructor.
+      eapply (wfTermProdRec (A := A) (B := B)); tea.
+      eapply wfTermConv; [now econstructor| now eapply TypeSym].
+    - intros * ??? [] ?.
+      econstructor; tea.
+      2: now eapply redalg_prodRec.
+      now eapply (wfTermProdRec (A := A) (B := B)).
     - intros * [] [].
       econstructor ; tea.
       econstructor ; tea.
