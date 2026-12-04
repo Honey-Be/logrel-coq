@@ -115,6 +115,10 @@ theories/Execution.v
 theories/Decidability.v
 
 theories/Graded/Modality.v
+theories/Graded/Five.v
+theories/Graded/IntExt.v
+theories/Graded/IntRT.v
+theories/Graded/Frac.v
 theories/Graded/Usage.v
 theories/Graded/UsageSR.v
 theories/Graded/Target.v
@@ -126,3 +130,6 @@ theories/Graded/Count.v
 theories/Graded/CountRel.v
 theories/Graded/CountTotal.v
 theories/Graded/CountFund.v
+theories/Graded/CountInst.v
+theories/Graded/CountRT.v
+theories/Graded/CountExamples.v
