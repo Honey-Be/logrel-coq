@@ -1,3 +1,29 @@
+Graded fork (branch `graded`)
+=============================
+
+This branch adds grades to the syntax, as data, for the CIC/graded type theory project
+(see `REDESIGN.md` in the project's `cic-briefing/grade-rocq/` folder). Stage R1 of that plan:
+
+- `grade := nat`. `tProd g A B`, `tLambda g A t`, `tApp g f a`, `tSig g A B`, `tPair g A B a b` and
+  `tNatElim gp gq P hz hs n` carry grades. `elimSuccHypTy gp gq P` is `Π^gp ℕ. P →^gq P[S x]`, so the two
+  grades of the eliminator are the grades of the successor case's binders.
+- Typing uses grades only as data: every rule uses the same grade on both sides, and constructor
+  conversions (`Π^p A B ≅ Π^q A' B'`, `λ`, application, `Σ`, pairs, `natrec`) need equal grades. Untyped
+  reduction ignores grades.
+- The logical relation carries the grade (field `grd` of the Π/Σ packs). Injectivity of type
+  constructors gives grade equality (`prod_ty_inj_grade`, `sig_ty_inj_grade`, `prod_tm_inj_grade`,
+  `sig_tm_inj_grade`), and canonical forms carry their type's grade (`lam_ty_grade`, `pair_ty_grade`,
+  `lam_conv_grade`, `pair_conv_grade`).
+- The algorithms (typed and untyped conversion, bidirectional typing) compare grades with
+  `grade_eqb` (`Checkers/Functions.v`). Soundness, negative soundness, completeness and termination of
+  the checkers are proved again; `Decidability.check` is "Closed under the global context".
+- `Execution.v` has examples: a pair, `natrec`, a large elimination, and rejection of grade mismatches
+  (in a λ, in an application, and in conversion of Π types).
+
+Build: Rocq 9.2.0, with Equations 1.3.2 for Rocq 9.2 (git `80195d4`), smpl (git `36b1446`, tag v9.0) and
+coq-partialfun (git `a75b3bd`) built from source; `coq-partialfun/` is a checkout used by `Makefile.rocq`
+(`-R coq-partialfun/theories PartialFun`). `make -f Makefile.rocq -j3`.
+
 Presentation
 =======
 
