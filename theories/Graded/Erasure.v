@@ -12,9 +12,27 @@
     becomes a target pair (its first component erased when its grade lies in E) and
     [prodrec] becomes [tprodrec], which forces the scrutinee once (stage R2).  Lists
     (stage I4) become target lists; [listrec]'s step [hc] (a function of three arguments)
-    becomes a body with three bound variables, as for [natrec]. *)
+    becomes a body with three bound variables, as for [natrec].  Stage J: propositions,
+    proofs and [absurd A e] (which never reduces) become [terased]. *)
 From LogRel Require Import Utils Syntax.All.
 From LogRel.Graded Require Import Modality Target.
+
+(** Terms without [absurd] (stage J).  The fundamental lemmas of erasure and counting
+    need the context to be consistent only for terms that contain [absurd]. *)
+Fixpoint absurd_free (t : term) : Prop :=
+  match t with
+  | tRel _ | tSort _ | tNat | tZero | tEmpty | tProp => True
+  | tSucc a | tFst _ a | tSnd _ a | tList a | tNil a | tPrf a => absurd_free a
+  | tProd _ a b | tLambda _ a b | tApp _ a b | tEmptyElim a b | tSig _ a b | tRefl a b
+  | tSigW _ a b | tPall a b | tPlam a b | tPapp a b => absurd_free a /\ absurd_free b
+  | tId a b c | tCons a b c | tProdRec _ _ a b c => absurd_free a /\ absurd_free b /\ absurd_free c
+  | tNatElim _ _ a b c d | tPair _ a b c d | tPairW _ a b c d =>
+      absurd_free a /\ absurd_free b /\ absurd_free c /\ absurd_free d
+  | tListElim _ _ _ a b c d e => absurd_free a /\ absurd_free b /\ absurd_free c /\ absurd_free d /\ absurd_free e
+  | tIdElim a b c d e f =>
+      absurd_free a /\ absurd_free b /\ absurd_free c /\ absurd_free d /\ absurd_free e /\ absurd_free f
+  | tPAbsurd _ _ => False
+  end.
 
 Section Erasure.
   Variable R : Modality.
@@ -49,6 +67,7 @@ Section Erasure.
     | tListElim gp gq gr _ _ hn hc l => tlistrec (ext hn) (listrec_body gp gq gr (ext hc)) (ext l)
     | tSort _ | tProd _ _ _ | tNat | tEmpty | tEmptyElim _ _ | tSig _ _ _
     | tId _ _ _ | tSigW _ _ _ | tList _ => terased
+    | tProp | tPrf _ | tPall _ _ | tPlam _ _ | tPapp _ _ | tPAbsurd _ _ => terased
     end.
 
   Lemma tren_arg xi p w : tren xi (arg p w) = arg p (tren xi w).

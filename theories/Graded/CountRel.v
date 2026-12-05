@@ -21,6 +21,8 @@
     - [List A] (stage I4): both sides evaluate to lists of the same length ([ListC]); at
       each [cons] the budget pays for the trace that reached it, for the head (in full:
       [cons] uses its head once) and for the tail.
+    - [Prop] and [Prf P] (stage J): everything is related at every budget; propositions
+      and proofs are erased and never evaluated.
 
     Properties as for the erasure relation; closure under expansion of the target now
     costs the trace of the expansion ([crel_back]), and [crel_sub] weakens a budget. *)
@@ -105,7 +107,9 @@ Section CRel.
       (forall a, [Δ |-[de] a : A] -> exists PB, PF a PB) ->
       (forall a PB, [Δ |-[de] a : A] -> PF a PB -> CInterpExt hasU IU B[a..] PB) ->
       CInterpExt hasU IU (tSigW p A B) (SigWC p PA PF)
-  | CI_list A PA : CInterpExt hasU IU A PA -> CInterpExt hasU IU (tList A) (ListC PA).
+  | CI_list A PA : CInterpExt hasU IU A PA -> CInterpExt hasU IU (tList A) (ListC PA)
+  | CI_prop : CInterpExt hasU IU tProp (fun _ _ _ => True)
+  | CI_prf P : CInterpExt hasU IU (tPrf P) (fun _ _ _ => True).
 
   Definition CInterp0 : term -> CRel -> Prop := CInterpExt false (fun _ => False).
   Definition CIU1 : term -> Prop := fun A => exists P, CInterp0 A P.
@@ -215,6 +219,24 @@ Section CRel.
     - tauto.
     - subst. nored.
     - intros. rewrite <- H0. now apply IHCInterpExt.
+  Qed.
+
+  Lemma cinterp_prop_inv P : I tProp P -> forall t v g, P t v g <-> True.
+  Proof.
+    intros H. remember tProp as T eqn:E. induction H; try discriminate.
+    - subst; match goal with Hw : whne _ |- _ => inversion Hw end.
+    - subst. nored.
+    - intros. rewrite <- H0. now apply IHCInterpExt.
+    - tauto.
+  Qed.
+
+  Lemma cinterp_prf_inv Q P : I (tPrf Q) P -> forall t v g, P t v g <-> True.
+  Proof.
+    intros H. remember (tPrf Q) as T eqn:E. induction H; try discriminate.
+    - subst; match goal with Hw : whne _ |- _ => inversion Hw end.
+    - subst. nored.
+    - intros. rewrite <- H0. now apply IHCInterpExt.
+    - tauto.
   Qed.
 
   Lemma cinterp_ne_inv A P : whne A -> I A P -> forall t v g, P t v g <-> True.
@@ -341,6 +363,8 @@ Section CRel.
       rewrite HQ. split; eapply listc_mono; try eassumption; intros h w g' Hh.
       + apply (IHCInterpExt PA' HA' h w g' Hh).
       + apply (IHCInterpExt PA' HA' h w g' Hh).
+    - now rewrite (cinterp_prop_inv _ HQ).
+    - now rewrite (cinterp_prf_inv _ _ HQ).
   Qed.
 
   (** *** Invariance under type conversion *)
@@ -396,6 +420,10 @@ Section CRel.
     - apply red_compl_list_l in HC as (A' & [HrC HA']).
       eapply cinterp_reds; [eapply redty_red; eassumption|].
       constructor. now eapply IHCInterpExt.
+    - apply red_compl_prop_l, redty_red in HC. eapply cinterp_reds; [eassumption|].
+      now constructor.
+    - apply red_compl_prf_l in HC as (P' & HrC & _).
+      eapply cinterp_reds; [eapply redty_red; eassumption|]. now constructor.
   Qed.
 
   Corollary cinterp_conv_det A B P Q : I A P -> I B Q -> [Δ |-[de] A ≅ B] ->
@@ -476,6 +504,8 @@ Section CRel.
       exists g'', A', B', a, b, va, vb, tr, ga, gb, PB. split; [|exact Hrest].
       constructor. etransitivity; eassumption.
     - eapply listc_exp; eassumption.
+    - exact Hv.
+    - exact Hv.
   Qed.
 
   End Props.

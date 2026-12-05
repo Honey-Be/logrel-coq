@@ -11,7 +11,11 @@
     every label [x].  The proof follows [ErasureFund.v]; the budget arithmetic is that of
     the earlier [Count.v].  Strong pairs use G4's meet rule, so the law [HM] of the earlier
     [DTTCount.v] is not needed: [snd] pays with the second summand of the meet, [fst]
-    (with [p ≤ 1]) with the first. *)
+    (with [p ≤ 1]) with the first.
+
+    Stage J: propositions and proofs are related at every budget; [absurd] is ruled out by
+    the consistency of [Δ] (as in [ErasureFund.v]), so [count_sound] assumes
+    [Consistent ε] (stage J7) unless the program and the closing terms have no [absurd]. *)
 From Stdlib Require Import Arith List Lia.
 From LogRel Require Import Utils Syntax.All DeclarativeTyping GenericTyping.
 From LogRel.TypingProperties Require Import PropertiesDefinition DeclarativeProperties
@@ -397,12 +401,22 @@ Section CFund.
   Qed.
 
   (** ** The fundamental lemma *)
+  (** The premise [Consistent Δ \/ absurd_free t] passes to the subterms. *)
+  Ltac af_ihs Hc :=
+    repeat match goal with
+    | IH : Consistent Δ \/ absurd_free ?s -> _ |- _ =>
+        let H := fresh "Haf" in
+        assert (H : Consistent Δ \/ absurd_free s)
+          by (destruct Hc as [Hc'|Hc']; [now left|right; cbn in Hc'; tauto]);
+        specialize (IH H); clear H
+    end.
+
   (** The grades [prodrec] may carry ([prA]) must charge the scrutinee enough ([PRgood]). *)
   Theorem cfundamental (prA : grade -> Prop)
     (HPR : forall r, prA r -> inE R (decode r) = false -> PRgood (decode r)) Γ t A :
-    [Γ |-[de] t : A] -> forall γ, usage prA γ t -> CValid Γ γ t A.
+    [Γ |-[de] t : A] -> Consistent Δ \/ absurd_free t -> forall γ, usage prA γ t -> CValid Γ γ t A.
   Proof.
-    induction 1; intros γ Hu σ s gs Hσ Hg PP HP.
+    induction 1; intros HcA; af_ihs HcA; intros γ Hu σ s gs Hσ Hg PP HP.
     - (* var *)
       apply gen_var in Hu. cbn.
       assert (Hn : inE R (γ n) = false).
@@ -715,6 +729,17 @@ Section CFund.
         * eapply cgood_mono; [|exact Hg]. intros z Hz.
           eapply nE_le; [apply Hle|]. apply nE_add_r. eapply nE_le; [apply Hcd|]. now apply nE_add_l.
         * rewrite elimConsHypTy_subst. exact HPH.
+    - (* Prf code *)
+      apply C_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* ∀ (a proposition) *)
+      cbn in HP. eapply cinterp_prop_inv in HP. now apply HP.
+    - (* proof λ *)
+      cbn in HP. eapply cinterp_prf_inv in HP. now apply HP.
+    - (* proof application *)
+      cbn in HP. eapply cinterp_prf_inv in HP. now apply HP.
+    - (* absurd: [e[σ]] would be a proof of [⊥] in the consistent [Δ] *)
+      destruct HcA as [consΔ|[]]. exfalso. apply (consΔ e[σ]).
+      eapply tm_subst_eq'; [eassumption|exact Hσ|reflexivity].
     - (* conversion *)
       eapply IHTypingDecl; [exact Hu|exact Hσ|exact Hg|].
       eapply C_conv; [exact HP|]. eapply TypeSym.
@@ -752,14 +777,15 @@ Section CFund.
   (** Quantitative soundness over [Δ], with labels for the variables of [Γ]. *)
   Lemma count_sound_gen (prA : grade -> Prop)
     (HPR : forall r, prA r -> inE R (decode r) = false -> PRgood (decode r))
-    Γ γ t σ : [Γ |-[de] t : tNat] -> usage prA γ t -> [Δ |-[de]s σ : Γ] ->
+    Γ γ t σ : [Γ |-[de] t : tNat] -> Consistent Δ \/ absurd_free t ->
+    usage prA γ t -> [Δ |-[de]s σ : Γ] ->
     CGood Γ γ σ tvar (fun y => @unitv R y) ->
     exists k tr, sevaln t[σ] k /\ cevaln ρ (ext t) k tr /\
       forall x, x < length Γ -> ub (γ x) (emb1 (cnt tr x)).
   Proof.
-    intros Ht Hu Hσ Hg.
+    intros Ht HcA Hu Hσ Hg.
     destruct (C_total tNat) as [P HP]; [now constructor|].
-    pose proof (cfundamental prA HPR Γ t tNat Ht γ Hu σ tvar _ Hσ Hg P HP) as H.
+    pose proof (cfundamental prA HPR Γ t tNat Ht HcA γ Hu σ tvar _ Hσ Hg P HP) as H.
     rewrite tsubst_tvar in H. cbn in HP.
     apply (cinterp_nat_inv R decode Δ ρ true _ _ HP) in H.
     destruct (natc_eval _ _ _ H) as (k & tr & Hs & Hc & Hb).
@@ -784,19 +810,23 @@ Section CountSound.
       to an element of [E]: [γ x ≤ cnt tr x + e] with [e ∈ E].  Read with an interval
       instance this gives lower and upper bounds (stage R5c). *)
   Theorem count_sound Γ γ t σ :
+    Consistent ε \/ (absurd_free t /\ forall x, x < length Γ -> absurd_free (σ x)) ->
     [Γ |-[de] t : tNat] -> usage R decode prA γ t -> [ε |-[de]s σ : Γ] ->
     (forall x, exists δ, usage R decode prA δ (σ x)) ->
     exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext R decode (σ x)) (ext R decode t) k tr /\
       forall x, x < length Γ -> ub (γ x) (emb1 (cnt tr x)).
   Proof.
-    intros Ht Hu Hσ Hus.
-    eapply (count_sound_gen R CL decode ε wfc_nil _ prA HPR); [exact Ht|exact Hu|exact Hσ|].
+    intros Hε Ht Hu Hσ Hus.
+    eapply (count_sound_gen R CL decode ε wfc_nil _ prA HPR); [exact Ht| |exact Hu|exact Hσ|].
+    { destruct Hε as [Hε|[Hε _]]; [now left|now right]. }
     apply (cgood_labels R CL decode ε); [exact Hσ|].
     intros x A P Hin _ HP.
     destruct (Hus x) as [δ Hδ].
     pose proof (well_subst_in_ctx _ _ _ _ Hin _ Hσ) as Hx.
+    assert (Hx' : Consistent ε \/ absurd_free (σ x)).
+    { destruct Hε as [Hε|[_ Hε]]; [now left|right]. apply Hε. eapply in_ctx_lt; exact Hin. }
     pose proof (cfundamental R CL decode ε wfc_nil (fun x => ext R decode (σ x)) prA HPR
-      ε (σ x) A[σ] Hx δ Hδ tRel tvar (fun _ _ => zero R)) as H.
+      ε (σ x) A[σ] Hx Hx' δ Hδ tRel tvar (fun _ _ => zero R)) as H.
     assert (E1 : (σ x)[tRel] = σ x) by (now asimpl).
     assert (E2 : A[σ][tRel] = A[σ]) by (now asimpl).
     specialize (H ltac:(constructor) ltac:(intros ? ? Hin'; inversion Hin') P).

@@ -28,6 +28,13 @@
       [nil | cons] ([k = 0 :: [1]]): [χ ≤ γ_nil], [χ ≤ γ_cons + r·χ], [x ≤ 1], [x ≤ p],
       [x ≤ q + r·x].  The rule takes any solution; the greatest one (an operator of
       [NrGen.v]) is the most precise, and subsumption reaches every other;
+    - stage J (impredicative [Prop]): [Prop] has usage 0, [Prf P] the usage of [P],
+      [∀x:A. B] the usages of [A] and [B] (as [Π]); proofs ([λ] and application of proofs)
+      and [absurd A e] (the elimination of a proof [e] of [⊥]) have usage 0, so [e] is
+      never charged.  Erasure soundness for an open term that contains [absurd] then needs
+      a consistent context ([ErasureFund.erasure_sound_open], and
+      [erasure_open_needs_consistency] for the counterexample), as in G4 when [emptyrec] at
+      grade 0 is allowed; a term without [absurd] needs nothing;
     - type annotations ([λ]'s domain, [pair]'s types, motives) are not counted;
     - subsumption: a usage may be replaced by a smaller one.
 
@@ -154,7 +161,15 @@ Section Usage.
   | u_cons g d A hd tl : usage g hd -> usage d tl -> usage (vadd g d) (tCons A hd tl)
   | u_listelim gp gq gr g d e c x A P hn hc l :
       usage g hn -> usage d hc -> usage e l -> LXSol gp gq gr x -> LChiSol gr g d c ->
-      usage (vadd (vmul x e) c) (tListElim gp gq gr A P hn hc l).
+      usage (vadd (vmul x e) c) (tListElim gp gq gr A P hn hc l)
+  (** Stage J: [Prop] is a constant; [Prf P] and [∀x:A. B] are formers (as [List] and
+      [Π]); proofs, and the absurd elimination of a proof of [⊥], have usage 0. *)
+  | u_prop : usage vzero tProp
+  | u_prf c P : usage c P -> usage c (tPrf P)
+  | u_pall d e A B : usage d A -> usage e B -> usage (vadd d (vtl e)) (tPall A B)
+  | u_plam A t : usage vzero (tPlam A t)
+  | u_papp f a : usage vzero (tPapp f a)
+  | u_pabsurd A e : usage vzero (tPAbsurd A e).
 
   Lemma usage_eq g d t : usage g t -> (forall x, d x = g x) -> usage d t.
   Proof. intros H E. eapply u_sub; [exact H|]. intros x; rewrite E; apply le_refl. Qed.
@@ -397,6 +412,14 @@ Section Usage.
         * destruct (ι z); [apply Hc1|apply le_refl].
         * destruct (ι z); [apply Hc2|]. rewrite mul_0_r, add_0_l. apply le_refl.
       + intros z; push_case ι z.
+    - eapply usage_eq; [apply u_prop|]. intros z; push_case ι z.
+    - now apply u_prf, (IHusage ρ ι Hρ).
+    - eapply usage_eq; [apply u_pall; [apply (IHusage1 ρ ι Hρ)|apply (IHusage2 _ _ (RenInv_up _ _ Hρ))]|].
+      intros y. unfold push, vadd, vtl; cbn.
+      destruct (ι y); cbn; [reflexivity|]. now rewrite add_0_l.
+    - eapply usage_eq; [apply u_plam|]. intros z; push_case ι z.
+    - eapply usage_eq; [apply u_papp|]. intros z; push_case ι z.
+    - eapply usage_eq; [apply u_pabsurd|]. intros z; push_case ι z.
   Qed.
 
   (** Shifting by [k]: the usage vector is shifted, the first [k] variables unused. *)
@@ -587,6 +610,14 @@ Section Usage.
         * intros z. eapply le_trans; [apply (tgt_mono _ _ _ _ Hc2)|].
           rewrite tgt_add. unfold vadd. rewrite tgt_mul. apply le_refl.
       + intros y. rewrite tgt_add. unfold vadd. now rewrite tgt_mul.
+    - eapply usage_eq; [apply u_prop|]. intros y; apply tgt_zero.
+    - now apply u_prf, (IHusage kk aa dd Ha).
+    - rewrite (ext_term _ _ (up_sk kk aa)).
+      eapply usage_eq; [apply u_pall; [apply (IHusage1 kk aa dd Ha)|apply (IHusage2 (S kk) aa dd Ha)]|].
+      intros y. rewrite tgt_add. unfold vadd. now rewrite tgt_vtl.
+    - eapply usage_eq; [apply u_plam|]. intros y; apply tgt_zero.
+    - eapply usage_eq; [apply u_papp|]. intros y; apply tgt_zero.
+    - eapply usage_eq; [apply u_pabsurd|]. intros y; apply tgt_zero.
   Qed.
 
   (** The case used by β: [t[a..]] for [t] of usage [p, γ] and [a] of usage [δ]. *)

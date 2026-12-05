@@ -18,6 +18,9 @@
     - [List A] (stage I4): both sides evaluate to lists of the same length ([RList]):
       [nil] to [tlnil], and [cons h tl] to [tlcons vh vtl] with [h] related to [vh] at [A]
       and [tl] to [vtl] at [List A].
+    - [Prop] and [Prf P] (stage J): everything is related; propositions and proofs are
+      erased, and no eliminator looks at them ([absurd] is handled by the consistency of
+      [Δ] in the fundamental lemma).
 
     Properties: determinism ([interp_det], on well-typed terms), invariance under type
     conversion ([interp_conv]), closure under expansion of the source ([interp_exp]) and
@@ -130,7 +133,9 @@ Section Rel.
       (forall a, [Δ |-[de] a : A] -> exists PB, PF a PB) ->
       (forall a PB, [Δ |-[de] a : A] -> PF a PB -> InterpExt hasU IU B[a..] PB) ->
       InterpExt hasU IU (tSigW p A B) (SigWRel p PA PF)
-  | I_list A PA : InterpExt hasU IU A PA -> InterpExt hasU IU (tList A) (RList PA).
+  | I_list A PA : InterpExt hasU IU A PA -> InterpExt hasU IU (tList A) (RList PA)
+  | I_prop : InterpExt hasU IU tProp (fun _ _ => True)
+  | I_prf P : InterpExt hasU IU (tPrf P) (fun _ _ => True).
 
   Definition Interp0 : term -> Rel -> Prop := InterpExt false (fun _ => False).
   Definition IU1 : term -> Prop := fun A => exists P, Interp0 A P.
@@ -232,6 +237,24 @@ Section Rel.
     - tauto.
     - subst. nored.
     - intros. rewrite <- H0. now apply IHInterpExt.
+  Qed.
+
+  Lemma interp_prop_inv P : I tProp P -> forall t v, P t v <-> True.
+  Proof.
+    intros H. remember tProp as T eqn:E. induction H; try discriminate.
+    - subst; match goal with Hw : whne _ |- _ => inversion Hw end.
+    - subst. nored.
+    - intros. rewrite <- H0. now apply IHInterpExt.
+    - tauto.
+  Qed.
+
+  Lemma interp_prf_inv Q P : I (tPrf Q) P -> forall t v, P t v <-> True.
+  Proof.
+    intros H. remember (tPrf Q) as T eqn:E. induction H; try discriminate.
+    - subst; match goal with Hw : whne _ |- _ => inversion Hw end.
+    - subst. nored.
+    - intros. rewrite <- H0. now apply IHInterpExt.
+    - tauto.
   Qed.
 
   Lemma interp_ne_inv A P : whne A -> I A P -> forall t v, P t v <-> True.
@@ -364,6 +387,8 @@ Section Rel.
       rewrite HQ. split; eapply rlist_mono; try eassumption; intros h w Hh.
       + apply (IHInterpExt PA' HA' h w Hh).
       + apply (IHInterpExt PA' HA' h w Hh).
+    - now rewrite (interp_prop_inv _ HQ).
+    - now rewrite (interp_prf_inv _ _ HQ).
   Qed.
 
   (** *** Invariance under type conversion *)
@@ -419,6 +444,10 @@ Section Rel.
     - apply red_compl_list_l in HC as (A' & [HrC HA']).
       eapply interp_reds; [eapply redty_red; eassumption|].
       constructor. now eapply IHInterpExt.
+    - apply red_compl_prop_l, redty_red in HC. eapply interp_reds; [eassumption|].
+      now constructor.
+    - apply red_compl_prf_l in HC as (P' & HrC & _).
+      eapply interp_reds; [eapply redty_red; eassumption|]. now constructor.
   Qed.
 
   Corollary interp_conv_det A B P Q : I A P -> I B Q -> [Δ |-[de] A ≅ B] ->
@@ -487,6 +516,8 @@ Section Rel.
       exists g', A', B', a, b, va, vb, PB. split; [|exact Hrest].
       constructor. etransitivity; eassumption.
     - eapply rlist_exp; eassumption.
+    - exact Hv.
+    - exact Hv.
   Qed.
 
   End Props.

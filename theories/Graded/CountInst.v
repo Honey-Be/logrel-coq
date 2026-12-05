@@ -32,13 +32,14 @@ Section Read.
   Theorem count_sound_read (Q : M R -> nat -> Prop)
     (HQ : forall g c e, inE R e = true -> le R g (add R (emb1 c) e) -> Q g c)
     Γ γ t σ :
+    Consistent ε \/ (absurd_free t /\ forall x, x < length Γ -> absurd_free (σ x)) ->
     [Γ |-[de] t : tNat] -> usage R decode prA γ t -> [ε |-[de]s σ : Γ] ->
     (forall x, exists δ, usage R decode prA δ (σ x)) ->
     exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext R decode (σ x)) (ext R decode t) k tr /\
       forall x, x < length Γ -> Q (γ x) (cnt tr x).
   Proof.
-    intros Ht Hu Hσ Hus.
-    destruct (count_sound R CL decode prA HPR Γ γ t σ Ht Hu Hσ Hus) as (k & tr & Hs & Hc & Hb).
+    intros Hε Ht Hu Hσ Hus.
+    destruct (count_sound R CL decode prA HPR Γ γ t σ Hε Ht Hu Hσ Hus) as (k & tr & Hs & Hc & Hb).
     exists k, tr. split; [exact Hs|split; [exact Hc|]].
     intros x Hx. destruct (Hb x Hx) as (e & He & Hle). eapply HQ; eassumption.
   Qed.
@@ -96,6 +97,7 @@ Qed.
 (** In a program of type ℕ, a variable whose grade is in E (0, ε, π) is never forced, and
     a variable of grade 1 at most once. *)
 Theorem count_sound_five decode Γ γ t σ :
+  Consistent ε \/ (absurd_free t /\ forall x, x < length Γ -> absurd_free (σ x)) ->
   [Γ |-[de] t : tNat] -> usage Five decode (fun _ => True) γ t -> [ε |-[de]s σ : Γ] ->
   (forall x, exists δ, usage Five decode (fun _ => True) δ (σ x)) ->
   exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext Five decode (σ x)) (ext Five decode t) k tr /\
@@ -187,6 +189,7 @@ Lemma runtime_2_is_1_plus_ghost_1 :
 Proof. apply GN_ext. reflexivity. Qed.
 
 Theorem count_sound_int decode Γ γ t σ :
+  Consistent ε \/ (absurd_free t /\ forall x, x < length Γ -> absurd_free (σ x)) ->
   [Γ |-[de] t : tNat] -> usage IntMod decode (fun _ => True) γ t -> [ε |-[de]s σ : Γ] ->
   (forall x, exists δ, usage IntMod decode (fun _ => True) δ (σ x)) ->
   exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext IntMod decode (σ x)) (ext IntMod decode t) k tr /\
@@ -266,6 +269,7 @@ Proof.
 Qed.
 
 Theorem count_sound_frac decode Γ γ t σ :
+  Consistent ε \/ (absurd_free t /\ forall x, (x < length Γ)%nat -> absurd_free (σ x)) ->
   [Γ |-[de] t : tNat] -> usage FracMod decode (fun r => PRgood (decode r)) γ t -> [ε |-[de]s σ : Γ] ->
   (forall x, exists δ, usage FracMod decode (fun r => PRgood (decode r)) δ (σ x)) ->
   exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext FracMod decode (σ x)) (ext FracMod decode t) k tr /\

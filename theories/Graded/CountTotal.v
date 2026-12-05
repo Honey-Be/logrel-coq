@@ -99,6 +99,10 @@ Section CTotal.
     - intros LA IHpar ->. destruct LA as [parL parR redL redR eq parRed parPER]. cbn in *.
       destruct (IHpar eq_refl) as [PA HA]. exists (ListC R ρ PA).
       eapply cinterp_reds; [eapply redtywf_red; exact redL|]. now constructor.
+    - intros PA ->. destruct PA as [redL redR]. exists (fun _ _ _ => True).
+      eapply cinterp_reds; [eapply redtywf_red; exact redL|]. now constructor.
+    - intros PA ->. destruct PA as [propL propR redL redR]. exists (fun _ _ _ => True).
+      eapply cinterp_reds; [eapply redtywf_red; exact redL|]. now constructor.
   Qed.
 
   Theorem cinterp1_total A : [Δ |-[de] A] -> exists P, CInterp1 R decode Δ ρ A P.

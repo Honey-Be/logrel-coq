@@ -7,7 +7,15 @@
     Typing and usage are separate judgments; the proof is by induction on typing, and the
     usage of each subterm comes from the generation lemmas of [Usage].  Type annotations
     (λ domains, pair types, motives) have no usage: what the relation needs about them
-    (that the types involved have a relation at all) comes from [interp1_total]. *)
+    (that the types involved have a relation at all) comes from [interp1_total].
+
+    Stage J: propositions and proofs are related to anything.  [absurd A e] never
+    reduces, and its proof [e] has usage 0, so for a term that contains [absurd] the lemma
+    needs the context [Δ] of the substitution to be consistent ([Consistent Δ]: no proof of
+    [⊥] in [Δ]); [e[σ]] would be one.  A term without [absurd] ([absurd_free]) needs
+    nothing, as before stage J.  Closed terms with [absurd] need [Consistent ε] (stage J7,
+    the truth model); open terms a consistent [Γ] ([erasure_open_needs_consistency] shows
+    that the premise is needed). *)
 From Stdlib Require Import Arith.
 From LogRel Require Import Utils Syntax.All DeclarativeTyping GenericTyping.
 From LogRel.TypingProperties Require Import PropertiesDefinition DeclarativeProperties
@@ -41,6 +49,25 @@ Section NE.
   Lemma nE_mul_r p q : inE R (mul R p q) = false -> inE R q = false.
   Proof. intros H. destruct (inE R q) eqn:E; [|reflexivity]. now rewrite (inE_mul_l R p q E) in H. Qed.
 End NE.
+
+(** A context is consistent when it has no proof of [⊥] (stage J). *)
+Definition Consistent (Δ : context) : Prop := forall e, [Δ |-[de] e : tPrf pFalse] -> False.
+
+Lemma pFalse_wf' Γ : [|-[de] Γ] -> [Γ |-[de] pFalse : tProp].
+Proof.
+  intros; unfold pFalse; econstructor.
+  1: now econstructor.
+  assert [|-[de] Γ,, tProp] by (econstructor; tea; now econstructor).
+  eapply typing_meta_conv; [econstructor; tea; now econstructor|reflexivity].
+Qed.
+
+(** Consistency is inherited along a substitution: a closed instance of [Γ] makes [Γ]
+    consistent whenever [ε] is. *)
+Lemma consistent_subst Δ Γ σ : [|-[de] Δ] -> [Δ |-[de]s σ : Γ] -> Consistent Δ -> Consistent Γ.
+Proof.
+  intros wfΔ Hσ HΔ e He. apply (HΔ e[σ]).
+  exact (tm_subst wfΔ Hσ He).
+Qed.
 
 Lemma prodRecMotive_scons2' gr A B C a b σ :
   (prodRecMotive gr A B C)[b .: (a .: σ)] = C[(tPairW gr A[σ] B[up_term_term σ] a b) .: σ].
@@ -288,10 +315,20 @@ Section Fund.
   Qed.
 
   (** ** The fundamental lemma *)
+  (** The premise [Consistent Δ \/ absurd_free t] passes to the subterms. *)
+  Ltac af_ihs Hc :=
+    repeat match goal with
+    | IH : Consistent Δ \/ absurd_free ?s -> _ |- _ =>
+        let H := fresh "Haf" in
+        assert (H : Consistent Δ \/ absurd_free s)
+          by (destruct Hc as [Hc'|Hc']; [now left|right; cbn in Hc'; tauto]);
+        specialize (IH H); clear H
+    end.
+
   Theorem fundamental (prA : grade -> Prop) Γ t A :
-    [Γ |-[de] t : A] -> forall γ, usage prA γ t -> Valid Γ γ t A.
+    [Γ |-[de] t : A] -> Consistent Δ \/ absurd_free t -> forall γ, usage prA γ t -> Valid Γ γ t A.
   Proof.
-    induction 1; intros γ Hu σ σ' Hσ Hg PP HP.
+    induction 1; intros HcA; af_ihs HcA; intros γ Hu σ σ' Hσ Hg PP HP.
     - (* var *)
       apply gen_var in Hu. cbn. apply (Hg n decl); [assumption| |exact HP].
       pose proof (Hu n) as Hn. unfold unitv in Hn. rewrite Nat.eqb_refl in Hn.
@@ -572,6 +609,17 @@ Section Fund.
         * eapply good_mono; [|exact Hg]. intros z Hz.
           eapply nE_le; [apply Hle|]. apply nE_add_r. eapply nE_le; [apply Hcd|]. now apply nE_add_l.
         * rewrite elimConsHypTy_subst. exact HPH.
+    - (* Prf code *)
+      apply I_univ_rel; [exact HP|]. tysubst ltac:(now econstructor).
+    - (* ∀ (a proposition) *)
+      cbn in HP. eapply interp_prop_inv in HP. now apply HP.
+    - (* proof λ *)
+      cbn in HP. eapply interp_prf_inv in HP. now apply HP.
+    - (* proof application *)
+      cbn in HP. eapply interp_prf_inv in HP. now apply HP.
+    - (* absurd: [e[σ]] would be a proof of [⊥] in the consistent [Δ] *)
+      destruct HcA as [consΔ|[]]. exfalso. apply (consΔ e[σ]).
+      eapply tm_subst_eq; [eassumption|exact Hσ|reflexivity].
     - (* conversion *)
       eapply IHTypingDecl; [exact Hu|exact Hσ|exact Hg|].
       eapply I_conv; [exact HP|]. eapply TypeSym.
@@ -599,41 +647,88 @@ Section Soundness.
   Variable decode : grade -> M R.
   Variable prA : grade -> Prop.
 
-  (** Open terms: if every variable of [Γ] has an erased grade, a term of type ℕ
-      evaluates to a numeral, and its erasure, with [terased] for every free variable,
-      evaluates to the same numeral.  No consistency assumption on [Γ] is needed: an
-      eliminator counts its scrutinee, so a variable of type [Empty] (or [Id]) that is
-      eliminated cannot have an erased grade. *)
+  (** Open terms: if every variable of [Γ] has an erased grade, and [Γ] is consistent or
+      [t] has no [absurd], a term of type ℕ evaluates to a numeral, and its erasure, with
+      [terased] for every free variable, evaluates to the same numeral.  For a term without
+      [absurd] no consistency assumption is needed, as before stage J (an eliminator counts
+      its scrutinee, so a variable of type [Empty] or [Id] that is eliminated cannot have an
+      erased grade); [absurd] does not count its proof, and
+      [erasure_open_needs_consistency] below shows that the premise is then needed (as in
+      G4 when [emptyrec] at grade 0 is allowed). *)
   Theorem erasure_sound_open Γ γ t :
     [Γ |-[de] t : tNat] -> usage R decode prA γ t -> (forall x, inE R (γ x) = true) ->
+    Consistent Γ \/ absurd_free t ->
     exists k, sevaln t k /\ tevaln (tsubst (fun _ => terased) (ext R decode t)) k.
   Proof.
-    intros Ht Hu HE.
+    intros Ht Hu HE HΓ.
     assert (wfΓ : [|-[de] Γ]) by boundary.
     apply rnat_evaln.
     enough (H : RNat t[tRel] (tsubst (fun _ => terased) (ext R decode t)))
       by (now rewrite instId'_term in H).
-    eapply (fundamental R decode Γ wfΓ prA Γ t tNat Ht γ Hu tRel (fun _ => terased)).
+    eapply (fundamental R decode Γ wfΓ prA Γ t tNat Ht HΓ γ Hu tRel (fun _ => terased)).
     - now apply id_subst.
     - intros x A _ Hx. rewrite HE in Hx. discriminate.
     - constructor.
   Qed.
 
-  (** Closed terms: the erasure itself evaluates to the same numeral. *)
+  (** Closed terms: the erasure itself evaluates to the same numeral.  [Consistent ε]
+      (stage J7) is what rules out a closed [absurd]; a term without [absurd] needs nothing. *)
   Theorem erasure_sound_closed γ t :
-    [ε |-[de] t : tNat] -> usage R decode prA γ t ->
+    Consistent ε \/ absurd_free t -> [ε |-[de] t : tNat] -> usage R decode prA γ t ->
     exists k, sevaln t k /\ tevaln (ext R decode t) k.
   Proof.
-    intros Ht Hu.
+    intros Hε Ht Hu.
     apply rnat_evaln.
     enough (H : RNat t[tRel] (tsubst tvar (ext R decode t)))
       by (now rewrite instId'_term, tsubst_tvar in H).
-    eapply (fundamental R decode ε (wfc_nil) prA ε t tNat Ht γ Hu tRel tvar).
+    eapply (fundamental R decode ε (wfc_nil) prA ε t tNat Ht Hε γ Hu tRel tvar).
     - constructor.
     - intros x A Hin. inversion Hin.
     - constructor.
+  Qed.
+
+  (** [absurd] at [ℕ] never reduces, so it evaluates to no numeral. *)
+  Lemma absurd_no_numeral A e : ~ exists k, sevaln (tPAbsurd A e) k.
+  Proof.
+    assert (Hn : forall u, [tPAbsurd A e ⤳* u] -> u = tPAbsurd A e).
+    { intros u Hr. symmetry. eapply red_whnf; [exact Hr|]. now do 2 constructor. }
+    intros [k Hk]. inversion Hk as [t Hr E|t t' k' Hr _ E]; subst; apply Hn in Hr; discriminate.
+  Qed.
+
+  (** The premise of [erasure_sound_open] is needed: in the inconsistent context
+      [x : Prf ⊥] at an erased grade, [absurd ℕ x] has type ℕ and usage 0 but evaluates
+      to no numeral.  The same holds in [x : Empty]: [absurd ℕ (emptyrec (Prf ⊥) x)]
+      (the scrutinee of [emptyrec] is charged, but [absurd] does not charge its proof),
+      so even a context without proof variables must be consistent. *)
+  Theorem erasure_open_needs_consistency :
+    (forall x, inE R (@vzero R x) = true) /\
+    inhabited ([ε,, tPrf pFalse |-[de] tPAbsurd tNat (tRel 0) : tNat]) /\
+    usage R decode prA vzero (tPAbsurd tNat (tRel 0)) /\
+    ~ (exists k, sevaln (tPAbsurd tNat (tRel 0)) k) /\
+    inhabited ([ε,, tEmpty |-[de] tPAbsurd tNat (tEmptyElim (tPrf pFalse) (tRel 0)) : tNat]) /\
+    usage R decode prA vzero (tPAbsurd tNat (tEmptyElim (tPrf pFalse) (tRel 0))) /\
+    ~ (exists k, sevaln (tPAbsurd tNat (tEmptyElim (tPrf pFalse) (tRel 0))) k).
+  Proof.
+    assert (Hw1 : [|-[de] ε,, tPrf pFalse]).
+    { apply wfc_cons; [constructor|]. apply wfTypePrf, pFalse_wf'. constructor. }
+    assert (Hw2 : [|-[de] ε,, tEmpty]).
+    { apply wfc_cons; [constructor|]. apply wfTypeEmpty. constructor. }
+    split; [intros x; apply inE_zero|].
+    split.
+    { constructor. apply wfTermPAbsurd; [apply wfTypeNat; exact Hw1|].
+      exact (wfVar Hw1 (in_here ε (tPrf pFalse))). }
+    split; [apply u_pabsurd|].
+    split; [apply absurd_no_numeral|].
+    split.
+    { constructor. apply wfTermPAbsurd; [apply wfTypeNat; exact Hw2|].
+      assert (HP : [ε,, tEmpty,, tEmpty |-[de] tPrf pFalse]).
+      { apply wfTypePrf, pFalse_wf'. apply wfc_cons; [exact Hw2|]. apply wfTypeEmpty, Hw2. }
+      exact (wfTermEmptyElim HP (wfVar Hw2 (in_here ε tEmpty))). }
+    split; [apply u_pabsurd|].
+    apply absurd_no_numeral.
   Qed.
 End Soundness.
 
 Print Assumptions erasure_sound_open.
 Print Assumptions erasure_sound_closed.
+Print Assumptions erasure_open_needs_consistency.

@@ -151,7 +151,8 @@ Section Exact.
   Variable decode : grade -> M RT.
 
   (** [x : ℕ ⊢ succ x : ℕ] with [x] of grade "exactly 1", closed by [x := 0]: the
-      program evaluates to 1 and forces [x] exactly once. *)
+      program evaluates to 1 and forces [x] exactly once.  The program and the closing term
+      have no [absurd], so no consistency premise is needed (stage J). *)
   Theorem exact_count :
     exists k tr, sevaln (tSucc (tRel 0))[tZero..] k /\
       cevaln (fun x => ext RT decode ((tZero..) x)) (ext RT decode (tSucc (tRel 0))) k tr /\
@@ -160,6 +161,7 @@ Section Exact.
     assert (Hwf : [|-[de] ε,, tNat]) by (constructor; [constructor|constructor; constructor]).
     destruct (count_sound_rt decode (ε,, tNat) (@unitv RT 0) (tSucc (tRel 0)) (tZero..))
       as (k & tr & Hs & Hc & Hb).
+    - right. split; [exact Logic.I|]. intros [|x] _; exact Logic.I.
     - constructor. constructor; [exact Hwf|constructor].
     - apply u_succ, u_var.
     - constructor; [constructor|]. cbn. constructor. constructor.

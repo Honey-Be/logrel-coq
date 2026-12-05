@@ -52,6 +52,7 @@ Qed.
 (** Every interval contract is a runtime guarantee: the count of each variable lies in
     the runtime interval of its grade, both ends. *)
 Theorem count_sound_rt decode Γ γ t σ :
+  Consistent ε \/ (absurd_free t /\ forall x, x < length Γ -> absurd_free (σ x)) ->
   [Γ |-[de] t : tNat] -> usage RT decode (fun r => le RT (decode r) (one RT)) γ t -> [ε |-[de]s σ : Γ] ->
   (forall x, exists δ, usage RT decode (fun r => le RT (decode r) (one RT)) δ (σ x)) ->
   exists k tr, sevaln t[σ] k /\ cevaln (fun x => ext RT decode (σ x)) (ext RT decode t) k tr /\

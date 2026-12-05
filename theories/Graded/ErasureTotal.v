@@ -113,6 +113,10 @@ Section Total.
     - intros LA IHpar ->. destruct LA as [parL parR redL redR eq parRed parPER]. cbn in *.
       destruct (IHpar eq_refl) as [PA HA]. exists (RList PA).
       eapply interp_reds; [eapply redtywf_red; exact redL|]. now constructor.
+    - intros PA ->. destruct PA as [redL redR]. exists (fun _ _ => True).
+      eapply interp_reds; [eapply redtywf_red; exact redL|]. now constructor.
+    - intros PA ->. destruct PA as [propL propR redL redR]. exists (fun _ _ => True).
+      eapply interp_reds; [eapply redtywf_red; exact redL|]. now constructor.
   Qed.
 
   Theorem interp1_total A : [Δ |-[de] A] -> exists P, Interp1 R decode Δ A P.
