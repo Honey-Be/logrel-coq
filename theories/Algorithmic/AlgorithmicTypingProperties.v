@@ -51,6 +51,8 @@ Section TypingWk.
     - constructor.
       + now intros ?%isCanonical_ren.
       + eauto. 
+    - intros; cbn; eapply wfTypePropSort.
+    - intros * ? IHP Δ ρ; cbn; eapply wfTypePrf; now eapply IHP.
     - intros.
       eapply typing_meta_conv.
       + now econstructor ; eapply in_ctx_wk.
@@ -149,6 +151,24 @@ Section TypingWk.
         1: now eapply IHhc.
         now rewrite wk_elimConsHypTy.
       + now eapply IHl.
+    - intros * ? IHP Δ ρ; cbn; eapply infPrf; now eapply IHP.
+    - intros * ? IHA ? IHB Δ ρ; cbn; eapply infPall.
+      + now eapply IHA.
+      + now eapply IHB with (ρ := wk_up _ ρ).
+    - intros * ? IHA ? IHt Δ ρ; cbn; eapply infPlam.
+      + now eapply IHA.
+      + now eapply IHt with (ρ := wk_up _ ρ).
+    - intros * ? IHf Hred ? IHa Δ ρ; cbn.
+      eapply typing_meta_conv.
+      1: eapply (infPapp (A := A⟨ρ⟩) (B := B⟨upRen_term_term ρ⟩)).
+      + now eapply IHf.
+      + change (tPall A⟨ρ⟩ B⟨upRen_term_term ρ⟩) with ((tPall A B)⟨ρ⟩).
+        now eapply credalg_wk.
+      + now eapply IHa.
+      + now bsimpl.
+    - intros * ? IHA ? IHe Δ ρ; cbn; eapply infPAbsurd.
+      + now eapply IHA.
+      + now eapply IHe.
     - intros.
       econstructor.
       + eauto.
@@ -240,6 +260,21 @@ Proof.
   - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
   - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
   - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros * ? _ ? IHt ? Hinf.
+    inversion Hinf; subst; refold.
+    match goal with H : [_ |-[ta] _ ▹h _] |- _ => eapply IHt in H end.
+    congruence.
+  - intros * ? IHf Hred ? _ ? Hinf.
+    inversion Hinf; subst; refold.
+    match goal with H : [_ |-[ta] _ ▹h _] |- _ => eapply IHf in H end.
+    match goal with H : tPrf _ = tPrf _ |- _ => injection H as -> end.
+    match goal with H : [P ⤳* tPall _ _] |- _ =>
+      unshelve epose proof (whred_det _ _ _ _ _ H Hred) as e; [constructor|constructor|] end.
+    injection e as -> ->.
+    reflexivity.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
   - intros * ? IH ?? ? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
     eapply IH in H2 ; subst.
@@ -258,7 +293,7 @@ So we need to show admissibility of the more general rule. *)
 
 Section SmallLarge.
   Import DeclarativeTypingProperties AlgorithmicTypingData AlgorithmicTypedConvData BundledTypingData.
-  Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de}.
+  Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de}.
 
   Lemma algo_typing_small_large Γ A :
     [Γ |-[bn] A : U] ->
@@ -297,7 +332,7 @@ End SmallLarge.
 Section InferShape.
   Import DeclarativeTypingProperties AlgorithmicTypingData.
   Context `{ta : tag} `{! ConvType ta}.
-  Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
+  Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de}.
 
   Hypothesis conv_sound :
     forall Γ A A', [Γ |-[de] A] -> [Γ |-[de] A'] -> [Γ |-[ta] A ≅ A'] -> [Γ |-[de] A ≅ A'].
@@ -427,9 +462,9 @@ Section InferShape.
   Proof.
     intros Hde Hal.
     inversion Hde ; subst ; refold.
-    1-8: inversion Hal as [???? Hal'] ; subst ; refold.
-    1-8: inversion Hal' ; subst ; refold.
-    1-7: symmetry ; eapply red_whnf ; tea ; constructor.
+    1-10: inversion Hal as [???? Hal'] ; subst ; refold.
+    1-10: inversion Hal' ; subst ; refold.
+    1-8: symmetry ; eapply red_whnf ; tea ; constructor.
     now eapply infer_U.
   Qed.
 
@@ -445,12 +480,35 @@ conversion. *)
 
 Section AlgoTypingCtxConv.
   Import DeclarativeTypingProperties AlgorithmicTypingData AlgorithmicTypedConvData BundledTypingData.
-  Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de}
+  Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de}
     `{!ConvImplies de al}.
 
   #[local] Ltac stab := eapply stability; [|eassumption].
   #[local] Ltac trefl := eapply TypeRefl; refold; stab; boundary.
   #[local] Ltac ctxext := eapply conv_ccons; [eassumption|]; trefl.
+
+  (** A proposition convertible to a quantification reduces to one. *)
+  Lemma prop_red_pall Γ P A B :
+    [Γ |-[de] P ≅ tPall A B : tProp] ->
+    ∑ A1 B1, [× [P ⤳* tPall A1 B1], [Γ |-[de] A1 ≅ A] & [Γ,, A1 |-[de] B1 ≅ B : tProp]].
+  Proof.
+    intros h.
+    assert [Γ |-[de] P : tProp] as HP by boundary.
+    pose proof (tm_conv_compl _ _ _ _ h) as hal.
+    inversion hal as [? ? P' ? Q' ? T' rT rP rQ h']; subst; refold.
+    eapply red_whnf in rT as <-; [|constructor].
+    eapply red_whnf in rQ as <-; [|constructor].
+    inversion h'; subst; refold.
+    all: lazymatch goal with
+      | H : [_ |-[al] _ ~ _ ▹ _] |- _ =>
+        exfalso; eapply algo_conv_wh in H as [_ w]; inversion w
+      | rP : [_ ⤳* tPall ?A1 ?B1] |- _ =>
+        assert (e : [Γ |-[de] tPall A1 B1 ≅ tPall A B : tProp]) by
+          (etransitivity; [symmetry; eapply RedConvTeC, subject_reduction; tea|exact h]);
+        eapply (prop_conv_inj _ _ _ PallProp PallProp) in e as [eA eB]; cbn in *;
+        do 2 eexists; split; tea
+    end.
+  Qed.
 
   Theorem algo_typing_ctx_conv : BundledTypingInductionConcl
     (fun Γ A => forall Γ', [|-[de] Γ' ≅ Γ] -> [Γ' |-[al] A])
@@ -482,6 +540,9 @@ Section AlgoTypingCtxConv.
       edestruct IH as [T [hT isT eT]]; tea.
       eapply conv_univ_r in eT as ->; tea.
       now constructor.
+    - intros; eapply wfTypePropSort.
+    - intros * ? [IHP HP] HΓ Γ' HΓ'.
+      eapply wfTypePrf; eapply IHP; tea; trefl.
     (* inference *)
     - intros * Hin HΓ Γ' HΓ'.
       eapply in_ctx_conv_r in Hin as [d [? ?]]; tea.
@@ -646,6 +707,47 @@ Section AlgoTypingCtxConv.
       eapply TypeRefl; stab.
       enough [Γ |-[de] tListElim gp gq gr A P hn hc l : P[l..]] by boundary.
       now constructor.
+    - intros * ? [IHP HP] HΓ Γ' HΓ'.
+      eexists; split.
+      1: eapply infPrf; eapply IHP; tea; trefl.
+      eapply TypeRefl; constructor; boundary.
+    - intros * ? [IHA HA] ? [IHB HB] HΓ Γ' HΓ'.
+      assert [|-[de] Γ',, A ≅ Γ,, A] by ctxext.
+      eexists; split.
+      1: eapply infPall; [now eapply IHA|eapply IHB; tea; trefl].
+      eapply TypeRefl; constructor; boundary.
+    - intros * ? [IHA HA] ? [IHt [Ht _]] HΓ Γ' HΓ'.
+      assert [|-[de] Γ',, A ≅ Γ,, A] by ctxext.
+      edestruct IHt as [T [hT isT eT]]; tea.
+      eapply TypeSym, conv_prf_l in eT as [P' [-> eP]]; tea.
+      assert [Γ' |-[de] A] by (stab; tea).
+      eexists; split.
+      1: eapply infPlam; [now eapply IHA|exact hT].
+      eapply TypePrfCong, TermPallCong; tea.
+      + now eapply TypeRefl.
+      + now eapply TermSym.
+    - intros * ? [IHf [Hf _]] Hred ? [IHa Ha] HΓ Γ' HΓ'.
+      edestruct IHf as [T [hT isT eT]]; tea.
+      eapply TypeSym, conv_prf_l in eT as [P' [-> eP]]; tea.
+      assert (HP : [Γ |-[de] P : tProp]) by (eapply prf_ty_inv; boundary).
+      assert (HPconv : [Γ |-[de] P ≅ tPall A B : tProp])
+        by (eapply RedConvTeC, subject_reduction; tea).
+      assert (h : [Γ' |-[de] P' ≅ tPall A B : tProp]).
+      { eapply TermTrans; [eapply TermSym; exact eP|]. stab; tea. }
+      destruct (prop_red_pall _ _ _ _ h) as (A1&B1&[r1 eA1 eB1]).
+      assert [Γ |-[de] tPall A B : tProp] as (?&[? HA HB]&?)%termGen' by boundary.
+      assert [Γ' |-[de] A] by (stab; tea).
+      eexists; split.
+      1: eapply infPapp; [exact hT|exact r1|eapply IHa; tea; now eapply TypeSym].
+      eapply TypePrfCong.
+      replace tProp with tProp[a..] by reflexivity.
+      eapply typing_subst1; [|exact eB1].
+      eapply TermRefl, wfTermConv; [stab; tea|now eapply TypeSym].
+    - intros * ? [IHA HA] ? [IHe He] HΓ Γ' HΓ'.
+      assert [Γ' |-[de] A] by (stab; tea).
+      eexists; split.
+      1: eapply infPAbsurd; [now eapply IHA|eapply IHe; tea; trefl].
+      now eapply TypeRefl.
     (* reduction and checking *)
     - intros * ? [IH [Ht _]] Hred Hwh HΓ Γ' HΓ'.
       edestruct IH as [A'' [hA'' eA'']]; tea.
@@ -693,7 +795,7 @@ Module AlgorithmicTypingProperties.
     econstructor ; try assumption.
 
   #[export, refine] Instance WfCtxAlgProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     WfContextProperties (ta := bn) := {}.
   Proof.
     1-8: intros_bn.
@@ -703,7 +805,7 @@ Module AlgorithmicTypingProperties.
   Qed.
 
   #[export, refine] Instance WfTypeAlgProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!ConvImplies de al}:
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} `{!ConvImplies de al}:
     WfTypeProperties (ta := bn) := {}.
   Proof.
     all: cycle -1.
@@ -712,11 +814,13 @@ Module AlgorithmicTypingProperties.
     1-3: intros_bn; now econstructor.
     1: intros_bn; econstructor; tea; econstructor ; tea; now eapply ty_conv_compl.
     1: intros_bn; now econstructor.
-    intros_bn; now econstructor.
+    1: intros_bn; now econstructor.
+    intros_bn.
+    all: first [now eapply wfTypePropSort | now eapply wfTypeProp].
   Qed.
 
   #[export, refine] Instance TypingAlgProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!ConvImplies de al}:
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} `{!ConvImplies de al}:
     TypingProperties (ta := bn) := {}.
   Proof.
     - intros_bn.
@@ -896,6 +1000,53 @@ Module AlgorithmicTypingProperties.
         all: econstructor; tea; now eapply ty_conv_compl.
       + eapply TypeRefl; refold.
         now eapply typing_subst1.
+    - intros * tyP.
+      destruct tyP.
+      econstructor; [assumption| |].
+      + eapply infPrf.
+        econstructor; tea; now eapply ty_conv_compl.
+      + eapply TypeRefl; now econstructor.
+    - intros * tyA tyB.
+      pose proof tyA as ?%bn_alg_typing_sound.
+      destruct tyA, tyB.
+      econstructor; [assumption| |].
+      + eapply infPall; tea.
+        econstructor; tea; now eapply ty_conv_compl.
+      + eapply TypeRefl; now econstructor.
+    - intros * tyA tyB tyt.
+      pose proof tyA as ?%bn_alg_typing_sound.
+      destruct tyA, tyB, tyt as [? T inft convt].
+      pose proof (TypeSym convt) as (P'&[redT eP])%red_compl_prf_l.
+      econstructor; [assumption| |].
+      + eapply infPlam; tea.
+        econstructor; [exact inft| now eapply (redty_red (ta := de)) | constructor].
+      + eapply TypePrfCong, TermPallCong; tea.
+        * now eapply TypeRefl.
+        * now eapply TermSym.
+    - intros * tyA tyB tyf tya.
+      pose proof tyA as ?%bn_alg_typing_sound.
+      pose proof tya as ?%bn_typing_sound.
+      destruct tyA, tyB, tyf as [? T inff convf], tya as [? Ta infa conva].
+      pose proof (TypeSym convf) as (P'&[redT eP])%red_compl_prf_l.
+      destruct (prop_red_pall Γ P' A B) as (A1&B1&[r1 eA1 eB1]).
+      1: now eapply TermSym.
+      assert [Γ |-[de] a : A1] by (eapply wfTermConv; [eassumption|now eapply TypeSym]).
+      econstructor; [assumption| |].
+      + eapply infPapp; [|exact r1|].
+        * econstructor; [exact inff| now eapply (redty_red (ta := de)) | constructor].
+        * econstructor; [exact infa|].
+          eapply ty_conv_compl, TypeTrans; [exact conva|now eapply TypeSym].
+      + eapply TypePrfCong.
+        replace tProp with tProp[a..] by reflexivity.
+        eapply typing_subst1; [|exact eB1].
+        now eapply TermRefl.
+    - intros * tyA tye.
+      pose proof tyA as ?%bn_alg_typing_sound.
+      destruct tyA, tye.
+      econstructor; [assumption| |].
+      + eapply infPAbsurd; tea.
+        econstructor; tea; now eapply ty_conv_compl.
+      + now eapply TypeRefl.
     - intros_bn.
       1: eassumption.
       etransitivity ; tea.
@@ -909,7 +1060,7 @@ Module AlgorithmicTypingProperties.
   Qed.
 
   #[export, refine] Instance RedTermAlgProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!ConvImplies de al}:
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} `{!ConvImplies de al}:
     RedTermProperties (ta := bn) := {}.
   Proof.
     - intros_bn.
@@ -1123,7 +1274,7 @@ Module AlgorithmicTypingProperties.
   Qed.
 
   #[export, refine] Instance RedTypeAlgProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     RedTypeProperties (ta := bn) := {}.
   Proof.
     - intros_bn.
@@ -1140,7 +1291,7 @@ Module AlgorithmicTypingProperties.
   Qed.
 
   #[export] Instance AlgorithmicTypingProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!ConvImplies de al}:
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} `{!ConvImplies de al}:
     GenericTypingProperties bn _ _ _ _ _ _ _ _ := {}.
 
 End AlgorithmicTypingProperties.

@@ -6,136 +6,80 @@ From LogRel.Algorithmic Require Import Bundled TypedConvProperties  UntypedConvS
 
 Import DeclarativeTypingProperties AlgorithmicTypedConvData AlgorithmicTypingData.
 
-(** ** Typed algorithmic conversion implies untyped algorithmic conversion *)
+(** ** Typed algorithmic conversion does not imply untyped algorithmic conversion *)
+
+(** Upstream proves that typed algorithmic conversion implies untyped algorithmic conversion
+  ([bundled_conv_uconv]). In J this is false: typed conversion has definitional proof
+  irrelevance ([termPrfIrrAlg]), while untyped conversion cannot see that two terms are proofs
+  and compares them structurally. Two distinct proof variables of one proposition are a
+  counterexample. *)
 
 Section TypedToUntyped.
-  Context
-    `{!TypingSubst de}
-    `{!TypeConstructorsInj de}.
 
-  Lemma whne_app_inv {gr} f g :
-  [tApp gr f⟨↑⟩ (tRel 0) ~ tApp gr g⟨↑⟩ (tRel 0)] ->
-  [f ~ g].
+  (** [P : tProp, x : tPrf P, y : tPrf P]; in this context [tRel 0] is [y] and [tRel 1] is [x],
+    both of type [tPrf (tRel 2)]. *)
+  Definition prf_ctx : context := ε,, tProp,, tPrf (tRel 0),, tPrf (tRel 1).
+
+  Lemma prf_ctx_wf : [|-[de] prf_ctx].
   Proof.
-    inversion 1 ; subst.
-    unshelve eapply algo_uconv_str.
-    6: eassumption.
-    3: unshelve eapply wk1 ; tea ; exact ε.
-    all: now bsimpl.
+    unfold prf_ctx.
+    assert (w1 : [|-[de] ε,, tProp]) by (econstructor; [constructor|now eapply wfTypeProp; constructor]).
+    assert (w2 : [|-[de] ε,, tProp,, tPrf (tRel 0)]).
+    { econstructor; tea. eapply DeclarativeTyping.wfTypePrf.
+      eapply wfVar; tea. exact (in_here ε tProp). }
+    econstructor; tea. eapply DeclarativeTyping.wfTypePrf.
+    eapply wfVar; tea. exact (in_there _ _ (tPrf (tRel 0)) 0 (in_here ε tProp)).
   Qed.
 
-  Let PTyEq (Γ : context) (A B : term) := 
-    [A ≅ B] × (whne A -> whne B -> [A ~ B]).
-  Let PTyRedEq (Γ : context) (A B : term) :=
-    [A ≅h B] × (whne A -> whne B -> [A ~ B]).
-  Let PNeEq (Γ : context) (A t u : term) := [t ~ u].
-  Let PNeRedEq (Γ : context) (A t u : term) := [t ~ u].
-  Let PTmEq (Γ : context) (A t u : term) :=
-    [t ≅ u] × (whne t -> whne u -> [t ~ u]).
-  Let PTmRedEq (Γ : context) (A t u : term) :=
-    [t ≅h u] × (whne t -> whne u -> [t ~ u]).
-
-  Theorem bundled_conv_uconv :
-    BundledConvInductionConcl PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
+  Lemma prf_ctx_prop : [prf_ctx |-[de] tRel 2 : tProp].
   Proof.
-    all: subst PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
-    apply BundledConvInduction ; cbn in *.
-    all: try solve [
-      intros ; prod_hyp_splitter ; 
-      now econstructor |
-      intros ; prod_hyp_splitter ; 
-      split ; [now econstructor|..] ;
-      intros ;
-      repeat match goal with
-        | H : [_ ⤳* _] |- _ => eapply red_whne in H ; [..|eassumption] end ;
-      now subst |
-      intros ; prod_hyp_splitter ; 
-      split ; [now econstructor|..] ;
-      intros Hne ; now inversion Hne].
-    - intros ; now prod_hyp_splitter.
-
-    (** Comparison of two functions *)
-    - intros * whf whg ? [[IHconv IHne]] [Hf Hg].
-      pose proof Hf as Hf'; pose proof Hg as Hg'.
-      eapply fun_isFun in Hf ; tea.
-      eapply fun_isFun in Hg ; tea.
-      destruct Hf, Hg.
-      all: repeat match goal with H : [_ |-[de] tLambda _ _ _ : _] |- _ =>
-        apply lam_ty_grade in H end; subst.
-      + split.
-        2: intros Hne ; inversion Hne.
-        econstructor.
-        inversion IHconv ; subst.
-        econstructor ; tea.
-        all: eapply eta_expand_beta_inv ; tea.
-        all: now eapply algo_uconv_wh in H2 as [].
-      + split.
-        2: intros Hne ; inversion Hne.
-        econstructor ; tea.
-        inversion IHconv ; subst.
-        econstructor ; tea.
-        eapply eta_expand_beta_inv ; tea.
-        now eapply algo_uconv_wh in H2 as [].
-      + split.
-        2: intros ? Hne ; inversion Hne.
-        econstructor ; tea.
-        inversion IHconv ; subst.
-        econstructor ; tea.
-        eapply eta_expand_beta_inv ; tea.
-        now eapply algo_uconv_wh in H2 as [].
-      + split.
-        1: econstructor.
-        2: intros _ _.
-        all: eapply whne_app_inv, IHne ; econstructor ; now eapply whne_ren.
-
-    (** Comparison of two pairs *)
-    - intros * whp whq ? [[IHconv IHne]] ? [[IHconv' IHne']] [Hp Hq].
-      pose proof Hp as Hp'; pose proof Hq as Hq'.
-      eapply sig_isPair in Hp ; tea.
-      eapply sig_isPair in Hq ; tea.
-      destruct Hp, Hq.
-      all: repeat match goal with H : [_ |-[de] tPair _ _ _ _ _ : _] |- _ =>
-        apply pair_ty_grade in H end; subst.
-      + split.
-        2: intros Hne ; inversion Hne.
-        econstructor.
-        * inversion IHconv ; subst.
-          econstructor ; tea.
-          all: eapply eta_expand_fst_inv ; tea.
-          all: now eapply algo_uconv_wh in H3 as [].
-        * inversion IHconv' ; subst.
-          econstructor ; tea.
-          all: eapply eta_expand_snd_inv ; tea.
-          all: now eapply algo_uconv_wh in H3 as [].
-      + split.
-        2: intros Hne ; inversion Hne.
-        econstructor ; tea.
-        * inversion IHconv ; subst.
-          econstructor ; tea.
-          eapply eta_expand_fst_inv ; tea.
-          now eapply algo_uconv_wh in H3 as [].
-        * inversion IHconv' ; subst.
-          econstructor ; tea.
-          all: eapply eta_expand_snd_inv ; tea.
-          all: now eapply algo_uconv_wh in H3 as [].
-      + split.
-        2: intros ? Hne ; inversion Hne.
-        econstructor ; tea.
-        * inversion IHconv ; subst.
-          econstructor ; tea.
-          eapply eta_expand_fst_inv ; tea.
-          now eapply algo_uconv_wh in H3 as [].
-        * inversion IHconv' ; subst.
-          econstructor ; tea.
-          all: eapply eta_expand_snd_inv ; tea.
-          all: now eapply algo_uconv_wh in H3 as [].
-      + split.
-        1: econstructor.
-        2: intros _ _.
-        all: unshelve (epose proof (IHne _ _) as IHne_ ; inversion IHne_ ; subst ; tea).
-        all: now econstructor. 
+    eapply wfVar; [exact prf_ctx_wf|].
+    exact (in_there _ _ (tPrf (tRel 1)) 1 (in_there _ _ (tPrf (tRel 0)) 0 (in_here ε tProp))).
   Qed.
-  
+
+  Lemma prf_ctx_vars :
+    [prf_ctx |-[de] tRel 0 : tPrf (tRel 2)] × [prf_ctx |-[de] tRel 1 : tPrf (tRel 2)].
+  Proof.
+    split; eapply wfVar; try exact prf_ctx_wf.
+    - exact (in_here (ε,, tProp,, tPrf (tRel 0)) (tPrf (tRel 1))).
+    - exact (in_there _ _ (tPrf (tRel 1)) 0 (in_here (ε,, tProp) (tPrf (tRel 0)))).
+  Qed.
+
+  Lemma prf_ctx_vars_conv : [prf_ctx |-[de] tRel 0 ≅ tRel 1 : tPrf (tRel 2)].
+  Proof.
+    destruct prf_ctx_vars.
+    eapply TermProofIrr; tea.
+    exact prf_ctx_prop.
+  Qed.
+
+  Lemma prf_ctx_vars_tconv : [prf_ctx |-[al] tRel 0 ≅ tRel 1 : tPrf (tRel 2)].
+  Proof.
+    econstructor; try reflexivity.
+    eapply termPrfIrrAlg; do 2 constructor.
+  Qed.
+
+  Lemma prf_ctx_vars_not_uconv : [tRel 0 ≅ tRel 1] -> False.
+  Proof.
+    intros h; inversion h as [? ? ? ? r r' h']; subst.
+    eapply red_whne in r; [|constructor].
+    eapply red_whne in r'; [|constructor].
+    subst.
+    inversion h'; subst.
+    match goal with H : [tRel 0 ~ tRel 1] |- _ => inversion H end.
+  Qed.
+
+  Theorem typed_to_untyped_false :
+    ∑ Γ A t u, [× [|-[de] Γ], [Γ |-[de] t : A], [Γ |-[de] u : A],
+      [Γ |-[al] t ≅ u : A] & ([t ≅ u] -> False)].
+  Proof.
+    exists prf_ctx, (tPrf (tRel 2)), (tRel 0), (tRel 1).
+    destruct prf_ctx_vars.
+    split; tea.
+    - exact prf_ctx_wf.
+    - exact prf_ctx_vars_tconv.
+    - exact prf_ctx_vars_not_uconv.
+  Qed.
+
 End TypedToUntyped.
 
 (** ** Algorithmic typed neutral comparison *)
@@ -558,6 +502,52 @@ Section UntypedToTyped.
         1: boundary.
         now eapply conv_neu_typing.
 
+    - split.
+      + intros; eapply typePropConvAlg.
+      + intros * ? [[? [[] _]]%termGen' _].
+
+    - intros * HP [_ IHP].
+      split.
+      + intros * [hP hP'].
+        eapply prf_ty_inv in hP, hP'.
+        eapply typePrfCongAlg.
+        now eapply IHP.
+      + intros ? T ? [[? [[-> hP] Hc]]%termGen' [? [[_ hP'] _]]%termGen'].
+        eapply conv_univ_l in Hc as -> ; tea.
+        eapply termPrfCongAlg.
+        now eapply IHP.
+
+    - intros * HA [IHA_ty _] HB [_ IHB_tm].
+      split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros ? T ? [[? [[-> hA hB] Hc]]%termGen' [? [[_ hA' hB'] _]]%termGen'].
+        eapply conv_prop_l in Hc as -> ; tea.
+        assert [Γ |-[al] A ≅ A'] as eA by now eapply IHA_ty.
+        assert [Γ |-[de] A ≅ A'] as eAd by now eapply algo_conv_sound in eA.
+        eapply termPallCongAlg; [exact eA|].
+        eapply IHB_tm; split; tea.
+        now eapply stability1.
+
+    - intros * Ht IHt.
+      split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros ? T ? [[? [(?&[-> ???]) Hc]]%termGen' _].
+        eapply conv_prf_l in Hc as (?&->&?) ; tea.
+        eapply termPrfIrrAlg; constructor.
+
+    - intros * Hf IHf Ha IHa.
+      split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros ? T ? [[? [(?&?&[-> ????]) Hc]]%termGen' _].
+        eapply conv_prf_l in Hc as (?&->&?) ; tea.
+        eapply termPrfIrrAlg; constructor.
+
     - intros * [[? [? [[decl [-> ? Hdecl]] ]]%termGen'] _].
       eexists.
       now econstructor.
@@ -698,6 +688,10 @@ Section UntypedToTyped.
       econstructor ; tea.
       1: now eapply redty_sound.
       now econstructor.
+
+    - intros * HA [IHA_ty _] ? [Hconcl]%dup.
+      eapply neuPAbsurdCongAlg_prem0, IHA_ty in Hconcl.
+      eexists; now eapply neuPAbsurdCongAlg.
   Qed.
 
 End UntypedToTyped.
@@ -842,20 +836,34 @@ End UntypedToTyped.
         by (eapply neuListElimCong_prem3; eassumption).
       eexists.
       eapply neuListElimCong_concl; [exact Hne|exact HPde|exact Hhnde| now eapply Hhc| eassumption].
+
+    - intros * HA _ Γ [Hconcl]%dup.
+      eapply neuPAbsurdCongAlg_prem0 in Hconcl as [Hpre0]%dup.
+      eapply uconv_sound_decl in HA as [HA _].
+      eexists; eapply neuPAbsurdCongAlg_concl; tea.
+      now eapply HA.
   Qed.
 
-  Lemma conv_pos_all : ConvNeutralConv de.
+  (** Upstream derives [ConvNeutralConv de] (completeness of the structural neutral conversion
+    at all types) from [bundled_conv_uconv]. In J it is false: two distinct proof variables are
+    convertible by proof irrelevance, but structural neutral conversion only relates a variable
+    to itself. Completeness at positive types ([ConvNeutralConvPos], proved from the logical
+    relation) is not affected, since [tPrf P] is not a positive type. *)
+
+  Lemma decl_neu_rel_eq Γ T n n' :
+    [Γ |-[de] n ~ n' : T] -> forall i j, n = tRel i -> n' = tRel j -> i = j.
   Proof.
-    constructor.
-    intros Γ T n n' w w' [Hconv]%dup.
-    eapply tm_conv_compl, Build_ConvTermBun, bundled_conv_uconv in Hconv as [_ Hconv].
-    2-5: boundary.
-    specialize (Hconv w w').
-    eapply uconv_sound_ne in Hconv as [? Hconv].
-    2: split ; now eexists ; boundary.
-    econstructor ; tea.
-    eapply conv_neu_typing ; tea.
-    boundary.
+    intros h; induction h; intros ? ? E1 E2; try discriminate.
+    - congruence.
+    - now eapply IHh.
+  Qed.
+
+  Lemma conv_neutral_conv_false : ConvNeutralConv de -> False.
+  Proof.
+    intros [H].
+    assert (h : [prf_ctx |-[de] tRel 0 ~ tRel 1 : tPrf (tRel 2)]).
+    { eapply H; [constructor|constructor|exact prf_ctx_vars_conv]. }
+    pose proof (decl_neu_rel_eq _ _ _ _ h 0 1 eq_refl eq_refl); discriminate.
   Qed.
 
 End ConvPos.
