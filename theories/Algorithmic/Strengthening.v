@@ -82,6 +82,12 @@ Section ConvStr.
       1-2 : reflexivity.
       econstructor ; tea.
       all: now eapply whne_ren.
+    - intros ; push_renaming.
+      eapply typePropConvAlg.
+    - intros * ? IHP **.
+      push_renaming.
+      eapply typePrfCongAlg.
+      eapply IHP with (A' := tProp); reflexivity.
     - intros * Hin **.
       push_renaming.
       apply in_ctx_str in Hin as [? [-> ]].
@@ -191,6 +197,11 @@ Section ConvStr.
         2-3: reflexivity.
         symmetry ; first [apply wk_elimConsHypTy | apply elimConsHypTy_ren].
       + now bsimpl.
+    - intros * ? IHA **.
+      push_renaming.
+      eexists ; split ; [reflexivity|].
+      eapply neuPAbsurdCongAlg.
+      eapply IHA ; reflexivity.
     - intros * ? IH red ** ; subst.
       edestruct IH as [? []].
       1-2: reflexivity.
@@ -281,6 +292,21 @@ Section ConvStr.
       1-2: reflexivity.
       econstructor ; tea.
       now eapply isPosType_ren.
+    - intros * ? IHP **.
+      push_renaming.
+      eapply termPrfCongAlg.
+      eapply IHP with (A' := tProp); reflexivity.
+    - intros * ? IHA ? IHB **.
+      push_renaming.
+      eapply termPallCongAlg.
+      + eapply IHA ; reflexivity.
+      + eapply IHB with (ρ := wk_up _ ρ) (A' := tProp).
+        all: reflexivity.
+    - intros * wt wu **.
+      subst.
+      push_renaming.
+      eapply termPrfIrrAlg.
+      all: now eapply whnf_ren.
   Qed.
 
 End ConvStr.
@@ -377,6 +403,18 @@ End ConvStr.
     - intros * ? IH ** ; subst.
       econstructor.
       now eapply IH.
+    - intros ; push_renaming ; eapply PropReflUAlg.
+    - intros * ? IH ** ; push_renaming ; eapply PrfCongUAlg ; now eapply IH.
+    - intros * ? IHA ? IHB ** ; push_renaming ; eapply PallCongUAlg.
+      + now eapply IHA.
+      + unshelve eapply IHB with (ρ := wk_up _ ρ).
+        1: assumption.
+        all: now bsimpl.
+    - intros * ? IH ** ; push_renaming ; eapply PlamCongUAlg ; now
+        unshelve eapply IH with (ρ := wk_up _ ρ).
+    - intros * ? IHf ? IHa ** ; push_renaming ; eapply PappCongUAlg.
+      + now eapply IHf.
+      + now eapply IHa.
     - intros ; push_renaming.
       eapply section_inj in H1 as ->.
       2: eapply section_wk.
@@ -429,6 +467,9 @@ End ConvStr.
         all: now bsimpl.
       + now eapply IHhn.
       + now eapply IHhc.
+    - intros * ? IHA ** ; push_renaming.
+      eapply PAbsurdCongUAlg.
+      now eapply IHA.
   Qed.
 
 End UConvStr.

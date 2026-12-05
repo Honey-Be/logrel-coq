@@ -822,6 +822,57 @@ Section UConvSound.
         1: now eapply conv_neu_sound.
         now eapply conv_neu_typing.
 
+    - split.
+      + intros ? [h _]; now eapply TypeRefl.
+      + intros * [[? [[] _]]%termGen' _].
+
+    - intros * HP [_ IHP].
+      split.
+      + intros * [hP hP'].
+        eapply prf_ty_inv in hP, hP'.
+        eapply TypePrfCong.
+        now eapply IHP.
+      + intros * [[? [[-> hP] Hc]]%termGen' [? [[-> hP'] Hc']]%termGen'].
+        eapply TermConv; [|exact Hc].
+        eapply TermPrfCong.
+        now eapply IHP.
+
+    - intros * HA [IHA_ty _] HB [_ IHB_tm].
+      split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros * [[? [[-> hA hB] Hc]]%termGen' [? [[-> hA' hB'] Hc']]%termGen'].
+        assert [Γ |-[de] A ≅ A'] as eA by now eapply IHA_ty.
+        eapply TermConv; [|exact Hc].
+        eapply TermPallCong; tea.
+        eapply IHB_tm; split; tea.
+        now eapply stability1.
+
+    - intros * Ht IHt.
+      split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros * [[h1 h2] [[? [(?&[-> ???]) Hc]]%termGen' _]]%dup.
+        eapply TermConv; [|exact Hc].
+        eapply TermProofIrr.
+        * eapply prf_ty_inv; boundary.
+        * eapply wfTermConv; [exact h1|now eapply TypeSym].
+        * eapply wfTermConv; [exact h2|now eapply TypeSym].
+
+    - intros * Hf IHf Ha IHa.
+      split.
+      + intros * [Hz%type_isType _].
+        2: constructor.
+        inversion Hz ; inv_whne.
+      + intros * [[h1 h2] [[? [(?&?&[-> ????]) Hc]]%termGen' _]]%dup.
+        eapply TermConv; [|exact Hc].
+        eapply TermProofIrr.
+        * eapply prf_ty_inv; boundary.
+        * eapply wfTermConv; [exact h1|now eapply TypeSym].
+        * eapply wfTermConv; [exact h2|now eapply TypeSym].
+
     - intros * [[[? (?&[? []]&?)%termGen']]]%dup.
       eexists.
       now eapply neuVarConvAlg_concl.
@@ -911,6 +962,10 @@ Section UConvSound.
       eapply IHhc in Hpre3 as [Hpos3]%dup ; eauto.
       eexists.
       now eapply neuListElimCong_concl.
+
+    - intros * HA [IHA_ty _] * [Hconcl]%dup.
+      eapply neuPAbsurdCongAlg_prem0, IHA_ty in Hconcl.
+      eexists; now eapply neuPAbsurdCongAlg_concl.
   Qed.
 
 End UConvSound.
