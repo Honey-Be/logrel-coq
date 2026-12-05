@@ -1498,3 +1498,88 @@ Proof.
   refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PS (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') _ dL rR).
   exact (rd_listElim_cons _ _ _ _ _ _ _ _ _ _ _ (rd_refl _)).
 Qed.
+
+(** ** Propositions and proofs *)
+
+Lemma Stable_iff C C' : Stable C -> (C <-> C') -> Stable C'.
+Proof. intros h [h1 h2] nn; apply h1, h; intros n; apply nn; intros c; apply n, h2, c. Qed.
+
+Lemma PallP_stable ka RA PB : (forall a va, SE ka va va -> RA a va a va -> Stable (PB a (existT Sem ka va))) ->
+  Stable (PallP ka RA PB).
+Proof. intros h nn a va hv hr; apply (h a va hv hr); intros n; apply nn; intros H; apply n, H; assumption. Qed.
+
+Lemma TmR_prf_intro Γ P u u' : (forall σ ξ σ' ξ', ER Γ σ ξ σ' ξ' -> as_ kP (ev P σ ξ)) -> TmR Γ (tPrf P) u u'.
+Proof. intros H σ ξ σ' ξ' HE; apply RD_Prf, (H _ _ _ _ HE). Qed.
+
+Lemma TmR_prf_truth Γ P t u σ ξ σ' ξ' : TmR Γ (tPrf P) t u -> ER Γ σ ξ σ' ξ' -> as_ kP (ev P σ ξ).
+Proof. intros H HE; exact (proj1 (RD_Prf _ _ _ _ _ _ _) (H _ _ _ _ HE)). Qed.
+
+(** Definitional proof irrelevance: any two terms are related at a type of proofs that has one. *)
+Lemma TmR_proof_irr Γ P t t' u u' : TmR Γ (tPrf P) t t' -> TmR Γ (tPrf P) u u'.
+Proof. intros H; apply TmR_prf_intro; intros σ ξ σ' ξ' HE; exact (TmR_prf_truth _ _ _ _ _ _ _ _ H HE). Qed.
+
+Lemma TmR_Prf_code Γ P P' : TmR Γ tProp P P' -> TmR Γ U (tPrf P) (tPrf P').
+Proof.
+  intros H; apply U_TmR; intros σ ξ σ' ξ' HE.
+  exact (TyEq_Prf Γ P P' (fun σ0 ξ0 σ0' ξ0' HE0 => proj2 (proj2 (TmR_Prop _ _ _ _ _ _ _ H HE0))) _ _ _ _ HE).
+Qed.
+
+Lemma TmR_Pall Γ A A' B B' : VCtx Γ -> VTyEq Γ A A' -> TmR (Γ,, A) tProp B B' ->
+  TmR Γ tProp (tPall A B) (tPall A' B').
+Proof.
+  intros V (VA&VA'&eA&SA) HB σ ξ σ' ξ' HE.
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  pose proof (TyV_per _ _ _ _ _ _ V (VTy_TyV _ _ VA) HE) as PA.
+  apply RD_Prop; cbn [ev]; rewrite !as_self; rewrite <- eA.
+  assert (hl : Stable (PallP (esk A) (RT (esk A) A σ ξ) (fun a d => as_ kP (ev B (a .: σ) (d .: ξ))))).
+  { apply PallP_stable; intros a va hv hr.
+    refine (proj1 (TmR_Prop _ _ _ _ _ _ _ HB (ER_cons _ A _ _ _ _ _ _ _ _ HL (DE_existT _ _ _ hv)
+      (DE_existT _ _ _ hv) eq_refl eq_refl _))).
+    unfold RD; rewrite as_self; exact hr. }
+  assert (hi : PallP (esk A) (RT (esk A) A σ ξ) (fun a d => as_ kP (ev B (a .: σ) (d .: ξ))) <->
+     PallP (esk A) (RT (esk A) A' σ' ξ') (fun a d => as_ kP (ev B' (a .: σ') (d .: ξ')))).
+  { apply PallP_iff; [exact (SA _ _ _ _ HE)|intros a d d' a' y kd hdd hy hr].
+    assert (hd : DE d d) by exact (DE_l _ _ hdd).
+    assert (hd' : DE d' d') by exact (DE_r _ _ hdd).
+    assert (kd' : projT1 d' = esk A) by (rewrite <- (proj1 hdd); exact kd).
+    pose proof (per_l _ PA _ _ _ _ (DE_as _ _ _ hd) hy hr) as h1.
+    assert (h2 : RD (esk A) A σ ξ a d a d') by
+      (unfold RD; exact (SE_rel _ _ _ _ _ _ _ _ (proj1 PA) (DE_as _ _ _ hd) (DE_as _ _ _ hdd) h1)).
+    exact (proj2 (proj2 (TmR_Prop _ _ _ _ _ _ _ HB (ER_cons _ A _ _ _ _ _ _ _ _ HE hd hd' kd kd' h2)))). }
+  split; [exact hl|split; [exact (Stable_iff _ _ hl hi)|exact hi]].
+Qed.
+
+Lemma TmR_Plam Γ A B t u u' : VCtx Γ -> TmR (Γ,, A) (tPrf B) t t -> TmR Γ (tPrf (tPall A B)) u u'.
+Proof.
+  intros V Ht; apply TmR_prf_intro; intros σ ξ σ' ξ' HE.
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  cbn [ev]; rewrite as_self; intros a va hv hr.
+  refine (TmR_prf_truth _ _ _ _ _ _ _ _ Ht (ER_cons _ A _ _ _ _ _ _ _ _ HL (DE_existT _ _ _ hv)
+    (DE_existT _ _ _ hv) eq_refl eq_refl _)).
+  unfold RD; rewrite as_self; exact hr.
+Qed.
+
+Lemma TmR_Papp Γ A B f a u u' : VCtx Γ -> SkTm Γ A a -> TmR Γ (tPrf (tPall A B)) f f -> TmR Γ A a a ->
+  TmR Γ (tPrf B[a..]) u u'.
+Proof.
+  intros V ka Hf Ha; apply TmR_prf_intro; intros σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  pose proof (TmR_prf_truth _ _ _ _ _ _ _ _ Hf HE) as h; cbn [ev] in h; rewrite as_self in h.
+  assert (sa : projT1 (ev a σ ξ) = esk A) by exact (sk_at _ _ _ σ ξ ka hg sk).
+  specialize (h a[σ] (as_ (esk A) (ev a σ ξ)) (DE_as _ _ _ (ev_proper _ _ _ hg)) (Ha _ _ _ _ HL)).
+  rewrite <- (D_eta _ _ sa) in h.
+  exact (proj2 (DE_as kP _ _ (ev_inst1 B a σ ξ (proj1 ka) hg)) h).
+Qed.
+
+Lemma pFalse_false σ ξ : as_ kP (ev pFalse σ ξ) -> False.
+Proof.
+  unfold pFalse; cbn [ev esk]; rewrite as_self; intros h.
+  assert (hP : as_ (kT kP) (dty kP PropRel) (tRel 0) False (tRel 0) False).
+  { unfold dty; rewrite as_self; unfold PropRel, Stable; tauto. }
+  specialize (h (tRel 0) False ltac:(cbn; tauto) hP); cbn in h; try rewrite as_self in h; exact h.
+Qed.
+
+(** In a context with a proof of [pFalse] every two terms are related. *)
+Lemma TmR_PAbsurd Γ A e e' t u : TmR Γ (tPrf pFalse) e e' -> TmR Γ A t u.
+Proof. intros He σ ξ σ' ξ' HE; exfalso; exact (pFalse_false σ ξ (TmR_prf_truth _ _ _ _ _ _ _ _ He HE)). Qed.
