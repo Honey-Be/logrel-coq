@@ -123,6 +123,19 @@ Section ConvSoundNeg.
       split ; [easy|..] ;
       intros [|] ? Hty' ; [easy|..] ;
       intros [_ ?]%(prop_conv_inj _ _ _ PallProp PallProp) ; now eauto ].
+    (** Proof irrelevance: a neutral proof is checked against itself, which cannot fail
+        for a well-typed neutral ([conv_neu_refl]). *)
+    all: try solve [ lazymatch goal with e : build_nf_view3 _ _ _ = proofs _ _ _ |- _ => idtac end ;
+      destruct pre as [? ? ? [? ?]] ;
+      match goal with e : build_nf_view3 _ ?t ?u = proofs _ _ _ |- _ =>
+        destruct (is_ne_view t) eqn:? ; destruct (is_ne_view u) eqn:? end ; cbn ;
+      repeat (
+        try easy ;
+        split ; [ split ; [split ; eapply is_ne_view_whne ; eassumption | split ; eexists ; eassumption ] | ] ;
+        intros [|] ? ? ; cbn in * ;
+        [ | exfalso ; match goal with Hneg : ¬ (∑ _, _) |- _ => apply Hneg end ;
+            eexists ; eapply conv_neu_refl ; [eapply is_ne_view_whne|] ; eassumption ] ) ;
+      exact I ].
     all: try solve [ lazymatch goal with e : build_ne_view2 _ _ = ne_pabsurds _ _ _ _ |- _ => idtac end ;
       destruct pre as [[wn wn'] [pre [[] ]%neuPAbsurdCongAlg_prem0%dup]%dup] ;
       split ; [easy|..] ;

@@ -82,7 +82,7 @@ Proof.
   pose proof (Vuσ := liftSubst' VA Vσ).
   pose proof (Vuσ' := liftSubst' VA (urefl Vσ)).
   instValid Vuσ'; instValid Vuσ; instValid Vσ; escape; cbn in *.
-  eapply prfTmEq_whnf; [| |constructor|constructor].
+  eapply prfTmEq_whnf; [| |constructor|constructor|intros h; inversion h|intros h; inversion h].
   - now eapply ty_plam.
   - eapply ty_conv; [now eapply ty_plam|now symmetry].
 Qed.
@@ -103,7 +103,7 @@ Proof.
   pose proof (Vuσ := liftSubst' VA Vσ).
   pose proof (Vuσ' := liftSubst' VA (urefl Vσ)).
   instValid Vuσ'; instValid Vuσ; instValid Vσ; escape; cbn in *.
-  eapply prfTmEq_whnf; [| |constructor|constructor].
+  eapply prfTmEq_whnf; [| |constructor|constructor|intros h; inversion h|intros h; inversion h].
   - rewrite singleSubstComm'; now eapply (ty_papp (A:=A[σ])).
   - eapply ty_conv; [|symmetry; tea].
     rewrite singleSubstComm'; now eapply (ty_papp (A:=A[σ'])).

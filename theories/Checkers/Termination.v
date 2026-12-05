@@ -6,7 +6,7 @@ From LogRel.TypingProperties Require Import NormalisationDefinition DeclarativeP
 From LogRel.Algorithmic Require Import Bundled TypedConvProperties AlgorithmicTypingProperties.
 From LogRel Require Import Utils.
 
-From LogRel.Checkers Require Import Functions Views CtxAccessCorrectness ReductionCorrectness Soundness.
+From LogRel.Checkers Require Import Functions Views CtxAccessCorrectness ReductionCorrectness Soundness Completeness.
 From PartialFun Require Import Monad PartialFun MonadExn.
 
 Set Universe Polymorphism.
@@ -18,7 +18,33 @@ Section ConversionTerminates.
   Context
     `{!TypingSubst de}
     `{!TypeConstructorsInj de}
-    `{!DeepNormalisation de}.
+    `{!DeepNormalisation de}
+    `{!ConvImplies de al}.
+
+  (** Stage J: the checker compares a neutral proof with itself, whatever the other proof is.
+    The induction runs on the left term only, so the right proof's self-comparison is obtained
+    from completeness: algorithmic conversion is reflexive on well-typed terms, and the checker
+    answers positively on algorithmic derivations ([implem_conv_complete]). *)
+  Lemma prf_ne_self_graph Γ P u :
+    whne u -> [Γ |-[de] u : tPrf P] ->
+    ∑ U, forall v, graph _conv (ne_state;Γ;v;u;u) (success U).
+  Proof.
+    intros wu Hu.
+    assert [Γ |-[al] u ≅ u : tPrf P] as Hal by (now eapply tm_conv_compl, TermRefl).
+    inversion Hal ; subst ; refold.
+    repeat match goal with H : [_ ⤳* _] |- _ =>
+      eapply red_whnf in H ; [subst|now constructor] end.
+    match goal with Hh : [_ |-[al] _ ≅h _ : _] |- _ => inversion Hh ; subst ; refold end.
+    - match goal with H : isPosType _ |- _ => inversion H as [| | | | | | |? hn] ; inversion hn end.
+    - match goal with H : whne ?x -> [_ |-[al] ?x ~ ?x ▹ ?X], w : whne ?x |- _ =>
+        specialize (H w) as Hne ; exists X end.
+      pose proof implem_conv_complete as Hcc ; red in Hcc.
+      destruct Hcc as (_ & _ & Hc & _).
+      intros v ; eapply Hc.
+      econstructor ; tea.
+      1: boundary.
+      all: now eexists.
+  Qed.
 
   Let PNormTy (Γ : context) (A : term) :=
     forall v B',
@@ -336,9 +362,16 @@ Proof.
     intros Hpost0%implem_tconv_graph%algo_conv_sound ; eauto.
     eapply termPallCongAlg_prem1 in Hpost0 ; eauto.
 
-  - intros * ? * wu' ?.
+  - intros * wt _ IH u' wu' [Ht Hu'].
     apply compute_domain.
-    simp _conv conv_tm_red build_nf_view3 ; cbn ; easy.
+    simp _conv conv_tm_red build_nf_view3 ; cbn.
+    destruct (is_ne_view t) eqn:et ; cbn.
+    1: pose proof (is_ne_view_whne wt et) as wnt.
+    1: split ; [eapply (IH wnt tt t wnt) ; split ; now eexists|] ; intros [] ; cbn ; [|easy] ; intros _.
+    all: destruct (is_ne_view u') eqn:eu ; cbn ; try easy.
+    all: pose proof (is_ne_view_whne wu' eu) as wnu.
+    all: destruct (prf_ne_self_graph _ _ _ wnu Hu') as [U HU].
+    all: split ; [eexists ; eapply HU|] ; intros [] ; cbn ; easy.
   
   - intros ? n ? ? * wu' [Hconcl]%dup.
     apply compute_domain.

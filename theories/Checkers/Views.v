@@ -143,6 +143,19 @@ Proof.
   now destruct w.
 Qed.
 
+Lemma whne_is_ne_view {N} (w : whne N) : is_ne_view N = true.
+Proof.
+  now destruct w.
+Qed.
+
+Lemma is_ne_view_whne {N} : whnf N -> is_ne_view N = true -> whne N.
+Proof.
+  unfold is_ne_view. intros wN.
+  destruct (build_nf_view1 N) eqn:e ; try discriminate.
+  intros _. eapply not_can_whne ; tea.
+  now eapply tm_view1_neutral_can.
+Qed.
+
 Lemma whne_ty_view2 {M N} (wM : whne M) (wN : whne N) : build_nf_ty_view2 M N = ty_neutrals M N.
 Proof.
   simp build_nf_ty_view2.

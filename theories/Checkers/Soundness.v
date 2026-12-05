@@ -88,6 +88,7 @@ Section ConversionSound.
       | |- forall x : exception _ _, _ => intros [|] ; [..|easy] ; cbn
       | |- _ -> _ => simp conv_sound_type ; intros ?
       | |- context [grade_eqb ?a ?b] => let e := fresh "Hg" in destruct (grade_eqb a b) eqn:e ; cbn ; try easy
+      | |- context [is_ne_view ?a] => let e := fresh "Hne" in destruct (is_ne_view a) eqn:e ; cbn ; try easy
       | |- context [match ?t with | _ => _ end] => destruct t ; cbn ; try easy
       | s : sort |- _ => destruct s
       | H : graph wh_red _ _ |- _ => eapply red_sound in H as []
@@ -105,6 +106,21 @@ Section ConversionSound.
         eapply whnf_view3_neutrals_can in H as [? ?%not_can_whne ?%not_can_whne] ; tea
       end).
     all: repeat match goal with | H : whne (_ _) |- _ => inversion_clear H end.
+    (** Stage J: proof irrelevance, with the self-conversion of neutral proofs. *)
+    all: try solve [
+      match goal with |- [?Γ |-[al] ?t ≅h ?u : tPrf _] =>
+        assert (∑ X, whne t -> [Γ |-[al] t ~ t ▹ X]) as [? ?] ;
+        [ first [ solve [eexists ; intros ? ; eauto]
+                | exists t ; intros ? ; exfalso ;
+                  match goal with H : is_ne_view t = false |- _ =>
+                    erewrite whne_is_ne_view in H ; [discriminate|eassumption] end ] | ] ;
+        assert (∑ X, whne u -> [Γ |-[al] u ~ u ▹ X]) as [? ?] ;
+        [ first [ solve [eexists ; intros ? ; eauto]
+                | exists u ; intros ? ; exfalso ;
+                  match goal with H : is_ne_view u = false |- _ =>
+                    erewrite whne_is_ne_view in H ; [discriminate|eassumption] end ] | ] ;
+        now eapply termPrfIrrAlg
+      end ].
     all: try solve [now econstructor].
     - econstructor ; eauto. econstructor.
     - econstructor; tea; [intuition (auto with *)| now rewrite 2!Weakening.wk1_ren_on].

@@ -353,10 +353,15 @@ Proof.
     cbn; patch_rec_ret; econstructor.
     1: exact IHB.
     now constructor.
-  - intros **.
+  - intros * wt wu _ IHt _ IHu **.
     unfold graph.
     simp _conv conv_tm_red ; cbn.
-    now econstructor.
+    destruct (is_ne_view t) eqn:et ; cbn.
+    1: pose proof (is_ne_view_whne wt et) as [IHt' _]%IHt.
+    1: econstructor ; [exact (IHt' tt)|] ; cbn.
+    all: destruct (is_ne_view u) eqn:eu ; cbn ; try solve [econstructor].
+    all: pose proof (is_ne_view_whne wu eu) as [IHu' _]%IHu.
+    all: patch_rec_ret ; econstructor ; [exact (IHu' tt)|now econstructor].
 Qed.
 
 (* Corollary implem_conv_complete `{!ConvImplies de al} Γ A B :

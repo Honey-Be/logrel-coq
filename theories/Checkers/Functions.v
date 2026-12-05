@@ -236,6 +236,14 @@ Section Views.
     | tPAbsurd A e => nf_view1_ne (ne_view1_pabsurd A e)
     end.
 
+  (** Stage J: is a proof neutral? Neutral proofs are checked against themselves
+    (definitional proof irrelevance keeps their self-conversion as a premise). *)
+  Definition is_ne_view (t : term) : bool :=
+    match build_nf_view1 t with
+    | nf_view1_ne _ => true
+    | _ => false
+    end.
+
   Variant ty_view1 : term -> Type :=
     | ty_view1_ty {t} : ty_entry t -> ty_view1 t
     | ty_view1_small {t} : ne_view1 t -> ty_view1 t
@@ -849,7 +857,9 @@ Equations conv_tm_red : conv_stmt tm_red_state :=
     | palls A B A' B' :=
         rec (ty_state;Γ;tt;A;A') ;;
         rec (tm_state;Γ,,A;tProp;B;B') ;
-    | proofs _ _ _ := ok ;
+    | proofs _ _ _ :=
+        (if is_ne_view t then rec (ne_state;Γ;tt;t;t) ;; ok else ok) ;;
+        (if is_ne_view u then rec (ne_state;Γ;tt;u;u) ;; ok else ok) ;
     | neutrals _ _ _ :=
       rec (ne_state;Γ;tt;t;u) ;; ok ;
     | mismatch _ _ _ := raise head_mismatch ;
