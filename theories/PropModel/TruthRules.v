@@ -775,3 +775,104 @@ Qed.
 
 Lemma TmR_emptyElim Γ P P' e e' : TmR Γ tEmpty e e' -> TmR Γ P[e..] (tEmptyElim P e) (tEmptyElim P' e').
 Proof. intros H σ ξ σ' ξ' HE; destruct (RD_Empty _ _ _ _ _ _ (H _ _ _ _ HE)). Qed.
+
+(** ** Identity types *)
+
+Lemma ev_wk1 t a σ ξ d : GoodEnv ξ -> DE (ev t⟨↑⟩ (a .: σ) (d .: ξ)) (ev t σ ξ).
+Proof. intros hg; apply ev_ren_gen; intros x; [reflexivity|apply hg]. Qed.
+
+Lemma RT_wk1 k A a σ ξ d : GoodEnv ξ -> SE (kT k) (RT k A⟨↑⟩ (a .: σ) (d .: ξ)) (RT k A σ ξ).
+Proof. intros hg; apply DE_as, ev_wk1, hg. Qed.
+
+Lemma rd_idElim_refl A x P hr y e A1 z : rd e (tRefl A1 z) -> rd (tIdElim A x P hr y e) hr.
+Proof.
+  intros [r]; eapply rd_trans; [constructor; exact (redalg_idElim (A := A) (x := x) (P := P) (hr := hr) (y := y) r)|].
+  eapply rd_step; [exact (@idElimRefl A x P hr y A1 z)|apply rd_refl].
+Qed.
+
+Lemma ER_idctx Γ A x σ ξ a da b db r1 d1 r2 d2 : ER Γ σ ξ σ ξ ->
+  DE da da -> DE db db -> projT1 da = esk A -> projT1 db = esk A -> RD (esk A) A σ ξ a da b db ->
+  DE d1 d1 -> DE d2 d2 -> projT1 d1 = kN -> projT1 d2 = kN ->
+  (exists A1 z, rd r1 (tRefl A1 z)) -> (exists A1 z, rd r2 (tRefl A1 z)) ->
+  RD (esk A) A σ ξ x[σ] (ev x σ ξ) a da ->
+  ER (Γ,, A,, tId A⟨↑⟩ x⟨↑⟩ (tRel 0)) (r1 .: (a .: σ)) (d1 .: (da .: ξ)) (r2 .: (b .: σ)) (d2 .: (db .: ξ)).
+Proof.
+  intros HL hd hd' ea eb rab h1 h2 e1 e2 q1 q2 rx.
+  destruct (ER_good _ _ _ _ _ HL) as [hg _].
+  apply ER_cons; [apply ER_cons; assumption|assumption|assumption|exact e1|exact e2|].
+  apply RD_Id; split; [exact q1|split; [exact q2|]].
+  assert (ex : x⟨↑⟩[a .: σ] = x[σ]) by (now asimpl).
+  rewrite ex, esk_ren'.
+  eapply RD_tr_inv; [apply RT_wk1, hg|apply ev_wk1, hg|exact hd|exact rx].
+Qed.
+
+Lemma TmR_refl Γ A A' x x' : VCtx Γ -> TmR Γ A x x -> TmR Γ (tId A x x) (tRefl A x) (tRefl A' x').
+Proof.
+  intros V H σ ξ σ' ξ' HE; apply RD_Id.
+  split; [exists A[σ], x[σ]; apply rd_refl|split; [exists A'[σ'], x'[σ']; apply rd_refl|]].
+  exact (H _ _ _ _ (ER_refl_l _ _ _ _ _ V HE)).
+Qed.
+
+Lemma TmR_idElim Γ A A' x x' P P' hr hr' y y' e e' : VCtx Γ ->
+  TyV (Γ,, A,, tId A⟨↑⟩ x⟨↑⟩ (tRel 0)) P -> TyV Γ P[e .: y..] ->
+  SkTm Γ A x -> SkTm Γ A y -> SkTm Γ (tId A x y) e ->
+  TmR Γ A x x -> TmR Γ P[tRefl A x .: x..] hr hr' -> TmR Γ (tId A x y) e e' ->
+  TmR Γ P[e .: y..] (tIdElim A x P hr y e) (tIdElim A' x' P' hr' y' e').
+Proof.
+  intros V VP VS kx ky ke Hx Hr He σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  destruct (proj1 (RD_Id _ _ _ _ _ _ _ _ _) (He _ _ _ _ HE)) as (q1&[A2 [z2 q2]]&rxy).
+  assert (e2 : esk P[tRefl A x .: x..] = esk P) by
+    (apply esk_subst'; apply sk_free_scons; [reflexivity|apply sk_free_scons; [exact (proj1 kx)|exact sk_free_ids]]).
+  assert (e3 : esk P[e .: y..] = esk P) by
+    (apply esk_subst'; apply sk_free_scons; [exact (proj1 ke)|apply sk_free_scons; [exact (proj1 ky)|exact sk_free_ids]]).
+  pose proof (Hr _ _ _ _ HE) as r; rewrite e2 in r.
+  eapply RD_tr in r; [|apply RT_inst2; [exact (proj1 kx)|reflexivity|exact hg]|apply ev_proper, hg|apply ev_proper, hg'].
+  assert (HI : ER (Γ,, A,, tId A⟨↑⟩ x⟨↑⟩ (tRel 0)) ((tRefl A x)[σ] .: (x[σ] .: σ)) (dN .: (ev x σ ξ .: ξ))
+                 (e[σ] .: (y[σ] .: σ)) (ev e σ ξ .: (ev y σ ξ .: ξ))).
+  { apply ER_idctx; [exact HL|apply ev_proper, hg|apply ev_proper, hg|exact (sk_at _ _ _ _ _ kx hg sk)|
+      exact (sk_at _ _ _ _ _ ky hg sk)|exact rxy|exact dN_DE|apply ev_proper, hg|reflexivity|
+      exact (sk_at _ _ _ _ _ ke hg sk)|exists A[σ], x[σ]; apply rd_refl|exact q1|exact (Hx _ _ _ _ HL)]. }
+  destruct (VP _ _ _ _ HI) as (_&_&SP).
+  eapply RD_tr in r; [|exact SP|apply ev_proper, hg|apply ev_proper, hg'].
+  pose proof (TyV_per _ _ _ _ _ _ V VS HE) as PS; rewrite e3 in PS |- *.
+  assert (rS : RD (esk P) P[e .: y..] σ ξ hr[σ] (ev hr σ ξ) hr'[σ'] (ev hr' σ' ξ')).
+  { eapply RD_tr_inv; [apply RT_inst2; [exact (proj1 ky)|exact (proj1 ke)|exact hg]|apply ev_proper, hg|
+      apply ev_proper, hg'|exact r]. }
+  destruct q1 as [A1 [z1 q1]].
+  refine (RD_exp_r _ _ _ _ _ _ _ _ _ _ PS (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') (rd_idElim_refl _ _ _ _ _ _ _ _ q2)
+    (ev_proper _ _ _ hg') _).
+  exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ PS (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') (rd_idElim_refl _ _ _ _ _ _ _ _ q1)
+    (ev_proper _ _ _ hg) rS).
+Qed.
+
+Lemma TmR_idElim_refl Γ A x P hr y A' z : VCtx Γ -> TyV Γ A ->
+  TyV (Γ,, A,, tId A⟨↑⟩ x⟨↑⟩ (tRel 0)) P -> TyV Γ P[tRefl A' z .: y..] ->
+  SkTm Γ A x -> SkTm Γ A y -> TmR Γ A x y -> TmR Γ P[tRefl A x .: x..] hr hr ->
+  TmR Γ P[tRefl A' z .: y..] (tIdElim A x P hr y (tRefl A' z)) hr.
+Proof.
+  intros V VA VP VS kx ky Hxy Hr σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  pose proof (TmR_refl_l _ _ _ _ V VA Hxy) as Hx.
+  assert (e2 : esk P[tRefl A x .: x..] = esk P) by
+    (apply esk_subst'; apply sk_free_scons; [reflexivity|apply sk_free_scons; [exact (proj1 kx)|exact sk_free_ids]]).
+  assert (e3 : esk P[tRefl A' z .: y..] = esk P) by
+    (apply esk_subst'; apply sk_free_scons; [reflexivity|apply sk_free_scons; [exact (proj1 ky)|exact sk_free_ids]]).
+  pose proof (Hr _ _ _ _ HE) as r; rewrite e2 in r.
+  eapply RD_tr in r; [|apply RT_inst2; [exact (proj1 kx)|reflexivity|exact hg]|apply ev_proper, hg|apply ev_proper, hg'].
+  assert (HI : ER (Γ,, A,, tId A⟨↑⟩ x⟨↑⟩ (tRel 0)) ((tRefl A x)[σ] .: (x[σ] .: σ)) (dN .: (ev x σ ξ .: ξ))
+                 ((tRefl A' z)[σ] .: (y[σ] .: σ)) (dN .: (ev y σ ξ .: ξ))).
+  { apply ER_idctx; [exact HL|apply ev_proper, hg|apply ev_proper, hg|exact (sk_at _ _ _ _ _ kx hg sk)|
+      exact (sk_at _ _ _ _ _ ky hg sk)|exact (Hxy _ _ _ _ HL)|exact dN_DE|exact dN_DE|reflexivity|reflexivity|
+      exists A[σ], x[σ]; apply rd_refl|exists A'[σ], z[σ]; apply rd_refl|exact (Hx _ _ _ _ HL)]. }
+  destruct (VP _ _ _ _ HI) as (_&_&SP).
+  eapply RD_tr in r; [|exact SP|apply ev_proper, hg|apply ev_proper, hg'].
+  pose proof (TyV_per _ _ _ _ _ _ V VS HE) as PS; rewrite e3 in PS |- *.
+  assert (rS : RD (esk P) P[tRefl A' z .: y..] σ ξ hr[σ] (ev hr σ ξ) hr[σ'] (ev hr σ' ξ')).
+  { eapply RD_tr_inv; [apply RT_inst2; [exact (proj1 ky)|reflexivity|exact hg]|apply ev_proper, hg|
+      apply ev_proper, hg'|exact r]. }
+  exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ PS (ev_proper _ _ _ hg) (ev_proper _ _ _ hg')
+    (rd_idElim_refl _ _ _ _ _ _ _ _ (rd_refl _)) (ev_proper _ _ _ hg) rS).
+Qed.
