@@ -130,5 +130,11 @@ Definition elimConsHypTy (gp gq gr : grade) (A P : term) : term :=
 
 
 
+(** Stage J: impredicative propositions.  [tProp] is the (large) type of propositions,
+    [tPrf P] the (small) type of proofs of [P], [tPall A B] the proposition [∀ x : A. B]
+    for any type [A].  Falsity is [∀ X : Prop. X]; implication quantifies over proofs. *)
+Definition pFalse : term := tPall tProp (tRel 0).
+Definition pImp (P Q : term) : term := tPall (tPrf P) Q⟨↑⟩.
+
 Equations Derive NoConfusion EqDec for sort.
 Equations Derive NoConfusion Subterm EqDec for term.

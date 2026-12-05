@@ -534,6 +534,30 @@ Lemma wk_listElim {gp gq gr A P hn hc l Γ Δ} (ρ : Δ ≤ Γ) :
   tListElim gp gq gr A⟨ρ⟩ P⟨wk_up (tList A) ρ⟩ hn⟨ρ⟩ hc⟨ρ⟩ l⟨ρ⟩ = (tListElim gp gq gr A P hn hc l)⟨ρ⟩.
 Proof. reflexivity. Qed.
 
+Lemma wk_prop {Γ Δ} (ρ : Δ ≤ Γ) : tProp = tProp⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_prf {P Γ Δ} (ρ : Δ ≤ Γ) : tPrf P⟨ρ⟩ = (tPrf P)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_pall {A B Γ Δ} (ρ : Δ ≤ Γ) : tPall A⟨ρ⟩ B⟨wk_up A ρ⟩ = (tPall A B)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_plam {A t Γ Δ} (ρ : Δ ≤ Γ) : tPlam A⟨ρ⟩ t⟨wk_up A ρ⟩ = (tPlam A t)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_papp {t a Γ Δ} (ρ : Δ ≤ Γ) : tPapp t⟨ρ⟩ a⟨ρ⟩ = (tPapp t a)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_pabsurd {A e Γ Δ} (ρ : Δ ≤ Γ) : tPAbsurd A⟨ρ⟩ e⟨ρ⟩ = (tPAbsurd A e)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_pFalse {Γ Δ} (ρ : Δ ≤ Γ) : pFalse⟨ρ⟩ = pFalse.
+Proof. reflexivity. Qed.
+
+Lemma pFalse_subst σ : pFalse[σ] = pFalse.
+Proof. reflexivity. Qed.
+
 Lemma wk_to_ren_inj : forall Γ Δ (ρ1 ρ2 : Γ ≤ Δ), wk_to_ren ρ1 =1 wk_to_ren ρ2 -> ρ1 = ρ2.
 Proof.
 intros * Heq; apply wk_well_wk_wk_eq.

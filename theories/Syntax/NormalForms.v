@@ -23,6 +23,10 @@ Inductive whnf : term -> Type :=
   | whnf_tList {A} : whnf (tList A)
   | whnf_tNil {A} : whnf (tNil A)
   | whnf_tCons {A hd tl} : whnf (tCons A hd tl)
+  | whnf_tProp : whnf tProp
+  | whnf_tPrf {P} : whnf (tPrf P)
+  | whnf_tPall {A B} : whnf (tPall A B)
+  | whnf_tPlam {A t} : whnf (tPlam A t)
   | whnf_whne {n} : whne n -> whnf n
 with whne : term -> Type :=
   | whne_tRel {v} : whne (tRel v)
@@ -33,7 +37,11 @@ with whne : term -> Type :=
   | whne_tSnd {gr p} : whne p -> whne (tSnd gr p)
   | whne_tIdElim {A x P hr y e} : whne e -> whne (tIdElim A x P hr y e)
   | whne_tProdRec {r gr C t u} : whne t -> whne (tProdRec r gr C t u)
-  | whne_tListElim {gp gq gr A P hn hc l} : whne l -> whne (tListElim gp gq gr A P hn hc l).
+  | whne_tListElim {gp gq gr A P hn hc l} : whne l -> whne (tListElim gp gq gr A P hn hc l)
+  (** Stage J: proof applications and the elimination of a proof of ⊥ into any type never
+      reduce; proofs are not computed with (definitional proof irrelevance). *)
+  | whne_tPapp {t u} : whne (tPapp t u)
+  | whne_tPAbsurd {A e} : whne (tPAbsurd A e).
 
 #[global] Hint Constructors whne whnf : gen_typing.
 
@@ -73,6 +81,9 @@ Inductive isType : term -> Type :=
   | IdType {A x y} : isType (tId A x y)
   | SigWType {gr A B} : isType (tSigW gr A B)
   | ListType {A} : isType (tList A)
+  | PropSortType : isType tProp
+  | PrfType {P} : isType (tPrf P)
+  | PallType {A B} : isType (tPall A B)
   | NeType {A}  : whne A -> isType A.
 
 Inductive isPosType : term -> Type :=
@@ -82,6 +93,7 @@ Inductive isPosType : term -> Type :=
   | IdPos {A x y} : isPosType (tId A x y)
   | SigWPos {gr A B} : isPosType (tSigW gr A B)
   | ListPos {A} : isPosType (tList A)
+  | PropSortPos : isPosType tProp
   | NePos {A}  : whne A -> isPosType A.
 
 Inductive isFun : term -> Type :=
@@ -285,7 +297,11 @@ Inductive isCanonical : term -> Type :=
   | can_tPairW {gr A B a b}: isCanonical (tPairW gr A B a b)
   | can_tList {A} : isCanonical (tList A)
   | can_tNil {A} : isCanonical (tNil A)
-  | can_tCons {A hd tl} : isCanonical (tCons A hd tl).
+  | can_tCons {A hd tl} : isCanonical (tCons A hd tl)
+  | can_tProp : isCanonical tProp
+  | can_tPrf {P} : isCanonical (tPrf P)
+  | can_tPall {A B} : isCanonical (tPall A B)
+  | can_tPlam {A t} : isCanonical (tPlam A t).
 
 #[global] Hint Constructors isCanonical : gen_typing.
 
@@ -357,7 +373,10 @@ Variant ty_entry : term -> Type :=
 | eSig gr A B : ty_entry (tSig gr A B)
 | eId A x y : ty_entry (tId A x y)
 | eSigW gr A B : ty_entry (tSigW gr A B)
-| eList A : ty_entry (tList A).
+| eList A : ty_entry (tList A)
+| eProp : ty_entry tProp
+| ePrf P : ty_entry (tPrf P)
+| ePall A B : ty_entry (tPall A B).
 
 Variant nat_entry : term -> Type :=
 | eZero : nat_entry tZero
