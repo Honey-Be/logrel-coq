@@ -517,3 +517,261 @@ Proof.
     eapply RD_tr_inv in h2; [|exact SB|exact (dsnd_DE _ _ dp)|exact (dsnd_DE _ _ dp')].
     exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ PB (dsnd_DE _ _ dp) (dsnd_DE _ _ dp') (rd_snd _ _ _ _ _ _) (DE_sym _ _ sl) h2).
 Qed.
+
+(** ** Natural numbers *)
+
+Lemma DE_kN d : projT1 d = kN -> DE d dN.
+Proof. intros e; rewrite (D_eta _ d e); apply DE_existT; exact I. Qed.
+
+Lemma TmR_zero Γ : TmR Γ tNat tZero tZero.
+Proof. intros σ ξ σ' ξ' _; apply RD_Nat, natR0; apply rd_refl. Qed.
+
+Lemma TmR_succ Γ n n' : TmR Γ tNat n n' -> TmR Γ tNat (tSucc n) (tSucc n').
+Proof.
+  intros H σ ξ σ' ξ' HE; apply RD_Nat.
+  refine (natRS _ _ n[σ] n'[σ'] (rd_refl _) (rd_refl _) _).
+  exact (proj1 (RD_Nat _ _ _ _ _ _) (H _ _ _ _ HE)).
+Qed.
+
+Lemma NatR_refl_l t u : NatR t u -> NatR t t.
+Proof. intros h; exact (NatR_trans _ _ _ h (NatR_sym _ _ h)). Qed.
+
+Lemma NatIter_det {k} (z : Sem k) st t v v' : NatIter z st t v -> NatIter z st t v' -> v = v'.
+Proof.
+  intros h; induction h as [t r|t t1 w r h IH] in v' |- *; intros h'; inversion h'; subst.
+  - reflexivity.
+  - exfalso; eapply rd_zero_succ; eassumption.
+  - exfalso; eapply rd_zero_succ; eassumption.
+  - match goal with r1 : rd t (tSucc ?a), r2 : rd t (tSucc ?b) |- _ =>
+      pose proof (rd_succ_inj _ _ _ r1 r2) as ee end; subst.
+    f_equal; apply IH; assumption.
+Qed.
+
+Lemma rd_natElim gp gq P hz hs m m' : rd m m' -> rd (tNatElim gp gq P hz hs m) (tNatElim gp gq P hz hs m').
+Proof. intros [r]; constructor; apply redalg_natElim, r. Qed.
+
+Lemma rd_natElim_zero gp gq P hz hs m : rd m tZero -> rd (tNatElim gp gq P hz hs m) hz.
+Proof. intros r; eapply rd_trans; [apply rd_natElim, r|eapply rd_step; [exact (@natElimZero gp gq P hz hs)|apply rd_refl]]. Qed.
+
+Lemma rd_natElim_succ gp gq P hz hs m m1 : rd m (tSucc m1) ->
+  rd (tNatElim gp gq P hz hs m) (tApp gq (tApp gp hs m1) (tNatElim gp gq P hz hs m1)).
+Proof. intros r; eapply rd_trans; [apply rd_natElim, r|eapply rd_step; [exact (@natElimSucc gp gq P hz hs m1)|apply rd_refl]]. Qed.
+
+Definition NE_z k hz σ ξ : Sem k := as_ k (ev hz σ ξ).
+Definition NE_st k gp gq P hz hs σ ξ : term -> Sem k -> Sem k :=
+  fun t1 w => as_ k (dapp (dapp (ev hs σ ξ) t1 dN)
+    (tNatElim gp gq P[up_term_term σ] hz[σ] hs[σ] t1) (existT Sem k w)).
+
+Lemma ev_natElim_DE k gp gq P hz hs n σ ξ w : esk P = k ->
+  NatIter (NE_z k hz σ ξ) (NE_st k gp gq P hz hs σ ξ) n[σ] w -> SE k w w ->
+  DE (ev (tNatElim gp gq P hz hs n) σ ξ) (existT Sem k w).
+Proof.
+  intros e i sw; subst k; cbn [ev]; apply DE_existT, selR_single; [|exact sw].
+  intros v; split; [intros h; exact (NatIter_det _ _ _ _ _ h i)|intros ->; exact i].
+Qed.
+
+(** The step type [P[S x/x]] under the binder of the hypothesis. *)
+Lemma RT_succ_step k P a m σ ξ d : GoodEnv ξ -> DE d d ->
+  SE (kT k) (RT k (P[tSucc (tRel 0)]⇑)⟨↑⟩ (a .: (m .: σ)) (d .: (dN .: ξ))) (RT k P (tSucc m .: σ) (dN .: ξ)).
+Proof.
+  intros hg hd.
+  assert (hg1 : GoodEnv (dN .: ξ)) by (apply good_scons; [exact hg|exact dN_DE]).
+  eapply SE_trans; [apply RT_ren, good_scons; [exact hg1|exact hd]|].
+  eapply SE_trans; [apply (RT_DE _ _ _ _ (m .: σ) (dN .: ξ)); intros x; [reflexivity|apply hg1]|].
+  eapply SE_trans; [apply RT_subst; [|exact hg1]|].
+  - apply sk_free_scons; [reflexivity|intros x; reflexivity].
+  - apply RT_DE; intros [|x]; [reflexivity|reflexivity|exact dN_DE|apply hg].
+Qed.
+
+Lemma natElim_iter Γ gp gq P P' hz hz' hs hs' σ ξ σ' ξ' :
+  VCtx Γ -> TyV (Γ,, tNat) P -> SkTm Γ (elimSuccHypTy gp gq P) hs -> SkTm Γ (elimSuccHypTy gp gq P) hs' ->
+  ER Γ σ ξ σ' ξ' -> projT1 (ev hz σ ξ) = esk P -> projT1 (ev hz' σ' ξ') = esk P ->
+  RD (esk P) P[tZero..] σ ξ hz[σ] (ev hz σ ξ) hz'[σ'] (ev hz' σ' ξ') ->
+  RD (esk (elimSuccHypTy gp gq P)) (elimSuccHypTy gp gq P) σ ξ hs[σ] (ev hs σ ξ) hs'[σ'] (ev hs' σ' ξ') ->
+  forall m m', NatR m m' -> exists w w',
+    NatIter (NE_z (esk P) hz σ ξ) (NE_st (esk P) gp gq P hz hs σ ξ) m w /\
+    NatIter (NE_z (esk P) hz' σ' ξ') (NE_st (esk P) gp gq P' hz' hs' σ' ξ') m' w' /\
+    SE (esk P) w w /\ SE (esk P) w' w' /\
+    RD (esk P) P (m .: σ) (dN .: ξ) (tNatElim gp gq P[up_term_term σ] hz[σ] hs[σ] m) (existT Sem (esk P) w)
+      (tNatElim gp gq P'[up_term_term σ'] hz'[σ'] hs'[σ'] m') (existT Sem (esk P) w').
+Proof.
+  intros V VP ks ks' HE ez ez' Hz Hs.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  assert (EN : forall m1 m2, NatR m1 m2 -> ER (Γ,, tNat) (m1 .: σ) (dN .: ξ) (m2 .: σ) (dN .: ξ)).
+  { intros m1 m2 h; apply (ER_cons _ tNat _ _ _ _ _ _ _ _ HL dN_DE dN_DE eq_refl eq_refl), RD_Nat, h. }
+  assert (dz : DE (ev hz σ ξ) (existT Sem (esk P) (NE_z (esk P) hz σ ξ))) by
+    (unfold NE_z; rewrite <- (D_eta _ _ ez); apply ev_proper, hg).
+  assert (dz' : DE (ev hz' σ' ξ') (existT Sem (esk P) (NE_z (esk P) hz' σ' ξ'))) by
+    (unfold NE_z; rewrite <- (D_eta _ _ ez'); apply ev_proper, hg').
+  assert (ss : projT1 (ev hs σ ξ) = mkA kN (mkA (esk P) (esk (P[tSucc (tRel 0)]⇑)⟨↑⟩))) by
+    exact (sk_at _ _ _ σ ξ ks hg sk).
+  assert (ss' : projT1 (ev hs' σ' ξ') = mkA kN (mkA (esk P) (esk (P[tSucc (tRel 0)]⇑)⟨↑⟩))) by
+    exact (sk_at _ _ _ σ' ξ' ks' hg' sk').
+  assert (eQ : esk (P[tSucc (tRel 0)]⇑)⟨↑⟩ = esk P).
+  { rewrite esk_ren'; apply esk_subst'; apply sk_free_scons; [reflexivity|intros x; reflexivity]. }
+  induction 1 as [m m' r r'|m m' m1 m1' r r' H IH].
+  - exists (NE_z (esk P) hz σ ξ), (NE_z (esk P) hz' σ' ξ').
+    split; [apply ni_zero, r|split; [apply ni_zero, r'|]].
+    split; [apply DE_as, ev_proper, hg|split; [apply DE_as, ev_proper, hg'|]].
+    destruct (VP _ _ _ _ (EN _ _ (natR0 _ _ (rd_refl _) r))) as (_&_&S0).
+    destruct (VP _ _ _ _ (EN _ _ (NatR_refl_l _ _ (natR0 _ _ r r')))) as (PM&_&_).
+    pose proof Hz as h0.
+    eapply RD_tr in h0; [|apply RT_inst1; [reflexivity|exact hg]|exact dz|exact dz'].
+    eapply RD_tr in h0; [|exact S0|apply DE_existT, DE_as, ev_proper, hg|apply DE_existT, DE_as, ev_proper, hg'].
+    refine (RD_exp_r _ _ _ _ _ _ _ _ _ _ PM _ _ (rd_natElim_zero _ _ _ _ _ _ r') _ _);
+      [apply DE_existT, DE_as, ev_proper, hg|apply DE_existT, DE_as, ev_proper, hg'|apply DE_existT, DE_as, ev_proper, hg'|].
+    exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ PM (DE_existT _ _ _ (DE_as _ _ _ (ev_proper _ _ _ hg)))
+      (DE_existT _ _ _ (DE_as _ _ _ (ev_proper _ _ _ hg'))) (rd_natElim_zero _ _ _ _ _ _ r)
+      (DE_existT _ _ _ (DE_as _ _ _ (ev_proper _ _ _ hg))) h0).
+  - destruct IH as (w1&w1'&i1&i1'&sw1&sw1'&r1).
+    set (E1 := tNatElim gp gq P[up_term_term σ] hz[σ] hs[σ] m1) in *.
+    set (E1' := tNatElim gp gq P'[up_term_term σ'] hz'[σ'] hs'[σ'] m1') in *.
+    set (D1 := dapp (dapp (ev hs σ ξ) m1 dN) E1 (existT Sem (esk P) w1)).
+    set (D1' := dapp (dapp (ev hs' σ' ξ') m1' dN) E1' (existT Sem (esk P) w1')).
+    assert (dd : DE D1 D1) by (apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg|exact dN_DE]|apply DE_existT, sw1]).
+    assert (dd' : DE D1' D1') by (apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg'|exact dN_DE]|apply DE_existT, sw1']).
+    assert (k1 : projT1 D1 = esk P) by (rewrite <- eQ; apply (dapp_sk' _ _ _ (esk P)), (dapp_sk' _ _ _ kN), ss).
+    assert (k1' : projT1 D1' = esk P) by (rewrite <- eQ; apply (dapp_sk' _ _ _ (esk P)), (dapp_sk' _ _ _ kN), ss').
+    exists (as_ (esk P) D1), (as_ (esk P) D1').
+    split; [exact (ni_succ _ _ _ _ _ r i1)|split; [exact (ni_succ _ _ _ _ _ r' i1')|]].
+    split; [apply DE_as, dd|split; [apply DE_as, dd'|]].
+    pose proof (proj1 (RD_Pi gp tNat (arr gq P P[tSucc (tRel 0)]⇑) σ ξ _ _ _ _ ss ss') Hs m1 dN m1' dN dN_DE dN_DE eq_refl eq_refl
+      (proj2 (RD_Nat _ _ _ _ _ _) H)) as h1.
+    pose proof (proj1 (RD_Pi gq P (P[tSucc (tRel 0)]⇑)⟨↑⟩ (m1 .: σ) (dN .: ξ) _ _ _ _ ((dapp_sk' _ _ _ kN _) ss) ((dapp_sk' _ _ _ kN _) ss')) h1
+      E1 (existT Sem (esk P) w1) E1' (existT Sem (esk P) w1') (DE_existT _ _ _ sw1) (DE_existT _ _ _ sw1')
+      eq_refl eq_refl r1) as h2.
+    rewrite eQ in h2.
+    eapply RD_tr in h2; [|apply RT_succ_step; [exact hg|apply DE_existT, sw1]|exact dd|exact dd'].
+    destruct (VP _ _ _ _ (EN _ _ (natRS _ _ _ _ (rd_refl _) r (NatR_refl_l _ _ H)))) as (_&_&S1).
+    destruct (VP _ _ _ _ (EN _ _ (NatR_refl_l _ _ (natRS _ _ _ _ r r' H)))) as (PM&_&_).
+    eapply RD_tr in h2; [|exact S1|exact dd|exact dd'].
+    assert (e1 : DE D1 (existT Sem (esk P) (as_ (esk P) D1))) by (rewrite <- (D_eta _ _ k1); exact dd).
+    assert (e1' : DE D1' (existT Sem (esk P) (as_ (esk P) D1'))) by (rewrite <- (D_eta _ _ k1'); exact dd').
+    refine (RD_exp_r _ _ _ _ _ _ _ _ _ _ PM _ _ (rd_natElim_succ _ _ _ _ _ _ _ r') _ _);
+      [apply DE_existT, DE_as, dd|apply DE_existT, DE_as, dd'|apply DE_existT, DE_as, dd'|].
+    refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PM _ _ (rd_natElim_succ _ _ _ _ _ _ _ r) _ _);
+      [apply DE_existT, DE_as, dd|apply DE_existT, DE_as, dd'|apply DE_existT, DE_as, dd|].
+    eapply RD_tr; [exact (proj1 PM)|exact e1|exact e1'|exact h2].
+Qed.
+
+Lemma TmR_natElim Γ gp gq P P' hz hz' hs hs' n n' :
+  VCtx Γ -> TyV (Γ,, tNat) P -> esk P' = esk P ->
+  SkTm Γ P[tZero..] hz -> SkTm Γ P[tZero..] hz' ->
+  SkTm Γ (elimSuccHypTy gp gq P) hs -> SkTm Γ (elimSuccHypTy gp gq P) hs' -> SkTm Γ tNat n ->
+  TmR Γ P[tZero..] hz hz' -> TmR Γ (elimSuccHypTy gp gq P) hs hs' -> TmR Γ tNat n n' ->
+  TmR Γ P[n..] (tNatElim gp gq P hz hs n) (tNatElim gp gq P' hz' hs' n').
+Proof.
+  intros V VP eP khz khz' khs khs' kn Hz Hs Hn σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  assert (e0 : esk P[tZero..] = esk P) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  assert (en : esk P[n..] = esk P) by (apply esk_subst'; apply sk_free_scons; [exact (proj1 kn)|exact sk_free_ids]).
+  assert (ez : projT1 (ev hz σ ξ) = esk P) by (rewrite <- e0; exact (sk_at _ _ _ σ ξ khz hg sk)).
+  assert (ez' : projT1 (ev hz' σ' ξ') = esk P) by (rewrite <- e0; exact (sk_at _ _ _ σ' ξ' khz' hg' sk')).
+  pose proof (Hz _ _ _ _ HE) as rz; rewrite e0 in rz.
+  destruct (natElim_iter Γ gp gq P P' hz hz' hs hs' σ ξ σ' ξ' V VP khs khs' HE ez ez' rz (Hs _ _ _ _ HE) _ _
+    (proj1 (RD_Nat _ _ _ _ _ _) (Hn _ _ _ _ HE))) as (w&w'&i&i'&sw&sw'&r).
+  rewrite en.
+  eapply RD_tr_inv; [|exact (ev_natElim_DE _ _ _ _ _ _ _ _ _ _ eq_refl i sw)|
+    exact (ev_natElim_DE _ _ _ _ _ _ _ _ _ _ eP i' sw')|exact r].
+  eapply SE_trans; [apply RT_inst1; [exact (proj1 kn)|exact hg]|].
+  apply RT_DE; intros [|x]; [reflexivity|reflexivity|apply DE_kN; exact (sk_at _ _ _ σ ξ kn hg sk)|apply hg].
+Qed.
+
+Lemma TmR_natElim_zero Γ gp gq P hz hs : VCtx Γ -> TyV Γ P[tZero..] -> SkTm Γ P[tZero..] hz ->
+  TmR Γ P[tZero..] hz hz -> TmR Γ P[tZero..] (tNatElim gp gq P hz hs tZero) hz.
+Proof.
+  intros V VP khz Hz σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  assert (e0 : esk P[tZero..] = esk P) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  assert (ez : projT1 (ev hz σ ξ) = esk P) by (rewrite <- e0; exact (sk_at _ _ _ σ ξ khz hg sk)).
+  assert (dz : DE (ev (tNatElim gp gq P hz hs tZero) σ ξ) (ev hz σ ξ)).
+  { eapply DE_trans; [exact (ev_natElim_DE (esk P) gp gq P hz hs tZero σ ξ (NE_z (esk P) hz σ ξ) eq_refl
+      (ni_zero _ _ _ (rd_refl _)) (DE_as _ _ _ (ev_proper _ _ _ hg)))|].
+    unfold NE_z; rewrite <- (D_eta _ _ ez); apply ev_proper, hg. }
+  refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ (TyV_per _ _ _ _ _ _ V VP HE) (ev_proper _ _ _ hg) (ev_proper _ _ _ hg')
+    _ (DE_sym _ _ dz) (Hz _ _ _ _ HE)).
+  exact (rd_natElim_zero _ _ _ _ _ _ (rd_refl _)).
+Qed.
+
+Lemma succ_hyp_app gp gq P hs hs' σ ξ σ' ξ' m m' a da a' da' : GoodEnv ξ -> GoodEnv ξ' ->
+  projT1 (ev hs σ ξ) = esk (elimSuccHypTy gp gq P) -> projT1 (ev hs' σ' ξ') = esk (elimSuccHypTy gp gq P) ->
+  RD (esk (elimSuccHypTy gp gq P)) (elimSuccHypTy gp gq P) σ ξ hs[σ] (ev hs σ ξ) hs'[σ'] (ev hs' σ' ξ') ->
+  NatR m m' -> DE da da -> DE da' da' -> projT1 da = esk P -> projT1 da' = esk P ->
+  RD (esk P) P (m .: σ) (dN .: ξ) a da a' da' ->
+  RD (esk P) P (tSucc m .: σ) (dN .: ξ) (tApp gq (tApp gp hs[σ] m) a) (dapp (dapp (ev hs σ ξ) m dN) a da)
+    (tApp gq (tApp gp hs'[σ'] m') a') (dapp (dapp (ev hs' σ' ξ') m' dN) a' da').
+Proof.
+  intros hg hg' ss ss' Hs H hd hd' ea ea' r.
+  assert (eQ : esk (P[tSucc (tRel 0)]⇑)⟨↑⟩ = esk P).
+  { rewrite esk_ren'; apply esk_subst'; apply sk_free_scons; [reflexivity|intros x; reflexivity]. }
+  pose proof (proj1 (RD_Pi gp tNat (arr gq P P[tSucc (tRel 0)]⇑) σ ξ _ _ _ _ ss ss') Hs m dN m' dN dN_DE dN_DE
+    eq_refl eq_refl (proj2 (RD_Nat _ _ _ _ _ _) H)) as h1.
+  pose proof (proj1 (RD_Pi gq P (P[tSucc (tRel 0)]⇑)⟨↑⟩ (m .: σ) (dN .: ξ) _ _ _ _
+    ((dapp_sk' _ _ _ kN _) ss) ((dapp_sk' _ _ _ kN _) ss')) h1 a da a' da' hd hd' ea ea' r) as h2.
+  rewrite eQ in h2.
+  eapply RD_tr in h2; [exact h2|apply RT_succ_step; [exact hg|exact hd]| |].
+  - apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg|exact dN_DE]|exact hd].
+  - apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg'|exact dN_DE]|exact hd'].
+Qed.
+
+Lemma TmR_natElim_succ Γ gp gq P hz hs n : VCtx Γ -> TyV (Γ,, tNat) P -> TyV Γ P[(tSucc n)..] ->
+  SkTm Γ P[tZero..] hz -> SkTm Γ (elimSuccHypTy gp gq P) hs -> SkTm Γ tNat n ->
+  TmR Γ P[tZero..] hz hz -> TmR Γ (elimSuccHypTy gp gq P) hs hs -> TmR Γ tNat n n ->
+  TmR Γ P[(tSucc n)..] (tNatElim gp gq P hz hs (tSucc n)) (tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n)).
+Proof.
+  intros V VP VS khz khs kn Hz Hs Hn σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  assert (e0 : esk P[tZero..] = esk P) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  assert (en : esk P[n..] = esk P) by (apply esk_subst'; apply sk_free_scons; [exact (proj1 kn)|exact sk_free_ids]).
+  assert (es : esk P[(tSucc n)..] = esk P) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  assert (ez : projT1 (ev hz σ ξ) = esk P) by (rewrite <- e0; exact (sk_at _ _ _ σ ξ khz hg sk)).
+  pose proof (TmR_natElim Γ gp gq P P hz hz hs hs n n V VP eq_refl khz khz khs khs kn Hz Hs Hn _ _ _ _ HE) as rE.
+  rewrite en in rE.
+  eapply RD_tr in rE; [|eapply SE_trans; [apply RT_inst1; [exact (proj1 kn)|exact hg]|apply (RT_DE _ _ _ _ (n[σ] .: σ) (dN .: ξ)); intros [|x];
+    [reflexivity|reflexivity|apply DE_kN; exact (sk_at _ _ _ σ ξ kn hg sk)|apply hg]]|
+    apply ev_proper, hg|apply ev_proper, hg'].
+  pose proof (succ_hyp_app gp gq P hs hs σ ξ σ' ξ' n[σ] n[σ'] (tNatElim gp gq P hz hs n)[σ]
+    (ev (tNatElim gp gq P hz hs n) σ ξ) (tNatElim gp gq P hz hs n)[σ'] (ev (tNatElim gp gq P hz hs n) σ' ξ') hg hg' (sk_at _ _ _ σ ξ khs hg sk)
+    (sk_at _ _ _ σ' ξ' khs hg' sk') (Hs _ _ _ _ HE) (proj1 (RD_Nat _ _ _ _ _ _) (Hn _ _ _ _ HE))
+    (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') eq_refl eq_refl rE) as sh.
+  pose proof (TyV_per _ _ _ _ _ _ V VS HE) as PS; rewrite es in PS |- *.
+  assert (dR : forall σ0 ξ0, GoodEnv ξ0 -> SkEnv Γ ξ0 ->
+    DE (ev (tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n)) σ0 ξ0)
+       (dapp (dapp (ev hs σ0 ξ0) n[σ0] dN) (tNatElim gp gq P hz hs n)[σ0] (ev (tNatElim gp gq P hz hs n) σ0 ξ0))).
+  { intros σ0 ξ0 h0 s0; cbn [ev]; apply dapp_DE; [apply dapp_DE; [apply ev_proper, h0|]|exact (ev_proper (tNatElim gp gq P hz hs n) σ0 ξ0 h0)].
+    apply DE_kN; exact (sk_at _ _ _ σ0 ξ0 kn h0 s0). }
+  assert (rR : RD (esk P) P[(tSucc n)..] σ ξ (tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n))[σ]
+     (ev (tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n)) σ ξ)
+     (tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n))[σ']
+     (ev (tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n)) σ' ξ')).
+  { eapply RD_tr_inv; [apply RT_inst1; [reflexivity|exact hg]|apply dR; assumption|apply dR; assumption|exact sh]. }
+  pose proof (proj1 (RD_Nat _ _ _ _ _ _) (Hn _ _ _ _ HL)) as hnn.
+  pose proof (Hz _ _ _ _ HL) as rzL; rewrite e0 in rzL.
+  destruct (natElim_iter Γ gp gq P P hz hz hs hs σ ξ σ ξ V VP khs khs HL ez ez rzL (Hs _ _ _ _ HL) _ _ hnn)
+    as (w&_&i&_&sw&_&_).
+  assert (dL : DE (ev (tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n)) σ ξ)
+                  (ev (tNatElim gp gq P hz hs (tSucc n)) σ ξ)).
+  { eapply DE_trans; [apply dR; assumption|].
+    assert (k1 : projT1 (dapp (dapp (ev hs σ ξ) n[σ] dN) (tNatElim gp gq P[up_term_term σ] hz[σ] hs[σ] n[σ])
+      (existT Sem (esk P) w)) = esk P).
+    { assert (eQ : esk (P[tSucc (tRel 0)]⇑)⟨↑⟩ = esk P).
+      { rewrite esk_ren'; apply esk_subst'; apply sk_free_scons; [reflexivity|intros x; reflexivity]. }
+      etransitivity; [|exact eQ].
+      apply (dapp_sk' _ _ _ (esk P)), (dapp_sk' _ _ _ kN); exact (sk_at _ _ _ σ ξ khs hg sk). }
+    eapply DE_trans; [apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg|exact dN_DE]|]|].
+    - exact (ev_natElim_DE _ _ _ _ _ _ _ _ _ _ eq_refl i sw).
+    - apply DE_sym; eapply DE_trans; [exact (ev_natElim_DE (esk P) gp gq P hz hs (tSucc n) σ ξ _ eq_refl
+        (ni_succ _ _ _ _ _ (rd_refl _) i) (DE_as _ _ _ (dapp_DE _ _ _ _ _ (dapp_DE _ _ _ _ _ (ev_proper _ _ _ hg) dN_DE)
+          (DE_existT _ _ _ sw))))|].
+      unfold NE_st; rewrite <- (D_eta _ _ k1).
+      apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg|exact dN_DE]|apply DE_existT, sw]. }
+  refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PS (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') _ dL rR).
+  exact (rd_natElim_succ _ _ _ _ _ _ _ (rd_refl _)).
+Qed.
+
+(** ** The empty type *)
+
+Lemma TmR_emptyElim Γ P P' e e' : TmR Γ tEmpty e e' -> TmR Γ P[e..] (tEmptyElim P e) (tEmptyElim P' e').
+Proof. intros H σ ξ σ' ξ' HE; destruct (RD_Empty _ _ _ _ _ _ (H _ _ _ _ HE)). Qed.
