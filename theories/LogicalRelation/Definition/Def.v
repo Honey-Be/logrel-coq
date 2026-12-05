@@ -1,7 +1,7 @@
 (** * LogRel.LogicalRelation.Definition.Def : Definition of the logical relation *)
 From Stdlib Require Import CRelationClasses.
 From LogRel Require Import Utils Syntax.All GenericTyping.
-From LogRel.LogicalRelation.Definition Require Import Prelude Ne Universe Poly Pi Sig Nat Empty Id SigW List.
+From LogRel.LogicalRelation.Definition Require Import Prelude Ne Universe Poly Pi Sig Nat Empty Id SigW List PropSort.
 
 
 Set Primitive Projections.
@@ -39,6 +39,10 @@ Inductive LR@{i j k} `{ta : tag}
     LR rec Γ A B (SigWRedTmEq ΣA)
   | LRList {Γ A B} (LA : ListRedTyPack@{j} Γ A B) (LAad : ListRedTyAdequate@{j k} (LR rec) LA) :
     LR rec Γ A B (ListRedTmEq LA)
+  | LRPropSort {Γ A B} (PA : [Γ ||-Prop A ≅ B]) :
+    LR rec Γ A B (PropRedTmEq Γ)
+  | LRPrf {Γ A B} (PA : [Γ ||-Prf A ≅ B]) :
+    LR rec Γ A B (PrfRedTmEq Γ A B PA)
   .
 
 Set Elimination Schemes.
@@ -119,6 +123,14 @@ Section MoreDefs.
     (LAad : ListRedTyAdequate (LR (LogRelRec@{i j k} l)) LA)
     : [LogRel@{i j k l} l | Γ ||- A ≅ B] :=
     LRbuild (LRList (LogRelRec l) LA LAad).
+
+  Definition LRPropSort_@{i j k l} l {Γ A B} (PA : [Γ ||-Prop A ≅ B])
+    : [LogRel@{i j k l} l | Γ ||- A ≅ B] :=
+    LRbuild (LRPropSort (LogRelRec l) PA).
+
+  Definition LRPrf_@{i j k l} l {Γ A B} (PA : [Γ ||-Prf A ≅ B])
+    : [LogRel@{i j k l} l | Γ ||- A ≅ B] :=
+    LRbuild (LRPrf (LogRelRec l) PA).
 
 End MoreDefs.
 

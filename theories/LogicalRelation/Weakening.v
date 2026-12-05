@@ -246,6 +246,22 @@ Section Weakenings.
     - rewrite 2!wk_list; eapply convty_wk; tea; eapply LA.(ListRedTy.eq).
   Defined.
 
+  Lemma wkPropSort {Γ A B Δ} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) : [Γ ||-Prop A ≅ B] -> [Δ ||-Prop A⟨ρ⟩ ≅ B⟨ρ⟩].
+  Proof.
+    intros []; constructor; change tProp with tProp⟨ρ⟩; gtyping.
+  Qed.
+
+  Lemma wkPrf {Γ A B Δ} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) (PA : [Γ ||-Prf A ≅ B]) : [Δ ||-Prf A⟨ρ⟩ ≅ B⟨ρ⟩].
+  Proof.
+    destruct PA as [pL pR rL rR wL wR e].
+    unshelve eapply (@Build_PrfRedTy _ _ _ _ _ _ _ _ pL⟨ρ⟩ pR⟨ρ⟩).
+    - change (tPrf pL⟨ρ⟩) with (tPrf pL)⟨ρ⟩; now eapply redtywf_wk.
+    - change (tPrf pR⟨ρ⟩) with (tPrf pR)⟨ρ⟩; now eapply redtywf_wk.
+    - change tProp with tProp⟨ρ⟩; now eapply ty_wk.
+    - change tProp with tProp⟨ρ⟩; now eapply ty_wk.
+    - change tProp with tProp⟨ρ⟩; now eapply convtm_wk.
+  Defined.
+
   Lemma wkLR_rec@{h i j k l} {l} (ih : forall l', l' << l -> wkStmt@{h i j k} l') :
     wkStmt@{i j k l} l.
   Proof.
@@ -305,6 +321,19 @@ Section Weakenings.
           now eapply (ihpar ih).
         * intros; constructor; cbn; rewrite wk_list.
           now eapply wkNeNfEq.
+    - intros; unshelve econstructor.
+      + intros; now eapply LRPropSort_, wkPropSort.
+      + cbn; intros Δ ρ wfΔ t u [nfL nfR rL rR pL pR e]; exists nfL⟨ρ⟩ nfR⟨ρ⟩;
+          change tProp with tProp⟨ρ⟩.
+        1,2: now eapply redtmwf_wk.
+        1,2: now eapply isProp_ren.
+        now eapply convtm_wk.
+    - intros PA _; unshelve econstructor.
+      + intros; now eapply LRPrf_, wkPrf.
+      + destruct PA as [pL pR rL rR wL wR e]; cbn; intros Δ ρ wfΔ t u [nfL nfR redl redr whl whr].
+        exists nfL⟨ρ⟩ nfR⟨ρ⟩; unfold PrfRedTy.outTy in *; cbn in *.
+        1,2: change (tPrf pL⟨ρ⟩) with (tPrf pL)⟨ρ⟩; now eapply redtmwf_wk.
+        1,2: now eapply whnf_ren.
   Qed.
 
   Theorem wkLR0@{i j k l} : wkStmt@{i j k l} zero.

@@ -42,6 +42,11 @@ Proof.
     econstructor; tea; constructor; tea; now eapply red_redtywf_trans.
   - intros [] **; cbn in *; apply LRList'.
     econstructor; tea; now eapply red_redtywf_trans.
+  - intros [] **; apply LRPropSort_.
+    constructor; tea; now eapply red_redtywf_trans.
+  - intros [pL pR rL rR wL wR e] **; apply LRPrf_.
+    unshelve eapply (@Build_PrfRedTy _ _ _ _ _ _ _ _ pL pR); tea.
+    now eapply red_redtywf_trans.
 Qed.
 
 Lemma redwfSubst {Γ A B B' l} :
@@ -121,6 +126,10 @@ Proof.
     4: tea.
     2: now eapply red_redtmwf_trans.
     all: cbn; eauto.
+  - intros * [nfL nfR rL rR pL pR e] **; exists nfL nfR; tea.
+    now eapply red_redtmwf_trans.
+  - intros * [nfL nfR rL rR wL wR] **; exists nfL nfR; tea.
+    now eapply red_redtmwf_trans.
 Qed.
 
 
@@ -183,6 +192,10 @@ Proof.
   - intros [] _; cbn in *; apply LRList'; econstructor.
     1,2: eapply redtywf_refl; gtyping.
     all: tea.
+  - intros []; cbn in *; apply LRPropSort_; econstructor; gtyping.
+  - intros [pL pR rL rR wL wR e]; cbn in *; apply LRPrf_.
+    unshelve eapply (@Build_PrfRedTy _ _ _ _ _ _ _ _ pL pR); tea.
+    1,2: eapply redtywf_refl; gtyping.
 Qed.
 
 Lemma redFwd' {Γ l A B} (lr : [Γ ||-<l> A ≅ B]) :

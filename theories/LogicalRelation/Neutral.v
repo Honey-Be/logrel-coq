@@ -267,6 +267,27 @@ Proof.
   all: now eapply convneu_conv.
 Qed.
 
+Lemma reflect_PropSort {l Γ A B} (PA : [Γ ||-Prop A ≅ B]) : reflect (LRPropSort_ l PA).
+Proof.
+  red; intros; pose proof (whredL_conv (LRPropSort_ l PA)).
+  assert [Γ |- n : tProp] by now eapply ty_conv.
+  assert [Γ |- n' : tProp] by now eapply ty_conv.
+  exists n n'.
+  1,2: now eapply redtmwf_refl.
+  1: eapply NeProp, convneu_whne; eassumption.
+  1: eapply NeProp, convneu_whne; symmetry; eassumption.
+  eapply convtm_convneu; [now constructor|]; now eapply convneu_conv.
+Qed.
+
+Lemma reflect_Prf {l Γ A B} (PA : [Γ ||-Prf A ≅ B]) : reflect (LRPrf_ l PA).
+Proof.
+  red; intros; pose proof (whredL_conv (LRPrf_ l PA)); cbn in *.
+  exists n n'; unfold PrfRedTy.outTy.
+  1,2: eapply redtmwf_refl; now eapply ty_conv.
+  1: eapply whnf_whne, convneu_whne; eassumption.
+  1: eapply whnf_whne, convneu_whne; symmetry; eassumption.
+Qed.
+
 Lemma reflectLR {l Γ A B} (RA : [Γ ||-<l> A ≅ B]) : reflect RA.
 Proof.
   indLR RA; intros.
@@ -279,6 +300,8 @@ Proof.
   - now apply reflect_Id.
   - now apply reflect_SigW.
   - now apply reflect_List.
+  - now apply reflect_PropSort.
+  - now apply reflect_Prf.
 Qed.
 
 Definition neuTerm {l Γ A B} (RA : [Γ ||-<l> A ≅ B]) {n} :=

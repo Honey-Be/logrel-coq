@@ -539,6 +539,21 @@ Section Transitivity.
     - intros ΣAB ? ihdom ihcod ??? [ΣBC []]; cbn in *; subst; eapply transLRΣw; eauto.
     - intros LAB ihpar ???? [LBC []]; cbn in *; subst.
       eapply transLRList; eauto.
+    - intros PAB _ ??? [PBC]; subst; unshelve econstructor.
+      + apply LRPropSort_; destruct PAB, PBC; now econstructor.
+      + intros ???; cbn; intros Rtu Ruv.
+        pose proof (equ := whredtm_det (whredtmR Rtu) (whredtmL Ruv)); cbn in equ.
+        destruct Rtu as [nfL nfR rL rR pL pR e], Ruv as [nfL' nfR' rL' rR' pL' pR' e'];
+          cbn in *; subst.
+        exists nfL nfR'; tea; now etransitivity.
+    - intros PAB _ ??? [PBC [? eqP]]; subst; unshelve econstructor.
+      + apply LRPrf_; destruct PAB as [pA pB rA rB wA wB eAB], PBC as [pB' pC rB' rC wB' wC eBC];
+          cbn in *; subst.
+        unshelve eapply (@Build_PrfRedTy _ _ _ _ _ _ _ _ pA pC); tea; now etransitivity.
+      + destruct PAB as [pA pB rA rB wA wB eAB], PBC as [pB' pC rB' rC wB' wC eBC]; cbn in *; subst.
+        intros ???; cbn; intros [nfL nfR redl redr whl whr] [nfL' nfR' redl' redr' whl' whr'].
+        exists nfL nfR'; unfold PrfRedTy.outTy in *; cbn in *; tea.
+        eapply redtmwf_conv; tea; eapply convty_term, convtm_prf; now symmetry.
   Qed.
 
   Theorem transLR0@{i j k l i' j' k' l' v}  {Γ l2 A B C} (RAB : [Γ ||-<zero> A ≅ B]) (RBC : [Γ ||-<l2> B ≅ C]) :

@@ -354,6 +354,15 @@ Section Symmetry.
     - intros IA ihdom ih; eapply symLRId; eauto.
     - intros ΣA ihdom ihcod ih; eapply symLRΣw; intros; eauto.
     - intros LA ihdom ih; eapply symLRList; eauto.
+    - intros PA _; unshelve econstructor.
+      + eapply LRPropSort_; destruct PA; now econstructor.
+      + intros; cbn; split; intros [nfL nfR rL rR pL pR e]; exists nfR nfL; tea; now symmetry.
+    - intros PA _; unshelve econstructor.
+      + eapply LRPrf_; destruct PA as [pL pR rL rR wL wR e].
+        unshelve eapply (@Build_PrfRedTy _ _ _ _ _ _ _ _ pR pL); tea; now symmetry.
+      + destruct PA as [pL pR rL rR wL wR e]; intros; cbn; split;
+          intros [nfL nfR redl redr whl whr]; exists nfR nfL; unfold PrfRedTy.outTy in *; cbn in *; tea.
+        all: eapply redtmwf_conv; tea; eapply convty_term, convtm_prf; first [eassumption | now symmetry].
   Qed.
 
 

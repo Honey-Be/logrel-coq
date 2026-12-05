@@ -245,6 +245,10 @@ Section Irrelevance.
       now eapply irrΣw.
     - intros LA ih ?? [LA' [? eqpar]] ?; subst.
       now eapply irrList.
+    - intros PA ?? [PA' ?] ?; subst; intros ??; split; now cbn.
+    - intros PA ?? [PA' [? eqP]] ?; subst; cbn in *; intros ??; split;
+        intros [nfL nfR rL rR wL wR]; exists nfL nfR; unfold PrfRedTy.outTy in *; cbn in *;
+        rewrite ?eqP in *; tea.
   Qed.
 
 
@@ -308,6 +312,8 @@ Proof.
       apply (irrLR_rec (fun l lt _ => ih l lt) parRed); now symmetry.
     + intros ??? ?%(irrLR_rec (fun l lt _ => ih l lt) parRed) ?%(irrLR_rec (fun l lt _ => ih l lt) parRed).
       apply (irrLR_rec (fun l lt _ => ih l lt) parRed); now etransitivity.
+  - intros; now eapply LRPropSort_.
+  - intros; now eapply LRPrf_.
 Qed.
 
 End Irrelevance.
