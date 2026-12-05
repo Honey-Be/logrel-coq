@@ -146,9 +146,12 @@ theories/Graded/CountInst.v
 theories/Graded/CountRT.v
 theories/Graded/CountExamples.v
 
+theories/PropLogic/Connectives.v
+
 theories/PropModel/TruthModel.v
 theories/PropModel/TruthPER.v
 theories/PropModel/TruthSk.v
 theories/PropModel/TruthValid.v
 theories/PropModel/TruthRules.v
 theories/PropModel/TruthFund.v
+theories/PropModel/TruthConseq.v
