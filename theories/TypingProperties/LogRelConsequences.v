@@ -445,6 +445,53 @@ Proof.
   - intros. now eapply _list_conv_inj.
 Qed.
 
+(** ** Injectivity of the proposition formers *)
+
+Section PropConstructors.
+  Import DeclarativeTypingProperties DeclarativeTypingData.
+
+  (** The reducibility of two convertible propositions records their head shape; for two
+    quantifications, it records the conversion of the domains and of the bodies. *)
+  Lemma _prop_conv_inj (Γ : context) (t t' : term) (nft : isProp t) (nft' : isProp t') :
+    [Γ |-[de] t ≅ t' : tProp] -> prop_hd_view Γ nft nft'.
+  Proof.
+    intros Hconv.
+    pose proof Hconv as Hconv0.
+    eapply Fundamental in Hconv as [HΓ HP Hconv].
+    eapply redValidTm in Hconv.
+    assert (wfΓ : [|- Γ]) by (escape; gtyping).
+    assert (Rt : [LRPropSort_ one (propSortRedTy wfΓ) | _ ||- t ≅ t' : _]) by now eapply irrLR.
+    pose proof (whredtm_whnf (whredtmL Rt) (isProp_whnf _ nft)).
+    pose proof (whredtm_whnf (whredtmR Rt) (isProp_whnf _ nft')).
+    destruct Rt as [?? ????? sh]; cbn in *; subst.
+    destruct nft as [A B|n wn], nft' as [A' B'|n' wn']; cbn.
+    - inversion sh as [? ? ? ? hA hB|? ? hne]; subst.
+      2: apply convneu_whne in hne; inversion hne.
+      split; [exact hA|].
+      assert (wA : [Γ |-[de] A]) by boundary.
+      specialize (hB Γ (@wk_id Γ) A wfΓ wA).
+      assert (eB : forall T, T⟨upRen_term_term (@wk_id Γ)⟩ = T).
+      { intros T; transitivity (T⟨id⟩); [|now apply rinstId'_term].
+        apply extRen_term; intros [|n]; [reflexivity|].
+        cbn; unfold funcomp; f_equal; apply wk_to_ren_id. }
+      rewrite wk_id_ren_on, !eB in hB.
+      now eapply hB, TypeRefl.
+    - inversion sh as [|? ? hne]; subst.
+      + inversion wn'.
+      + apply convneu_whne in hne; inversion hne.
+    - inversion sh as [|? ? hne]; subst.
+      + inversion wn.
+      + symmetry in hne; apply convneu_whne in hne; inversion hne.
+    - exact Hconv0.
+  Qed.
+
+End PropConstructors.
+
+#[local, refine] Instance PropConstructorsInjLogRel : PropConstructorsInj de := {}.
+Proof.
+  intros; now eapply _prop_conv_inj.
+Qed.
+
 (** ** Inversion of conversion of neutrals *)
 
 Section NeutralConv.

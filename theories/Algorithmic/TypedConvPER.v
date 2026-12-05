@@ -87,6 +87,10 @@ Section Symmetry.
     - intros * ?? ? IHM  **.
       edestruct IHM as [[U' [IHM' HconvM]] ?] ; tea.
       now econstructor.
+    - intros; eapply typePropConvAlg.
+    - intros * ? [ihP _] _ Δ HΔ.
+      eapply typePrfCongAlg.
+      now eapply ihP.
     - intros * HΓ **.
       eapply in_ctx_conv_l in HΓ as [? []] ; tea.
       eexists ; split.
@@ -348,6 +352,10 @@ Section Symmetry.
         * eapply stability; [|exact HΔ']; boundary.
       + eapply stability; [|exact HΔ'].
         now eapply typing_subst1.
+    - intros * ? [ihA hA] _ Δ HΔ.
+      eexists; split.
+      1: eapply neuPAbsurdCongAlg; now eapply ihA.
+      eapply stability; [exact hA|now symmetry].
     - intros * ? IHm  **.
       edestruct IHm as [[A'' [IHm' Hconv]] ?] ; tea ; clear IHm.
       assert [Δ |-[de] A' ≅ A''] as Hconv'.
@@ -469,6 +477,16 @@ Section Symmetry.
     - intros * ? IH  **.
       edestruct IH as [[? []] ?] ; tea.
       now econstructor.
+    - intros * ? [ihP _] _ Δ HΔ.
+      eapply termPrfCongAlg.
+      now eapply ihP.
+    - intros * ? [ihA hA] ? [ihB hB] _ Δ HΔ.
+      eapply termPallCongAlg.
+      1: now eapply ihA.
+      eapply ihB.
+      econstructor; tea.
+    - intros * wt wu _ Δ HΔ.
+      now eapply termPrfIrrAlg.
   Qed.
 
 End Symmetry.
@@ -576,9 +594,19 @@ Section Transitivity.
       econstructor.
       now eapply IHA.
     - intros * ?? ? IH ? ? ? * ? Hconv.
-      inversion Hconv ; subst ; clear Hconv ; refold; cycle -1.
-      1: econstructor ; tea ; now eapply IH.
-      all: apply algo_conv_wh in H1 as [_ e] ; now inversion e.
+      inversion Hconv ; subst ; clear Hconv ; refold.
+      all: try solve [apply algo_conv_wh in H1 as [_ e] ; now inversion e].
+      econstructor ; tea ; now eapply IH.
+    - intros * _ * ? Hconv.
+      inversion Hconv ; subst ; clear Hconv ; refold.
+      all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
+      eapply typePropConvAlg.
+    - intros * ? [ihP _] _ * HΔ Hconv.
+      inversion Hconv ; subst ; clear Hconv ; refold.
+      all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
+      eapply typePrfCongAlg.
+      eapply ihP; [exact HΔ| |eassumption].
+      eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
     - intros * Hin [_] * ? Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       split.
@@ -710,6 +738,11 @@ Section Transitivity.
         * eapply ihhn; [..|eassumption]; tea.
         * eapply ihhc; [..|eassumption]; tea.
       + now eapply typing_subst1.
+    - intros * ? [ihA hA] _ * HΔ Hconv.
+      inversion Hconv ; subst ; clear Hconv ; refold.
+      split; [|exact hA].
+      eapply neuPAbsurdCongAlg.
+      now eapply ihA.
     - intros * ? IH ? ? ? ? ? * ? Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       edestruct IH as [[? HconvA] ?] ; tea.
@@ -841,7 +874,7 @@ Section Transitivity.
       now econstructor.
     - intros * ? [ihA] ? [ihx] ? [ihy] ??? * ? r%red_compl_univ_r hconv.
       inversion hconv; subst; clear hconv.
-      1,2: unshelve epose proof (redty_whnf r _); try constructor; congruence.
+      all: try solve [unshelve epose proof (redty_whnf r _); try constructor; congruence].
       2: refold; apply algo_conv_wh in H4 as [? _]; inv_whne.
       econstructor; tea.
       * eapply ihA; tea; do 2 econstructor; boundary.
@@ -849,9 +882,9 @@ Section Transitivity.
       * eapply ihy; tea; econstructor; now symmetry.
     - intros * ??? * ? [? [? [? [r]]]]%red_compl_id_r hconv.
       inversion hconv; subst; clear hconv; refold.
-      1,2: unshelve epose proof (redty_whnf r _); try constructor; congruence.
-      2: refold; apply algo_conv_wh in H1 as [? _]; inv_whne.
-      econstructor.
+      all: try solve [unshelve epose proof (redty_whnf r _); try constructor; congruence].
+      all: try solve [refold; apply algo_conv_wh in H1 as [? _]; inv_whne].
+      all: econstructor.
     - intros * ? [IHA HpostA] ? IHB [] ? A'' ? HΓ Hconvty Hconv.
       replace A'' with U in *.
       2:{
@@ -919,10 +952,44 @@ Section Transitivity.
     - intros * Hnconv IH ? ? ? ? * ? h Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [now inversion Hnconv].
-      1,2: destruct H ;
-          now unshelve eapply ty_conv_inj in h ; [now econstructor | now econstructor | cbn in *].
+      all: try solve [destruct H ;
+          now unshelve eapply ty_conv_inj in h ; [now econstructor | now econstructor | cbn in *]].
       econstructor ; tea.
       now eapply IH.
+    - intros * ? [ihP hP] [] ? A'' ? HΓ Hconvty Hconv.
+      replace A'' with U in *.
+      2:{
+        eapply algo_conv_wh in Hconv as [].
+        symmetry.
+        eapply red_whnf.
+        2: gen_typing.
+        now eapply red_compl_univ_r, redty_red in Hconvty.
+      }
+      inversion Hconv ; subst ; clear Hconv ; refold.
+      all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
+      eapply termPrfCongAlg.
+      eapply ihP; [exact HΓ| |eassumption].
+      eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [ihA hA] ? [ihB hB] [] ? A'' ? HΓ Hconvty Hconv.
+      replace A'' with tProp in *.
+      2:{
+        eapply algo_conv_wh in Hconv as [].
+        symmetry.
+        eapply red_whnf.
+        2: gen_typing.
+        now eapply red_compl_prop_r, redty_red in Hconvty.
+      }
+      inversion Hconv ; subst ; clear Hconv ; refold.
+      all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
+      eapply termPallCongAlg.
+      1: now eapply ihA.
+      eapply ihB; [| |eassumption].
+      + econstructor; tea.
+      + eapply TypeRefl, wfTypeProp.
+        econstructor; [now eapply boundary_ctx_conv_l|boundary].
+    - intros * wt wu _ * HΓ Hconvty Hconv.
+      eapply algo_conv_wh in Hconv as [_ wv].
+      now eapply termPrfIrrAlg.
 Qed.
 
 End Transitivity.

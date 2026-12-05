@@ -49,7 +49,22 @@ Proof.
   - now eapply ty_pall.
   - now eapply ty_pall.
   - now eapply convtm_pall.
-  - constructor.
+  - constructor; [tea|].
+    intros Ξ ρ X wfΞ wX hX.
+    pose proof (Vσρ := wkSubst VΓ wfΔ wfΞ ρ Vσ).
+    pose proof (Vσρ1 := wk1Subst VΓ wfΞ wX Vσρ); cbn zeta in Vσρ1.
+    pose (wfΞX := wfc_cons wfΞ wX).
+    pose (RA := validTyExt VA wfΞX Vσρ1).
+    assert (Rv : [Ξ,, X ||-<one> tRel 0 ≅ tRel 0 : A[σ⟨ρ⟩⟨@wk1 Ξ X⟩] | RA]).
+    { eapply var0conv; [|exact wX].
+      replace (A[σ⟨ρ⟩⟨@wk1 Ξ X⟩]) with (A[σ]⟨ρ⟩⟨@wk1 Ξ X⟩) by now bsimpl.
+      rewrite <- (wk1_ren_on Ξ X X).
+      now eapply convty_wk. }
+    pose proof (Vc := consSubst VΓ wfΞX Vσρ1 VA Rv).
+    instValid Vc; escape.
+    replace (B[up_term_term σ]⟨upRen_term_term ρ⟩) with (B[tRel 0 .: σ⟨ρ⟩⟨@wk1 Ξ X⟩]) by now bsimpl.
+    replace (B'[up_term_term σ']⟨upRen_term_term ρ⟩) with (B'[tRel 0 .: σ'⟨ρ⟩⟨@wk1 Ξ X⟩]) by now bsimpl.
+    tea.
 Qed.
 
 Lemma plamValid {Γ A B t}

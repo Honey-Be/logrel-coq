@@ -59,15 +59,22 @@ Section PropRedTmEq.
     `{RedTerm ta}.
 
   (** Related normal propositions have the same head: both are quantifications, or both are
-    neutrals related by neutral conversion. The components of two quantifications are not related
-    here (the relation would have to recurse into the domain, which may be any type); their
-    injectivity comes from the algorithmic completeness proof instead. *)
-  Inductive PropNfEq {Γ} : term -> term -> Set :=
-  | PallNfEq {A A' B B'} : PropNfEq (tPall A B) (tPall A' B')
+    neutrals related by neutral conversion. Two quantifications have convertible domains, and
+    their bodies are convertible in every weakening of the context extended by any type
+    convertible to the domain (the form is chosen so that symmetry, transitivity and weakening
+    need no context conversion). The bodies are related by conversion only: the relation does not
+    recurse into the domain, which may be any type, so impredicativity never enters it. This
+    shape gives the injectivity of [tPall] ([PropConstructorsInj]). *)
+  Inductive PropNfEq {Γ} : term -> term -> Type :=
+  | PallNfEq {A A' B B'} :
+      [Γ |- A ≅ A'] ->
+      (forall Δ (ρ : Δ ≤ Γ) X, [|- Δ] -> [Δ |- X] -> [Δ |- X ≅ A⟨ρ⟩] ->
+        [Δ,, X |- B⟨upRen_term_term ρ⟩ ≅ B'⟨upRen_term_term ρ⟩ : tProp]) ->
+      PropNfEq (tPall A B) (tPall A' B')
   | NeNfEq {n n'} : [Γ |- n ~ n' : tProp] -> PropNfEq n n'.
   Arguments PropNfEq : clear implicits.
 
-  Record PropRedTmEq {Γ t u} : Set :=
+  Record PropRedTmEq {Γ t u} : Type :=
     {
       nfL : term ;
       nfR : term ;
@@ -91,8 +98,8 @@ Section PropRedTmEq.
   Defined.
 
 End PropRedTmEq.
-Arguments PropRedTmEq {_ _ _ _ _}.
-Arguments PropNfEq {_ _}.
+Arguments PropRedTmEq {_ _ _ _ _ _ _ _}.
+Arguments PropNfEq {_ _ _ _ _ _}.
 End PropRedTmEq.
 
 Export PropRedTmEq(PropRedTmEq,Build_PropRedTmEq,PropNfEq,PallNfEq,NeNfEq).
@@ -112,14 +119,26 @@ Section PropNfEqProperties.
 
   Lemma PropNfEq_sym {Γ t u} : PropNfEq Γ t u -> PropNfEq Γ u t.
   Proof.
-    intros []; constructor; now symmetry.
+    intros [A A' B B' hA hB|]; constructor.
+    - now symmetry.
+    - intros Δ ρ X wfΔ wX hX; symmetry; eapply hB; tea.
+      etransitivity; [exact hX|].
+      symmetry; now eapply convty_wk.
+    - now symmetry.
   Qed.
 
   Lemma PropNfEq_trans {Γ t u v} : PropNfEq Γ t u -> PropNfEq Γ u v -> PropNfEq Γ t v.
   Proof.
-    intros [A A' B B'|n n' e1] h2.
-    - remember (tPall A' B') as w eqn:hw; destruct h2 as [|m m' e2]; [constructor|].
-      subst; apply convneu_whne in e2; inversion e2.
+    intros [A A' B B' hA hB|n n' e1] h2.
+    - remember (tPall A' B') as w eqn:hw; destruct h2 as [A1 A2 B1 B2 hA2 hB2|m m' e2].
+      + injection hw; intros; subst; constructor.
+        1: now etransitivity.
+        intros Δ ρ X wfΔ wX hX; etransitivity.
+        1: now eapply hB.
+        eapply hB2; tea.
+        etransitivity; [exact hX|].
+        now eapply convty_wk.
+      + subst; apply convneu_whne in e2; inversion e2.
     - destruct h2 as [|m m' e2].
       + symmetry in e1; apply convneu_whne in e1; inversion e1.
       + constructor; now etransitivity.
@@ -127,8 +146,15 @@ Section PropNfEqProperties.
 
   Lemma PropNfEq_wk {Γ Δ t u} (ρ : Δ ≤ Γ) : [|- Δ] -> PropNfEq Γ t u -> PropNfEq Δ t⟨ρ⟩ u⟨ρ⟩.
   Proof.
-    intros wfΔ []; cbn; constructor.
-    change tProp with tProp⟨ρ⟩; now eapply convneu_wk.
+    intros wfΔ [A A' B B' hA hB|]; cbn; constructor.
+    - now eapply convty_wk.
+    - intros Ξ ρ' X wfΞ wX hX.
+      assert (eA : A⟨ρ⟩⟨ρ'⟩ = A⟨ρ' ∘w ρ⟩) by now bsimpl.
+      assert (eB : forall T, T⟨upRen_term_term ρ⟩⟨upRen_term_term ρ'⟩ = T⟨upRen_term_term (ρ' ∘w ρ)⟩)
+        by (intros; now bsimpl).
+      rewrite !eB; eapply hB; tea.
+      now rewrite <- eA.
+    - change tProp with tProp⟨ρ⟩; now eapply convneu_wk.
   Qed.
 
   Lemma PropNfEq_ne_l {Γ t u} : whne t -> PropNfEq Γ t u -> [Γ |- t ~ u : tProp].

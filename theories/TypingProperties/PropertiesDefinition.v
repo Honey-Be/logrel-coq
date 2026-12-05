@@ -256,9 +256,10 @@ Section Properties.
       [Γ |- t ~ t' : A] *)
   }.
 
-  (** Stage J: injectivity of the proposition formers. Propositions are reducible opaquely (the
-    logical relation never decodes them), so this is not a consequence of the logical relation; it
-    follows from completeness of the algorithmic conversion, which compares [tPall] componentwise. *)
+  (** Stage J: injectivity of the proposition formers. The logical relation never decodes a
+    proposition as a set of proofs, but the reducibility of two convertible propositions records
+    their head shape, and for two quantifications the conversion of the domains and of the bodies
+    ([PropNfEq]); [LogRelConsequences._prop_conv_inj] derives this class from it. *)
   Class PropConstructorsInj :=
   {
     prop_conv_inj (Γ : context) (t t' : term)

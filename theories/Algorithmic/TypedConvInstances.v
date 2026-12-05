@@ -17,7 +17,7 @@ Module AlgorithmicConvProperties.
     econstructor ; try assumption.
 
   #[export, refine] Instance ConvTypeAlgProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     ConvTypeProperties (ta := bn) := {}.
   Proof.
     2: split.
@@ -81,10 +81,14 @@ Module AlgorithmicConvProperties.
       + now econstructor.
       + now econstructor.
       + now do 2 econstructor.
+    - intros_bn.
+      1-2: now eapply wfTypeProp.
+      econstructor; [now econstructor|now econstructor|].
+      eapply typePropConvAlg.
 Qed.
 
   #[export, refine] Instance ConvTermAlgProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     ConvTermProperties (ta := bn) := {}.
   Proof.
     1: split.
@@ -244,10 +248,40 @@ Qed.
         * eapply wfTermConv; [|eassumption]; boundary.
       + econstructor; try reflexivity.
         now econstructor.
+    - intros * convP.
+      pose proof convP as hP%bn_conv_sound.
+      revert convP; intros_bn.
+      + now econstructor.
+      + now eapply wfTermPrf.
+      + now eapply wfTermPrf.
+      + econstructor; try reflexivity.
+        now eapply termPrfCongAlg.
+    - intros * tyA convA convB.
+      pose proof convA as hA%bn_conv_sound.
+      pose proof convB as hB%bn_conv_sound.
+      assert [Γ |-[de] A] by boundary.
+      assert [Γ |-[de] A'] by boundary.
+      revert tyA convA convB; intros_bn.
+      + now eapply wfTypeProp.
+      + now eapply wfTermPall.
+      + eapply wfTermPall; tea.
+        eapply stability; tea.
+        econstructor; [now eapply ctx_refl|now symmetry].
+      + econstructor; try reflexivity.
+        now eapply termPallCongAlg.
+    - intros * tyP tyt tyu wt wu.
+      pose proof (bn_typing_sound _ _ _ tyP) as hP.
+      pose proof (bn_typing_sound _ _ _ tyt) as ht.
+      pose proof (bn_typing_sound _ _ _ tyu) as hu.
+      econstructor; tea.
+      + boundary.
+      + now econstructor.
+      + econstructor; try reflexivity.
+        now eapply termPrfIrrAlg.
   Qed.
 
   #[export, refine] Instance ConvNeuAlgProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     ConvNeuProperties (ta := bn) := {}.
   Proof.
     1: split.
@@ -515,6 +549,19 @@ Qed.
       * destruct convhc; eassumption.
     + eapply TypeRefl.
       now eapply typing_subst1.
+  - intros * tyA convA tye tye'.
+    pose proof convA as hA%bn_conv_sound.
+    assert [Γ |-[de] A] by (destruct tyA; now eapply algo_typing_sound).
+    assert [Γ |-[de] A'] by boundary.
+    pose proof (bn_typing_sound _ _ _ tye) as he.
+    pose proof (bn_typing_sound _ _ _ tye') as he'.
+    econstructor.
+    + boundary.
+    + eexists; now eapply wfTermPAbsurd.
+    + eexists; now eapply wfTermPAbsurd.
+    + eapply neuPAbsurdCongAlg.
+      destruct convA; eassumption.
+    + now eapply TypeRefl.
   Qed.
 
 End AlgorithmicConvProperties.
@@ -537,10 +584,15 @@ Module IntermediateTypingProperties.
   Qed.
 
   #[export, refine] Instance TypingIntProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     TypingProperties (ta := bni) := {}.
   Proof.
     all: unfold_bni.
+    - gen_typing.
+    - gen_typing.
+    - gen_typing.
+    - gen_typing.
+    - gen_typing.
     - gen_typing.
     - gen_typing.
     - gen_typing.
@@ -576,7 +628,7 @@ Module IntermediateTypingProperties.
   Qed.
 
   #[export, refine] Instance ConvTypeIntProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     ConvTypeProperties (ta := bni) := {}.
   Proof.
     all: unfold_bni.
@@ -628,10 +680,14 @@ Module IntermediateTypingProperties.
       split; tea.
       1-2: now econstructor.
       now do 2 econstructor.
+    - intros ? ?.
+      split; tea.
+      1-2: now eapply wfTypeProp.
+      econstructor; [now econstructor|now econstructor|eapply typePropConvAlg].
   Qed.
 
   #[export, refine] Instance ConvTermIntProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     ConvTermProperties (ta := bni) := {}.
   Proof.
     all: unfold_bni.
@@ -746,10 +802,30 @@ Module IntermediateTypingProperties.
         * eapply wfTermConv; [|eassumption]; boundary.
       + econstructor; try reflexivity.
         now econstructor.
+    - intros; now eapply (convtm_prf (ta := bn)).
+    - intros * tyA convA convB.
+      pose proof convA as hA%bn_conv_sound.
+      pose proof convB as hB%bn_conv_sound.
+      assert [Γ |-[de] A'] by boundary.
+      destruct convA, convB.
+      split; tea.
+      + now eapply wfTypeProp.
+      + now eapply wfTermPall.
+      + eapply wfTermPall; tea.
+        eapply stability; tea.
+        econstructor; [now eapply ctx_refl|now symmetry].
+      + econstructor; try reflexivity.
+        now eapply termPallCongAlg.
+    - intros * hP ht hu wt wu.
+      split; tea.
+      + boundary.
+      + now econstructor.
+      + econstructor; try reflexivity.
+        now eapply termPrfIrrAlg.
   Qed.
 
   #[export, refine] Instance ConvNeuIntProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     ConvNeuProperties (ta := bni) := {}.
   Proof.
     all: unfold_bni.
@@ -886,10 +962,20 @@ Module IntermediateTypingProperties.
         * destruct convhc; eassumption.
       + eapply TypeRefl.
         now eapply typing_subst1.
+    - intros * tyA convA he he'.
+      pose proof convA as hA%bn_conv_sound.
+      assert [Γ |-[de] A'] by boundary.
+      econstructor.
+      + boundary.
+      + eexists; now eapply wfTermPAbsurd.
+      + eexists; now eapply wfTermPAbsurd.
+      + eapply neuPAbsurdCongAlg.
+        destruct convA; eassumption.
+      + now eapply TypeRefl.
   Qed.
 
   #[export, refine] Instance RedTermIntProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     RedTermProperties (ta := bni) := {}.
   Proof.
     all: unfold_bni.
@@ -1026,7 +1112,7 @@ Module IntermediateTypingProperties.
     Qed.
 
   #[export, refine] Instance RedTypeIntProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     RedTypeProperties (ta := bni) := {}.
   Proof.
     all: unfold_bni.
@@ -1052,7 +1138,7 @@ Module IntermediateTypingProperties.
   Qed.
 
   #[export] Instance IntermediateTypingProperties
-    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} :
+    `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} :
     GenericTypingProperties bni _ _ _ _ _ _ _ _ := {}.
 
 End IntermediateTypingProperties.

@@ -50,6 +50,11 @@ Section Definitions.
       whne N ->
       [ Γ |- M ~ N ▹ T] ->
       [ Γ |- M ≅h N]
+    | typePropConvAlg {Γ} :
+      [Γ |- tProp ≅h tProp]
+    | typePrfCongAlg {Γ P P'} :
+      [Γ |- P ≅ P' : tProp] ->
+      [Γ |- tPrf P ≅h tPrf P']
   (** **** Conversion of neutral terms *)
   with ConvNeuAlg : context -> term -> term  -> term -> Type :=
     | neuVarConvAlg {Γ n decl} :
@@ -97,6 +102,11 @@ Section Definitions.
       [Γ |- hn ≅ hn' : P[(tNil A)..]] ->
       [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
       [Γ |- tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n' ▹ P[n..] ]
+    (** Only the target types are compared: the two proofs of [False] are related by proof
+        irrelevance. *)
+    | neuPAbsurdCongAlg {Γ A A' e e'} :
+      [Γ |- A ≅ A'] ->
+      [Γ |- tPAbsurd A e ~ tPAbsurd A' e' ▹ A]
   (** **** Conversion of neutral terms at a type reduced to weak-head normal form*)
   with ConvNeuRedAlg : context -> term -> term -> term -> Type :=
     | neuConvRed {Γ m n A A'} :
@@ -174,6 +184,18 @@ Section Definitions.
       [Γ |- m ~ n ▹ T] ->
       isPosType P ->
       [Γ |- m ≅h n : P]
+    | termPrfCongAlg {Γ P P'} :
+      [Γ |- P ≅ P' : tProp] ->
+      [Γ |- tPrf P ≅h tPrf P' : U]
+    | termPallCongAlg {Γ A A' B B'} :
+      [Γ |- A ≅ A'] ->
+      [Γ,, A |- B ≅ B' : tProp] ->
+      [Γ |- tPall A B ≅h tPall A' B' : tProp]
+    (** Definitional proof irrelevance: any two proofs of a proposition are convertible. *)
+    | termPrfIrrAlg {Γ P t u} :
+      whnf t ->
+      whnf u ->
+      [Γ |- t ≅h u : tPrf P]
 
   where "[ Γ |- A ≅ B ]" := (ConvTypeAlg Γ A B)
   and "[ Γ |- A ≅h B ]" := (ConvTypeRedAlg Γ A B)
@@ -221,6 +243,11 @@ Section Definitions.
       ¬ isCanonical A ->
       [Γ |- A ▹h U] ->
       [Γ |- A]
+    | wfTypePropSort {Γ} :
+      [Γ |- tProp]
+    | wfTypePrf {Γ P} :
+      [Γ |- P ◃ tProp] ->
+      [Γ |- tPrf P]
   (** **** Type inference *)
   with InferAlg : context -> term -> term -> Type :=
     | infVar {Γ n decl} :
@@ -323,6 +350,27 @@ Section Definitions.
       [Γ |- hc ◃ elimConsHypTy gp gq gr A P] ->
       [Γ |- l ◃ tList A] ->
       [Γ |- tListElim gp gq gr A P hn hc l ▹ P[l..]]
+    | infPrf {Γ P} :
+      [Γ |- P ◃ tProp] ->
+      [Γ |- tPrf P ▹ U]
+    | infPall {Γ A B} :
+      [Γ |- A] ->
+      [Γ,, A |- B ◃ tProp] ->
+      [Γ |- tPall A B ▹ tProp]
+    | infPlam {Γ A B t} :
+      [Γ |- A] ->
+      [Γ,, A |- t ▹h tPrf B] ->
+      [Γ |- tPlam A t ▹ tPrf (tPall A B)]
+    (** The proposition proven by the function is reduced to a quantification. *)
+    | infPapp {Γ f a P A B} :
+      [Γ |- f ▹h tPrf P] ->
+      [P ⤳* tPall A B] ->
+      [Γ |- a ◃ A] ->
+      [Γ |- tPapp f a ▹ tPrf B[a..]]
+    | infPAbsurd {Γ A e} :
+      [Γ |- A] ->
+      [Γ |- e ◃ tPrf pFalse] ->
+      [Γ |- tPAbsurd A e ▹ A]
   (** **** Inference of a type reduced to weak-head normal form*)
   with InferRedAlg : context -> term -> term -> Type :=
     | infRed {Γ t A A'} :
@@ -435,6 +483,24 @@ with UConvRedAlg : term -> term -> Type :=
   | NeuConvUAlg {m n} :
     [m ~ n] ->
     [m ≅h n]
+  | PropReflUAlg :
+    [tProp ≅h tProp]
+  | PrfCongUAlg {P P'} :
+    [P ≅ P'] ->
+    [tPrf P ≅h tPrf P']
+  | PallCongUAlg {A A' B B'} :
+    [A ≅ A'] ->
+    [B ≅ B'] ->
+    [tPall A B ≅h tPall A' B']
+  (** Untyped conversion cannot see that two terms are proofs, so it compares proofs
+      structurally: it is sound but not complete for proof irrelevance. *)
+  | PlamCongUAlg {A A' t t'} :
+    [t ≅ t'] ->
+    [tPlam A t ≅h tPlam A' t']
+  | PappCongUAlg {f f' a a'} :
+    [f ≅ f'] ->
+    [a ≅ a'] ->
+    [tPapp f a ≅h tPapp f' a']
 
 (** **** Conversion of neutral terms *)
 with UConvNeuAlg : term  -> term -> Type :=
@@ -476,6 +542,9 @@ with UConvNeuAlg : term  -> term -> Type :=
     [hn ≅ hn'] ->
     [hc ≅ hc'] ->
     [tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n']
+  | PAbsurdCongUAlg {A A' e e'} :
+    [A ≅ A'] ->
+    [tPAbsurd A e ~ tPAbsurd A' e']
 
 where "[ A ≅ B ]" := (UConvAlg A B)
 and "[ A ≅h B ]" := (UConvRedAlg A B)

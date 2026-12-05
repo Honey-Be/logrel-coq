@@ -53,6 +53,68 @@ Section TypeConstructors.
     now symmetry.
   Qed.
 
+  Corollary conv_prop_l Γ T :
+    isType T ->
+    [Γ |- tProp ≅ T] ->
+    T = tProp.
+  Proof.
+    intros HT Hconv.
+    unshelve eapply ty_conv_inj in Hconv; [constructor|exact HT|].
+    destruct HT; cbn in Hconv; easy.
+  Qed.
+
+  Corollary red_compl_prop_l Γ T :
+    [Γ |- tProp ≅ T] ->
+    [Γ |- T ⤳* tProp].
+  Proof.
+    intros [? [T' []]%red_ty_complete_l]%dup.
+    2: constructor.
+    enough (T' = tProp) as -> by easy.
+    eapply conv_prop_l ; eauto.
+    etransitivity ; [eassumption|now eapply RedConvTyC].
+  Qed.
+
+  Corollary conv_prop_r Γ T :
+    isType T ->
+    [Γ |- T ≅ tProp] ->
+    T = tProp.
+  Proof.
+    intros.
+    eapply conv_prop_l ; eauto.
+    now symmetry.
+  Qed.
+
+  Corollary red_compl_prop_r Γ T :
+    [Γ |- T ≅ tProp] ->
+    [Γ |- T ⤳* tProp].
+  Proof.
+    intros.
+    eapply red_compl_prop_l.
+    now symmetry.
+  Qed.
+
+  Corollary conv_prf_l Γ P T :
+    isType T ->
+    [Γ |- tPrf P ≅ T] ->
+    ∑ P', T = tPrf P' × [Γ |- P ≅ P' : tProp].
+  Proof.
+    intros HT Hconv.
+    unshelve eapply ty_conv_inj in Hconv; [constructor|exact HT|].
+    destruct HT; cbn in Hconv; try easy.
+    all: eexists; split; [reflexivity|exact Hconv].
+  Qed.
+
+  Corollary red_compl_prf_l Γ P T :
+    [Γ |- tPrf P ≅ T] ->
+    ∑ P', [Γ |- T ⤳* tPrf P'] × [Γ |- P ≅ P' : tProp].
+  Proof.
+    intros [? [T' [r w]]%red_ty_complete_l]%dup.
+    2: constructor.
+    edestruct (conv_prf_l Γ P T') as [P' [-> HP]]; tea.
+    1: etransitivity ; [eassumption|now eapply RedConvTyC].
+    now eexists.
+  Qed.
+
   Corollary conv_nat_l Γ T :
     isType T ->
     [Γ |- tNat ≅ T] ->

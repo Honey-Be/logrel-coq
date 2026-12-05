@@ -57,6 +57,8 @@ Section ConvWk.
       econstructor.
       3: easy.
       all: now apply whne_ren.
+    - intros; cbn; now econstructor.
+    - intros * ? IHP *; cbn; econstructor; now eapply IHP.
     - intros * ? ? ?.
       eapply convne_meta_conv.
       1: econstructor ; eauto using in_ctx_wk.
@@ -127,6 +129,7 @@ Section ConvWk.
         * reflexivity.
       + now bsimpl.
       + reflexivity.
+    - intros * ? IHA *; cbn; econstructor; now eapply IHA.
     - intros.
       econstructor.
       + eauto.
@@ -186,6 +189,9 @@ Section ConvWk.
       econstructor.
       + eauto.
       + now eapply isPosType_ren.
+    - intros * ? IHP *; cbn; econstructor; now eapply IHP.
+    - intros * ? IHA ? IHB *; cbn; econstructor; [now eapply IHA| now eapply IHB with (ρ := wk_up _ ρ)].
+    - intros; cbn; econstructor; now eapply whnf_ren.
   Qed.
 
   Corollary algo_conv_shift : AlgoConvInductionConcl
@@ -281,6 +287,8 @@ Proof.
     inversion Hconv; now subst.
   - intros Γ gp gq gr A A' A'' P P' hn hn' hc hc' n n' Hn IHn HP IHP Hhn IHhn Hhc IHhc A1 u1 Hconv.
     inversion Hconv; now subst.
+  - intros * _ _ _ * Hconv.
+    inversion Hconv; now subst.
   - intros * ? IH ???? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
     eapply IH in H2 as ->.
@@ -324,7 +332,9 @@ Section AlgoConvNorm.
   Proof.
     subst PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
     apply AlgoConvInduction ; cbn.
-    all: intros ; now econstructor.
+    all: intros.
+    all: try solve [now eapply termDeepPrf].
+    all: solve [now econstructor].
   Qed.
 
 End AlgoConvNorm.
@@ -425,6 +435,11 @@ Section AlgoConvConv.
     - intros * ?? ? IHM **.
       edestruct IHM as [[? []]] ; tea.
       now econstructor.
+    - now econstructor.
+    - intros * ? [ihP _] ? h **.
+      eapply typePrfCongAlg.
+      eapply ihP; tea.
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
     - intros * HΓ **.
       eapply in_ctx_conv_r in HΓ as [? []] ; tea.
       eexists ; split.
@@ -558,6 +573,11 @@ Section AlgoConvConv.
         boundary.
       + eapply TypeRefl, stability; [|exact HΓ].
         now eapply typing_subst1.
+    - intros * ? [ihA hA] ? Γ' HΓ.
+      eexists; split.
+      1: econstructor; now eapply ihA.
+      eapply TypeRefl, stability; [|exact HΓ].
+      boundary.
     - intros * ? IHm **.
       edestruct IHm as [[A'' []] ?]; tea.
       assert [Γ' |-[de] A' ≅ A''] as HconvA'.
@@ -682,6 +702,20 @@ Section AlgoConvConv.
       destruct HtyP, HtyA'.
       all: cbn in HconvN ; try now exfalso.
       all: now constructor.
+    - intros * ? [ihP] [] * HΓ ? ->%conv_univ_l ; tea.
+      eapply termPrfCongAlg.
+      eapply ihP ; tea.
+      eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [ihA hA] ? [ihB hB] [] * HΓ ? ->%conv_prop_l ; tea.
+      assert [Γ |-[de] A] by boundary.
+      assert [ |-[ de ] Γ',, A ≅ Γ,, A].
+      { econstructor; tea; eapply stability; tea; now eapply TypeRefl. }
+      eapply termPallCongAlg.
+      + now eapply ihA.
+      + eapply ihB; tea.
+        eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * wt wu [] * ?? [? [-> ?]]%conv_prf_l ; tea.
+      now eapply termPrfIrrAlg.
   Qed.
 
   Let PTyEq (Γ : context) (A B : term) := True.
@@ -762,6 +796,8 @@ Section TermTypeConv.
     - intros * H.
       econstructor ; tea.
       all: now apply algo_conv_wh in H.
+    - intros; congruence.
+    - intros; congruence.
   Qed.
 
 End TermTypeConv.

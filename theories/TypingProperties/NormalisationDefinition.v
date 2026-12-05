@@ -76,6 +76,17 @@ with dnf_tm : context -> term -> term -> Type :=
   isPosType P ->
   dneu Γ T m ->
   dnf_tm Γ P m
+| termDeepPrfTy {Γ P} :
+  dnorm_tm Γ tProp P ->
+  dnf_tm Γ U (tPrf P)
+| termDeepPall {Γ A B} :
+  dnorm_ty Γ A ->
+  dnorm_tm (Γ,,A) tProp B ->
+  dnf_tm Γ tProp (tPall A B)
+(** Proofs are irrelevant: they are only normalised to a weak-head normal form. *)
+| termDeepPrf {Γ P t} :
+  whnf t ->
+  dnf_tm Γ (tPrf P) t
 (** Deep neutrals (wh neutrals, with recursively normalising/neutral subterms).
     Note that the type is "inferred". *)    
 with dneu : context -> term -> term -> Type :=
@@ -118,6 +129,9 @@ with dneu : context -> term -> term -> Type :=
   dnorm_tm Γ P[(tNil A)..] hn ->
   dnorm_tm Γ (elimConsHypTy gp gq gr A P) hc ->
   dneu Γ P[n..] (tListElim gp gq gr A P hn hc n)
+| neuDeepPAbsurd {Γ A e} :
+  dnorm_ty Γ A ->
+  dneu Γ A (tPAbsurd A e)
 
 with dneu_red : context -> term -> term -> Type :=
 | neuDeepRed {Γ n A A'} :
@@ -162,7 +176,12 @@ with dnf_ty : context -> term -> Type :=
   dnf_ty Γ (tList A)
 | typeDeepNeu {Γ m T} :
   dneu Γ T m ->
-  dnf_ty Γ m.
+  dnf_ty Γ m
+| typeDeepProp {Γ} :
+  dnf_ty Γ tProp
+| typeDeepPrf {Γ P} :
+  dnorm_tm Γ tProp P ->
+  dnf_ty Γ (tPrf P).
 
 Section InductionScheme.
 
@@ -238,6 +257,7 @@ Proof.
   apply DeepNormInduction.
   all: try (intros ; solve [now econstructor ; eauto using credalg_wk]).
   all: try solve [econstructor ; eauto ; cbn ; now erewrite <- !wk_up_ren_on].
+  all: try solve [intros; cbn; econstructor; now apply whnf_ren].
   - intros * ?? IH **.
     econstructor.
     1: now apply whnf_ren.

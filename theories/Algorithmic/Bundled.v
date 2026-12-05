@@ -287,6 +287,23 @@ Set Universe Polymorphism.
 
 *)
 
+Lemma prf_ty_inv Γ P :
+  [Γ |-[de] tPrf P] -> [Γ |-[de] P : tProp].
+Proof.
+  intros Hty.
+  inversion Hty ; subst ; refold.
+  - easy.
+  - eapply _termGen in H as (?&[]&_) ; subst; easy.
+Qed.
+
+Lemma pFalse_wf Γ : [|-[de] Γ] -> [Γ |-[de] pFalse : tProp].
+Proof.
+  intros; unfold pFalse; econstructor.
+  1: now econstructor.
+  assert [|-[de] Γ,, tProp] by (econstructor; tea; now econstructor).
+  eapply typing_meta_conv; [econstructor; tea; now econstructor|reflexivity].
+Qed.
+
 Section Invariants.
   Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
 
@@ -1260,6 +1277,85 @@ Section Invariants.
     now eapply conv_neu_typing.
   Qed.
 
+  Lemma typePrfCongAlg_prem0 (Γ : context) (P P' : term) :
+    [Γ |-[ de ] tPrf P] × [Γ |-[ de ] tPrf P'] ->
+    [Γ |-[ de ] P : tProp] × [Γ |-[ de ] P' : tProp].
+  Proof.
+    now intros [?%prf_ty_inv ?%prf_ty_inv].
+  Qed.
+
+  Lemma typePrfCongAlg_concl (Γ : context) (P P' : term) :
+    [Γ |-[ de ] P ≅ P' : tProp] ->
+    [Γ |-[ de ] tPrf P] × [Γ |-[ de ] tPrf P'] ->
+    [Γ |-[ de ] tPrf P ≅ tPrf P'].
+  Proof.
+    intros ? _; now constructor.
+  Qed.
+
+  Lemma neuPAbsurdCongAlg_prem0 (Γ : context) (A A' e e' : term) :
+    well_typed (ta := de) Γ (tPAbsurd A e) × well_typed (ta := de) Γ (tPAbsurd A' e') ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] A'].
+  Proof.
+    intros [[? (?&[-> ??]&?)%termGen'] [? (?&[-> ??]&?)%termGen']]; now split.
+  Qed.
+
+  Lemma neuPAbsurdCongAlg_concl (Γ : context) (A A' e e' : term) :
+    [Γ |-[ de ] A ≅ A'] ->
+    well_typed (ta := de) Γ (tPAbsurd A e) × well_typed (ta := de) Γ (tPAbsurd A' e') ->
+    [Γ |-[ de ] tPAbsurd A e ~ tPAbsurd A' e' : A].
+  Proof.
+    intros ? [[? (?&[-> ??]&?)%termGen'] [? (?&[-> ??]&?)%termGen']].
+    now econstructor.
+  Qed.
+
+  Lemma termPrfCongAlg_prem0 (Γ : context) (P P' : term) :
+    [Γ |-[ de ] tPrf P : U] × [Γ |-[ de ] tPrf P' : U] ->
+    [Γ |-[ de ] P : tProp] × [Γ |-[ de ] P' : tProp].
+  Proof.
+    intros [(?&[]&?)%termGen' (?&[]&?)%termGen']; now split.
+  Qed.
+
+  Lemma termPrfCongAlg_concl (Γ : context) (P P' : term) :
+    [Γ |-[ de ] P ≅ P' : tProp] ->
+    [Γ |-[ de ] tPrf P : U] × [Γ |-[ de ] tPrf P' : U] ->
+    [Γ |-[ de ] tPrf P ≅ tPrf P' : U].
+  Proof.
+    intros ? _; now constructor.
+  Qed.
+
+  Lemma termPallCongAlg_prem0 (Γ : context) (A A' B B' : term) :
+    [Γ |-[ de ] tPall A B : tProp] × [Γ |-[ de ] tPall A' B' : tProp] ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] A'].
+  Proof.
+    intros [(?&[]&?)%termGen' (?&[]&?)%termGen']; now split.
+  Qed.
+
+  Lemma termPallCongAlg_prem1 (Γ : context) (A A' B B' : term) :
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] tPall A B : tProp] × [Γ |-[ de ] tPall A' B' : tProp] ->
+    [Γ,, A |-[ de ] B : tProp] × [Γ,, A |-[ de ] B' : tProp].
+  Proof.
+    intros ? [(?&[]&?)%termGen' (?&[]&?)%termGen']; split; tea.
+    now eapply stability1.
+  Qed.
+
+  Lemma termPallCongAlg_concl (Γ : context) (A A' B B' : term) :
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ,, A |-[ de ] B ≅ B' : tProp] ->
+    [Γ |-[ de ] tPall A B : tProp] × [Γ |-[ de ] tPall A' B' : tProp] ->
+    [Γ |-[ de ] tPall A B ≅ tPall A' B' : tProp].
+  Proof.
+    intros ?? _; econstructor; tea; boundary.
+  Qed.
+
+  Lemma termPrfIrrAlg_concl (Γ : context) (P t u : term) :
+    [Γ |-[ de ] t : tPrf P] × [Γ |-[ de ] u : tPrf P] ->
+    [Γ |-[ de ] t ≅ u : tPrf P].
+  Proof.
+    intros []; econstructor; tea.
+    eapply prf_ty_inv; boundary.
+  Qed.
+
 End Invariants.
 
 (** ** Induction principle for bundled algorithmic conversion *)
@@ -1409,6 +1505,12 @@ Section BundledConv.
     - intros * ?? Hconv IH [? Hconcl]%dup.
       eapply typeNeuConvAlg_prem2, IH in Hconcl as [? [? Hpre2]%dup] ; eauto.
       eapply typeNeuConvAlg_concl in Hpre2 ; eauto.
+    - intros * [].
+      split ; [now eauto|..].
+      now constructor.
+    - intros * ? IHP [? Hconcl]%dup.
+      eapply typePrfCongAlg_prem0, IHP in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply typePrfCongAlg_concl in Hpre0 ; eauto.
     - intros * ? [? Hconcl]%dup.
       eapply neuVarConvAlg_concl in Hconcl ; eauto.
     - intros * ? IHm ? IHt [? Hconcl]%dup.
@@ -1447,6 +1549,9 @@ Section BundledConv.
       eapply neuListElimCong_prem2, IHhn in Hpre1 as [? [? Hpre2]%dup] ; eauto.
       eapply neuListElimCong_prem3, IHhc in Hpre2 as [? [? Hpre3]%dup] ; eauto.
       eapply neuListElimCong_concl in Hpre3 ; eauto 20.
+    - intros * ? IHA [? Hconcl]%dup.
+      eapply neuPAbsurdCongAlg_prem0, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply neuPAbsurdCongAlg_concl in Hpre0 ; eauto.
     - intros * ? IHm ?? [? Hconcl]%dup.
       eapply IHm in Hconcl as [? [? Hpre0]]%dup.
       eapply neuConvRed_concl in Hpre0 as [? Hconcl]%dup ; eauto.
@@ -1507,6 +1612,15 @@ Section BundledConv.
     - intros * ? IH ? [? Hconcl]%dup.
       eapply termNeuConvAlg_prem0, IH in Hconcl as [? [? Hpre0]%dup] ; eauto.
       eapply termNeuConvAlg_concl in Hpre0 ; eauto.
+    - intros * ? IHP [? Hconcl]%dup.
+      eapply termPrfCongAlg_prem0, IHP in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply termPrfCongAlg_concl in Hpre0 ; eauto.
+    - intros * ? IHA ? IHB [? Hconcl]%dup.
+      eapply termPallCongAlg_prem0, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply termPallCongAlg_prem1, IHB in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply termPallCongAlg_concl in Hpre1 ; eauto.
+    - intros * ?? [? Hconcl]%dup.
+      eapply termPrfIrrAlg_concl in Hconcl ; eauto.
 Qed.
 
   Definition BundledConvInductionConcl : Type :=
@@ -1601,7 +1715,7 @@ Qed.
 
 Section BundledTyping.
 
-  Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
+  Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de}.
   Context `{ta : tag} `{ConvType ta}.
 
   Context (PTy : context -> term -> Type)
@@ -1698,6 +1812,7 @@ Section BundledTyping.
     intros Hconv **.
     apply AlgoTypingInduction.
     1-9: intros ; crush.
+    1-2: intros ; crush.
 
     - intros * Hin ? ; crush.
 
@@ -1892,6 +2007,60 @@ Section BundledTyping.
       split;[eauto 10|..].
       split ; [econstructor|..] ; eauto.
       now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihP ?.
+      edestruct ihP as []; tea.
+      1: now econstructor.
+      split; [eauto|..].
+      split ; [now econstructor|..].
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ? ihB ?.
+      edestruct ihA as []; tea.
+      assert [|-[de] Γ,, A] by now econstructor.
+      edestruct ihB as []; tea.
+      1: now econstructor.
+      split; [eauto|..].
+      split ; [now econstructor|..].
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ? iht ?.
+      edestruct ihA as []; tea.
+      assert [|-[de] Γ,, A] by now econstructor.
+      edestruct iht as [? [Ht Htu]]; tea.
+      assert [Γ,, A |-[de] B : tProp] by (eapply prf_ty_inv; boundary).
+      split; [eauto|..].
+      split ; [now econstructor|..].
+      intros ? (?&(B0&[-> ? ? Ht0])&Hcv)%termGen'.
+      etransitivity; [|exact Hcv].
+      eapply Htu in Ht0.
+      pose proof (ty_conv_inj _ _ _ PrfType PrfType Ht0) as h; cbn in h.
+      constructor; econstructor; tea.
+      now eapply TypeRefl.
+    - intros * ? ihf hred ? iha ?.
+      edestruct ihf as [? [Hf Hfu]]; tea.
+      assert (HP : [Γ |-[de] P : tProp]) by (eapply prf_ty_inv; boundary).
+      assert (HPconv : [Γ |-[de] P ≅ tPall A B : tProp])
+        by (eapply RedConvTeC, subject_reduction; tea).
+      assert [Γ |-[de] tPall A B : tProp] as (?&[? HA HB]&?)%termGen' by boundary.
+      assert (Hf' : [Γ |-[de] f : tPrf (tPall A B)]) by (econstructor; tea; now constructor).
+      edestruct iha as [? Ha]; tea.
+      split; [eauto 10|..].
+      split; [now econstructor|].
+      intros ? (?&(A0&B0&[-> HA' HB' Hf'' Ha'])&Hcv)%termGen'.
+      etransitivity; [|exact Hcv].
+      eapply Hfu in Hf''.
+      pose proof (ty_conv_inj _ _ _ PrfType PrfType Hf'') as h1; cbn in h1.
+      assert (h2 : [Γ |-[de] tPall A B ≅ tPall A0 B0 : tProp])
+        by (etransitivity; [symmetry; exact HPconv| exact h1]).
+      pose proof (prop_conv_inj _ _ _ PallProp PallProp h2) as [hA hB]; cbn in *.
+      constructor.
+      replace tProp with tProp[a..] by reflexivity.
+      eapply typing_subst1; [now eapply TermRefl|exact hB].
+    - intros * ? ihA ? ihe ?.
+      edestruct ihA as []; tea.
+      edestruct ihe as []; tea.
+      1: now econstructor; eapply pFalse_wf.
+      split; [eauto|..].
+      split ; [now econstructor|..].
+      now intros ? (?&[->]&?)%termGen'.
     - eintros * ? IH [HA ?]%dup ? ?.
       destruct IH as (?&?&?) ; tea.
       eapply subject_reduction_type, reddecl_conv in HA ; refold.
@@ -1924,7 +2093,7 @@ Section BundledTyping.
 End BundledTyping.
 
 Corollary BundledTypingInduction `{!TypingSubst de} `{!TypeConstructorsInj de}
-  PTy PInf PInfRed PCheck :
+  `{!PropConstructorsInj de} PTy PInf PInfRed PCheck :
   BundledTypingInduction_stmt (ta := al) PTy PInf PInfRed PCheck.
 Proof.
   red.
@@ -1936,7 +2105,7 @@ Proof.
 Qed.
 
 Section TypingSoundness.
-  Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
+  Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de}.
   Context `{ta : tag} `{conv : ConvType ta}.
   Hypothesis conv_sound :
     forall Γ A A', [Γ |-[de] A] -> [Γ |-[de] A'] -> [Γ |-[ta] A ≅ A'] -> [Γ |-[de] A ≅ A'].
@@ -1990,12 +2159,14 @@ Section TypingSoundness.
 
 End TypingSoundness.
 
-Definition algo_typing_sound `{!TypingSubst de} `{!TypeConstructorsInj de} :=
+Definition algo_typing_sound `{!TypingSubst de} `{!TypeConstructorsInj de}
+  `{!PropConstructorsInj de} :=
   algo_typing_sound_generic (ta := al) algo_conv_sound_ty.
 
 Theorem bn_alg_typing_sound
   `{!TypingSubst de}
-  `{!TypeConstructorsInj de} :
+  `{!TypeConstructorsInj de}
+  `{!PropConstructorsInj de} :
 
   BundledTypingInductionConcl
     (fun Γ A => [Γ |-[de] A])
@@ -2013,6 +2184,7 @@ Qed.
 Lemma bn_typing_sound 
   `{!TypingSubst de}
   `{!TypeConstructorsInj de}
+  `{!PropConstructorsInj de}
   Γ t A :
   [Γ |-[bn] t : A] -> [Γ |-[de] t : A].
 Proof.
@@ -2024,6 +2196,7 @@ Qed.
 Corollary inf_conv_decl
   `{!TypingSubst de}
   `{!TypeConstructorsInj de}
+  `{!PropConstructorsInj de}
   Γ t A A' :
   [Γ |-[al] t ▹ A] ->
   [Γ |-[de] A ≅ A'] ->
