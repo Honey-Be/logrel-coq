@@ -148,6 +148,7 @@ theories/Graded/CountExamples.v
 
 theories/PropLogic/Connectives.v
 theories/PropLogic/Rules.v
+theories/PropLogic/NatLogic.v
 
 theories/PropModel/TruthModel.v
 theories/PropModel/TruthPER.v
