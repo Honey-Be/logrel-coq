@@ -65,7 +65,10 @@ Section TypedToUntyped.
     eapply red_whne in r'; [|constructor].
     subst.
     inversion h'; subst.
-    match goal with H : [tRel 0 ~ tRel 1] |- _ => inversion H end.
+    all: match goal with
+      | H : [tRel 0 ~ tRel 1] |- _ => inversion H
+      | H : isPrfHead (tRel _) |- _ => inversion H
+      end.
   Qed.
 
   Theorem typed_to_untyped_false :
@@ -530,24 +533,15 @@ Section UntypedToTyped.
         eapply IHB_tm; split; tea.
         now eapply stability1.
 
-    - intros * Ht IHt.
+    - intros * ht hu.
       split.
       + intros * [Hz%type_isType _].
-        2: constructor.
-        inversion Hz ; inv_whne.
-      + intros ? T ? [[? [(?&[-> ???]) Hc]]%termGen' _].
-        eapply conv_prf_l in Hc as (?&->&?) ; tea.
-        eapply termPrfIrrAlg; constructor.
-
-    - intros * Hf IHf Ha IHa.
-      split.
-      + intros * [Hz%type_isType _].
-        2: constructor.
-        inversion Hz ; inv_whne.
-      + intros ? T ? [[? [(?&?&[-> ????]) Hc]]%termGen' _].
-        eapply conv_prf_l in Hc as (?&->&?) ; tea.
-        eapply termPrfIrrAlg; constructor.
-
+        2: now eapply isPrfHead_whnf.
+        destruct ht; inversion Hz; inv_whne.
+      + intros ? T ? [h1 _].
+        destruct (prfHead_ty _ _ _ ht h1) as [P eP].
+        eapply conv_prf_l in eP as (?&->&?) ; tea.
+        eapply termPrfIrrAlg; now eapply isPrfHead_whnf.
     - intros * [[? [? [[decl [-> ? Hdecl]] ]]%termGen'] _].
       eexists.
       now econstructor.

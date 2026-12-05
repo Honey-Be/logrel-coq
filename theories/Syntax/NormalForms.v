@@ -404,8 +404,7 @@ Variant ty_entry : term -> Type :=
 | eSigW gr A B : ty_entry (tSigW gr A B)
 | eList A : ty_entry (tList A)
 | eProp : ty_entry tProp
-| ePrf P : ty_entry (tPrf P)
-| ePall A B : ty_entry (tPall A B).
+| ePrf P : ty_entry (tPrf P).
 
 Variant nat_entry : term -> Type :=
 | eZero : nat_entry tZero

@@ -22,7 +22,7 @@ Section UAlgoConvWh.
     subst PEq PRedEq PNeEq ; cbn.
     apply UAlgoConvInduction.
     all: intros ; prod_splitter ; prod_hyp_splitter.
-    all: now constructor.
+    all: first [now constructor | now eapply isPrfHead_whnf].
   Qed.
 
 End UAlgoConvWh.
@@ -545,6 +545,14 @@ End PremisePreserve.
 Section UConvSound.
   Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
 
+  (** A canonical proof has a proof type. *)
+  Lemma prfHead_ty Γ t A : isPrfHead t -> [Γ |-[de] t : A] -> ∑ P, [Γ |-[de] tPrf P ≅ A].
+  Proof.
+    intros [] h.
+    - eapply termGen' in h as (?&(?&[-> ???])&Hc); eexists; exact Hc.
+    - eapply termGen' in h as (?&(?&?&[-> ????])&Hc); eexists; exact Hc.
+  Qed.
+
   Lemma uconv_sound_decl :
     UAlgoConvInductionConcl
       (fun t u => 
@@ -849,30 +857,18 @@ Section UConvSound.
         eapply IHB_tm; split; tea.
         now eapply stability1.
 
-    - intros * Ht IHt.
+    - intros * ht hu.
       split.
       + intros * [Hz%type_isType _].
-        2: constructor.
-        inversion Hz ; inv_whne.
-      + intros * [[h1 h2] [[? [(?&[-> ???]) Hc]]%termGen' _]]%dup.
-        eapply TermConv; [|exact Hc].
-        eapply TermProofIrr.
-        * eapply prf_ty_inv; boundary.
+        2: now eapply isPrfHead_whnf.
+        destruct ht; inversion Hz; inv_whne.
+      + intros * [h1 h2].
+        destruct (prfHead_ty _ _ _ ht h1) as [P eP].
+        assert [Γ |-[de] P : tProp] by (eapply prf_ty_inv; boundary).
+        eapply TermConv; [|exact eP].
+        eapply TermProofIrr; tea.
         * eapply wfTermConv; [exact h1|now eapply TypeSym].
         * eapply wfTermConv; [exact h2|now eapply TypeSym].
-
-    - intros * Hf IHf Ha IHa.
-      split.
-      + intros * [Hz%type_isType _].
-        2: constructor.
-        inversion Hz ; inv_whne.
-      + intros * [[h1 h2] [[? [(?&?&[-> ????]) Hc]]%termGen' _]]%dup.
-        eapply TermConv; [|exact Hc].
-        eapply TermProofIrr.
-        * eapply prf_ty_inv; boundary.
-        * eapply wfTermConv; [exact h1|now eapply TypeSym].
-        * eapply wfTermConv; [exact h2|now eapply TypeSym].
-
     - intros * [[[? (?&[? []]&?)%termGen']]]%dup.
       eexists.
       now eapply neuVarConvAlg_concl.

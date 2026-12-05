@@ -403,6 +403,21 @@ End Definitions.
 
 (** ** Untyped conversion *)
 
+(** Canonical proofs: proof abstractions and proof applications. Both are weak-head normal and
+  never neutral. *)
+Inductive isPrfHead : term -> Type :=
+  | PrfHeadLam {A t} : isPrfHead (tPlam A t)
+  | PrfHeadApp {f a} : isPrfHead (tPapp f a).
+
+Lemma isPrfHead_whnf t : isPrfHead t -> whnf t.
+Proof. intros []; constructor. Qed.
+
+Lemma isPrfHead_ren (ρ : nat -> nat) t : isPrfHead t⟨ρ⟩ -> isPrfHead t.
+Proof. destruct t; cbn; intros h; inversion h; constructor. Qed.
+
+Lemma isPrfHead_ren' (ρ : nat -> nat) t : isPrfHead t -> isPrfHead t⟨ρ⟩.
+Proof. intros []; constructor. Qed.
+
 (** **** Conversion of types/terms: there is no distinction here *)
 Inductive UConvAlg : term -> term  -> Type :=
   | termUConvRed {t t' u u'} :
@@ -492,15 +507,16 @@ with UConvRedAlg : term -> term -> Type :=
     [A ≅ A'] ->
     [B ≅ B'] ->
     [tPall A B ≅h tPall A' B']
-  (** Untyped conversion cannot see that two terms are proofs, so it compares proofs
-      structurally: it is sound but not complete for proof irrelevance. *)
-  | PlamCongUAlg {A A' t t'} :
-    [t ≅ t'] ->
-    [tPlam A t ≅h tPlam A' t']
-  | PappCongUAlg {f f' a a'} :
-    [f ≅ f'] ->
-    [a ≅ a'] ->
-    [tPapp f a ≅h tPapp f' a']
+  (** Proof irrelevance for canonical proofs: a proof abstraction or a proof application is a
+      proof whatever its type, so two of them are convertible without looking inside. This
+      rule never compares the arguments of proof applications, whose types may differ.
+      Untyped conversion cannot see that a neutral is a proof, so it is not complete for proof
+      irrelevance: two distinct proof variables are not related (see
+      [UntypedTypedConv.typed_to_untyped_false]). *)
+  | PrfHeadUAlg {t u} :
+    isPrfHead t ->
+    isPrfHead u ->
+    [t ≅h u]
 
 (** **** Conversion of neutral terms *)
 with UConvNeuAlg : term  -> term -> Type :=

@@ -410,11 +410,7 @@ End ConvStr.
       + unshelve eapply IHB with (ρ := wk_up _ ρ).
         1: assumption.
         all: now bsimpl.
-    - intros * ? IH ** ; push_renaming ; eapply PlamCongUAlg ; now
-        unshelve eapply IH with (ρ := wk_up _ ρ).
-    - intros * ? IHf ? IHa ** ; push_renaming ; eapply PappCongUAlg.
-      + now eapply IHf.
-      + now eapply IHa.
+    - intros * ht hu ** ; subst ; eapply PrfHeadUAlg ; eapply isPrfHead_ren ; eassumption.
     - intros ; push_renaming.
       eapply section_inj in H1 as ->.
       2: eapply section_wk.
