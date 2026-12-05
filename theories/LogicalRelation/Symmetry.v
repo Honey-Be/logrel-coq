@@ -362,8 +362,10 @@ Section Symmetry.
       + eapply LRPrf_; destruct PA as [pL pR rL rR wL wR e].
         unshelve eapply (@Build_PrfRedTy _ _ _ _ _ _ _ _ pR pL); tea; now symmetry.
       + destruct PA as [pL pR rL rR wL wR e]; intros; cbn; split;
-          intros [nfL nfR redl redr whl whr]; exists nfR nfL; unfold PrfRedTy.outTy in *; cbn in *; tea.
-        all: eapply redtmwf_conv; tea; eapply convty_term, convtm_prf; first [eassumption | now symmetry].
+          intros [nfL nfR redl redr whl whr nel ner]; exists nfR nfL; unfold PrfRedTy.outTy in *; cbn in *; tea.
+        all: first [eapply redtmwf_conv; tea; eapply convty_term, convtm_prf; first [eassumption | now symmetry]
+          | intros hn; eapply convneu_conv; [first [now apply nel | now apply ner]|];
+            eapply convty_term, convtm_prf; first [eassumption | now symmetry]].
   Qed.
 
 

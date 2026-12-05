@@ -201,6 +201,23 @@ Section AlgoStr.
       }
       now bsimpl.
 
+    - intros ? [] ? [=] ->%eq_sym%List.map_eq_nil ; subst.
+      eexists ; split ; [unfold graph ; simp wh_red_stack ; now econstructor|..].
+      now bsimpl.
+
+    - intros ? [] ? [=] ->%eq_sym%List.map_eq_nil ; subst.
+      eexists ; split ; [unfold graph ; simp wh_red_stack ; now econstructor|..].
+      now bsimpl.
+
+    - intros ? [] ? [=] ->%eq_sym%List.map_eq_nil ; subst.
+      eexists ; split ; [unfold graph ; simp wh_red_stack ; now econstructor|..].
+      now bsimpl.
+
+    - intros ? [] ? [=] ? ; subst.
+      eexists ; split.
+      1: unfold graph ; simp wh_red_stack ; econstructor.
+      first [now rewrite zip_rename | now rewrite <- zip_rename].
+
     - split ; [easy|..].
       destruct s.
       all: intros * ? IH ? [] ? [=] ? ; subst.
@@ -306,6 +323,12 @@ Section AlgoStr.
         unfold graph ; simp _uconv uconv_tm_red.
         destruct (build_nf_view2 _ _) ; cbn in * ; try solve [congruence].
         now constructor.
+      + intros.
+        inversion eqargs ; subst ; clear eqargs.
+        rewrite build_nf_view2_rename in Heq.
+        unfold graph ; simp _uconv uconv_tm_red.
+        destruct (build_nf_view2 _ _) ; cbn in * ; try solve [congruence].
+        now constructor.
 
     - funelim (uconv_ne _) ; cbn.
       all: try solve [crush].
@@ -331,11 +354,13 @@ Section AlgoStr.
   Unshelve.
   all: try solve [apply nf_view2_neutral_can in Heq as [] ; now eintros ?%isCanonical_ren].
   all: match goal with
-    | |- ¬ isCanonical ?t => remember t⟨ρ⟩ as t' in * ; eintros ?%isCanonical_ren
+    | |- ¬ isCanonical ?t =>
+      let tr := fresh "tr" in
+      remember t⟨ρ⟩ as tr in * ; eintros ?%isCanonical_ren ;
+      solve [simp build_nf_view2 in Heq ;
+        destruct (build_nf_view1 tr) as [? [] | | ? [] | | | | | | | | | ] eqn:Heq' ; subst ; cbn in * ;
+          congruence + (now eapply tm_view1_neutral_can)]
     end.
-  all: solve [simp build_nf_view2 in Heq ;
-    destruct (build_nf_view1 t') as [? [] | | ? [] | | | | | | ] eqn:Heq' ; subst ; cbn in * ;
-      congruence + (now eapply tm_view1_neutral_can)].
 
   Qed.
 

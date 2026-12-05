@@ -191,7 +191,10 @@ Section ConvWk.
       + now eapply isPosType_ren.
     - intros * ? IHP *; cbn; econstructor; now eapply IHP.
     - intros * ? IHA ? IHB *; cbn; econstructor; [now eapply IHA| now eapply IHB with (ρ := wk_up _ ρ)].
-    - intros; cbn; econstructor; now eapply whnf_ren.
+    - intros * ?? ? IHt ? IHu *; cbn; eapply termPrfIrrAlg.
+      1,2: now eapply whnf_ren.
+      + intros ?%whne_ren; now eapply IHt.
+      + intros ?%whne_ren; now eapply IHu.
   Qed.
 
   Corollary algo_conv_shift : AlgoConvInductionConcl
@@ -714,7 +717,15 @@ Section AlgoConvConv.
       + now eapply ihA.
       + eapply ihB; tea.
         eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
-    - intros * wt wu [] * ?? [? [-> ?]]%conv_prf_l ; tea.
+    - intros * wt wu ft IHt fu IHu [] * HΓ ? [? [-> ?]]%conv_prf_l ; tea.
+      assert (∑ T', whne t -> [Γ' |-[al] t ~ t ▹ T']) as [T' HT'].
+      { eapply whnf_can_whne in wt as [hc|hn] ; [|edestruct (fst (IHt hn)) as [A0 [? _]] ; tea].
+        - exists t; intros hn; exfalso; now eapply can_whne_exclusive.
+        - now exists A0. }
+      assert (∑ U', whne u -> [Γ' |-[al] u ~ u ▹ U']) as [U' HU'].
+      { eapply whnf_can_whne in wu as [hc|hn] ; [|edestruct (fst (IHu hn)) as [A0 [? _]] ; tea].
+        - exists u; intros hn; exfalso; now eapply can_whne_exclusive.
+        - now exists A0. }
       now eapply termPrfIrrAlg.
   Qed.
 

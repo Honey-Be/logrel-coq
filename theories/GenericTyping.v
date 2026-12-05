@@ -537,12 +537,16 @@ Section GenericTyping.
       [Γ |- tPall A B ≅ tPall A' B' : tProp] ;
     (** Definitional proof irrelevance, at weak-head normal proofs: the logical relation only
       relates the weak-head normal forms of proofs, and the normalisation instance (where typing
-      is trivial and conversion means normalising) validates only this form. *)
+      is trivial and conversion means normalising) validates only this form. A neutral proof
+      comes with its neutral self-conversion: the algorithmic instance records it, so that
+      algorithmic conversion still determines the deep normal form of neutral proofs. *)
     convtm_irrelevance {Γ P t u} :
       [Γ |- P : tProp] ->
       [Γ |- t : tPrf P] ->
       [Γ |- u : tPrf P] ->
       whnf t -> whnf u ->
+      (whne t -> [Γ |- t ~ t : tPrf P]) ->
+      (whne u -> [Γ |- u ~ u : tPrf P]) ->
       [Γ |- t ≅ u : tPrf P] ;
   }.
 

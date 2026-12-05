@@ -191,10 +191,16 @@ Section Definitions.
       [Γ |- A ≅ A'] ->
       [Γ,, A |- B ≅ B' : tProp] ->
       [Γ |- tPall A B ≅h tPall A' B' : tProp]
-    (** Definitional proof irrelevance: any two proofs of a proposition are convertible. *)
-    | termPrfIrrAlg {Γ P t u} :
+    (** Definitional proof irrelevance: any two proofs of a proposition are convertible. Two
+      different proofs are never compared; a neutral proof is only checked against itself, so that
+      algorithmic conversion keeps recording the deep normal form of every neutral, proofs
+      included (the untyped algorithm compares neutral proofs structurally, and its termination
+      needs this). *)
+    | termPrfIrrAlg {Γ P t u T U} :
       whnf t ->
       whnf u ->
+      (whne t -> [Γ |- t ~ t ▹ T]) ->
+      (whne u -> [Γ |- u ~ u ▹ U]) ->
       [Γ |- t ≅h u : tPrf P]
 
   where "[ Γ |- A ≅ B ]" := (ConvTypeAlg Γ A B)

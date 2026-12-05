@@ -247,7 +247,7 @@ Section Irrelevance.
       now eapply irrList.
     - intros PA ?? [PA' ?] ?; subst; intros ??; split; now cbn.
     - intros PA ?? [PA' [? eqP]] ?; subst; cbn in *; intros ??; split;
-        intros [nfL nfR rL rR wL wR]; exists nfL nfR; unfold PrfRedTy.outTy in *; cbn in *;
+        intros [nfL nfR rL rR wL wR nL nR]; exists nfL nfR; unfold PrfRedTy.outTy in *; cbn in *;
         rewrite ?eqP in *; tea.
   Qed.
 

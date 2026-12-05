@@ -485,7 +485,15 @@ Section Symmetry.
       1: now eapply ihA.
       eapply ihB.
       econstructor; tea.
-    - intros * wt wu _ Δ HΔ.
+    - intros * wt wu ft IHt fu IHu _ Δ HΔ.
+      assert (∑ T', whne u -> [Δ |-[al] u ~ u ▹ T']) as [T' HT'].
+      { eapply whnf_can_whne in wu as [hc|hn] ; [|edestruct (fst (IHu hn)) as [A0 [? _]] ; tea].
+        - exists u; intros hn; exfalso; now eapply can_whne_exclusive.
+        - now exists A0. }
+      assert (∑ U', whne t -> [Δ |-[al] t ~ t ▹ U']) as [U' HU'].
+      { eapply whnf_can_whne in wt as [hc|hn] ; [|edestruct (fst (IHt hn)) as [A0 [? _]] ; tea].
+        - exists t; intros hn; exfalso; now eapply can_whne_exclusive.
+        - now exists A0. }
       now eapply termPrfIrrAlg.
   Qed.
 
@@ -498,37 +506,73 @@ Section Transitivity.
 
   Let PTyEq (Γ : context) (A B : term) := forall Δ C,
     [|-[de] Γ ≅ Δ] ->
+    [Δ |-[de] B] × [Δ |-[de] C] ->
     [Δ |-[al] B ≅ C] ->
     [Γ |-[al] A ≅ C].
   Let PTyRedEq (Γ : context) (A B : term) := forall Δ C,
     [|-[de] Γ ≅ Δ] ->
+    [Δ |-[de] B] × [Δ |-[de] C] ->
     [Δ |-[al] B ≅h C] ->
     [Γ |-[al] A ≅h C].
   Let PNeEq (Γ : context) (A t u : term) := forall Δ v A',
     [|-[de] Γ ≅ Δ] ->
+    well_typed (ta := de) Δ u × well_typed (ta := de) Δ v ->
     [Δ |-[al] u ~ v ▹ A'] ->
     [Γ |-[al] t ~ v ▹ A] × [Γ |-[de] A ≅ A'].
   Let PNeRedEq (Γ : context) (A t u : term) := forall Δ A' v,
     [|-[de] Γ ≅ Δ] ->
+    well_typed (ta := de) Δ u × well_typed (ta := de) Δ v ->
     [Δ |-[al] u ~h v ▹ A'] ->
     [Γ |-[al] t ~h v ▹ A] × [Γ |-[de] A ≅ A'].
   Let PTmEq (Γ : context) (A t u : term) := forall Δ A' v,
     [|-[de] Γ ≅ Δ] ->
     [Γ |-[de] A' ≅ A] ->
+    [Δ |-[de] u : A'] × [Δ |-[de] v : A'] ->
     [Δ |-[al] u ≅ v : A'] ->
     [Γ |-[al] t ≅ v : A].
   Let PTmRedEq (Γ : context) (A t u : term) := forall Δ A' v,
     [|-[de] Γ ≅ Δ] ->
     [Γ |-[de] A' ≅ A] ->
+    [Δ |-[de] u : A'] × [Δ |-[de] v : A'] ->
     [Δ |-[al] u ≅h v : A'] ->
     [Γ |-[al] t ≅h v : A].
+
+  (** The right-hand judgment comes with its pre-condition (both sides well-typed): with
+    definitional proof irrelevance, the right-hand term of a proof comparison is unrelated to the
+    left-hand one, and its neutral self-conversion has to be moved to the left-hand context, which
+    needs it to be well-typed. *)
+  Ltac sndal :=
+    refold;
+    match goal with
+    | |- [?Γ |-[de] ?A ≅ ?B] =>
+      match goal with H : [Γ |-[al] A ≅ B] |- _ =>
+        let H' := fresh "Hs" in pose proof H as H'; eapply algo_conv_sound in H'; [exact H'|..]; tea end
+    | |- [?Γ |-[de] ?t ≅ ?u : ?A] =>
+      match goal with H : [Γ |-[al] t ≅ u : A] |- _ =>
+        let H' := fresh "Hs" in pose proof H as H'; eapply algo_conv_sound in H'; [exact H'|..]; tea end
+    | |- [?Γ |-[de] ?m ~ ?n : ?A] =>
+      match goal with H : [Γ |-[al] m ~h n ▹ A] |- _ =>
+        let H' := fresh "Hs" in pose proof H as H'; eapply algo_conv_sound in H'; [exact H'|..]; tea end
+    end.
+
+  Ltac sndpre h :=
+    refold;
+    let hc := fresh "Hc" in pose proof h as hc; destruct hc;
+    match type of h with
+    | [?Γ |-[de] ?X] × [_ |-[de] ?Y] => assert ([Γ |-[de] X ≅ Y]) by sndal
+    | [?Γ |-[de] ?x : ?A] × [_ |-[de] ?y : _] => assert ([Γ |-[de] x ≅ y : A]) by sndal
+    | @well_typed _ _ ?Γ ?m × @well_typed _ _ _ ?n =>
+      match goal with H : [Γ |-[al] m ~h n ▹ ?T] |- _ => assert ([Γ |-[de] m ~ n : T]) by sndal end
+    end.
+
+  Ltac premof L h H := pose proof h as H; eapply L in H; tea.
 
   Theorem algo_conv_trans :
   BundledConvInductionConcl PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
   Proof.
     subst PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
     apply BundledConvInduction.
-    - intros ? ? ? ? B' ? ? Hconv IH ? ? ? * ? Hconv'.
+    - intros ? ? ? ? B' ? ? Hconv IH ? ? ? * ? Hpre Hconv'.
       inversion Hconv' ; subst ; clear Hconv'.
       assert (A'0 = B') as ->.
       {
@@ -538,76 +582,89 @@ Section Transitivity.
       }
       econstructor ; tea.
       eapply IH ; tea.
-    - intros * ? [IHA ] ? IHB ? ? ? * ? Hconv.
+      now eapply typeConvRed_prem2.
+    - intros * ? [IHA ] ? IHB ? ? ? * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv.
       2:{
         apply algo_conv_wh in H5 as [e _].
         now inversion e.
         }
+        premof @typePiCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+        premof @typePiCongAlg_prem1 Hpre Hpre1.
         econstructor.
         + eapply IHA ; tea.
         + eapply IHB ; tea.
           now econstructor.
-    - intros * [_] * ? Hconv.
+    - intros * [_] * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv.
       2:{ apply algo_conv_wh in H2 as [e _]. now inversion e. }
       now constructor.
-    - intros * [_] * ? Hconv.
+    - intros * [_] * ? Hpre Hconv.
       inversion Hconv ; subst ; refold.
       1: now constructor.
       eapply algo_conv_wh in H2 as [e _].
       now inversion e.
-    - intros * [_] * ? Hconv.
+    - intros * [_] * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv.
       2:{ apply algo_conv_wh in H2 as [e _]. now inversion e. }
       now constructor.
-    - intros * ? [IHA ] ? IHB ? ? ? * ? Hconv.
+    - intros * ? [IHA ] ? IHB ? ? ? * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv.
       2:{
         apply algo_conv_wh in H5 as [e _].
         now inversion e.
         }
+        premof @typeSigCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+        premof @typeSigCongAlg_prem1 Hpre Hpre1.
         econstructor.
         + eapply IHA ; tea.
         + eapply IHB ; tea.
           now econstructor.
-    - intros * ? [ihA] ? [ihx] ? [ihy] ??? * ? hconv.
+    - intros * ? [ihA] ? [ihx] ? [ihy] ??? * ? Hpre hconv.
       inversion hconv; subst; clear hconv; refold.
       2: apply algo_conv_wh in H6 as [e _]; now inversion e.
+      premof @typeIdCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @typeIdCongAlg_prem1 Hpre Hpre1. sndpre Hpre1.
+      premof @typeIdCongAlg_prem2 Hpre Hpre2.
       econstructor.
       + now eapply ihA.
       + eapply ihx; tea; now symmetry.
       + eapply ihy; tea; now symmetry.
-    - intros * ? [IHA ] ? IHB ? ? ? * ? Hconv.
+    - intros * ? [IHA ] ? IHB ? ? ? * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv.
       2:{
         apply algo_conv_wh in H5 as [e _].
         now inversion e.
         }
+        premof @typeSigWCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+        premof @typeSigWCongAlg_prem1 Hpre Hpre1.
         econstructor.
         + eapply IHA ; tea.
         + eapply IHB ; tea.
           now econstructor.
-    - intros * ? [IHA] ? Δ C HΔ Hconv.
+    - intros * ? [IHA] ? Δ C HΔ Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
+      premof @typeListCongAlg_prem0 Hpre Hpre0.
       econstructor.
       now eapply IHA.
-    - intros * ?? ? IH ? ? ? * ? Hconv.
+    - intros * ?? ? IH ? ? ? * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [apply algo_conv_wh in H1 as [_ e] ; now inversion e].
+      premof @typeNeuConvAlg_prem2 Hpre Hpre0.
       econstructor ; tea ; now eapply IH.
-    - intros * _ * ? Hconv.
+    - intros * _ * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
       eapply typePropConvAlg.
-    - intros * ? [ihP _] _ * HΔ Hconv.
+    - intros * ? [ihP _] _ * HΔ Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
       eapply typePrfCongAlg.
-      eapply ihP; [exact HΔ| |eassumption].
+      premof @typePrfCongAlg_prem0 Hpre Hpre0.
+      eapply ihP; [exact HΔ| |exact Hpre0|eassumption].
       eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
-    - intros * Hin [_] * ? Hconv.
+    - intros * Hin [_] * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       split.
       + now econstructor.
@@ -615,8 +672,10 @@ Section Transitivity.
         eapply in_ctx_inj in Hin.
         2: clear Hin ; tea.
         now subst.
-    - intros * ? IHm ? IHt ? ? ? * ? Hconv.
+    - intros * ? IHm ? IHt ? ? ? * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
+      premof @neuAppCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @neuAppCongAlg_prem1 Hpre Hpre1.
       match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => eapply IHm in H as [? []%prod_ty_inj] end; tea.
       split.
       + econstructor ; tea.
@@ -625,8 +684,12 @@ Section Transitivity.
         econstructor.
         1: now eapply IHt.
         now symmetry.
-    - intros * ? IHn ? IHP ? IHz ? IHs ? ? ? * ? Hconv.
+    - intros * ? IHn ? IHP ? IHz ? IHs ? ? ? * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
+      premof @neuNatElimCong_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @neuNatElimCong_prem1 Hpre Hpre1. sndpre Hpre1.
+      premof @neuNatElimCong_prem2 Hpre Hpre2. sndpre Hpre2.
+      premof @neuNatElimCong_prem3 Hpre Hpre3.
       match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => eapply IHn in H as [? _] end; tea.
       split.
       + econstructor ; tea.
@@ -648,8 +711,10 @@ Section Transitivity.
       + eapply typing_subst1 ; tea.
         1: now eapply conv_neu_sound.
         eapply IHP.
-    - intros * ? IHe ? IHP ? ? ? ? * ? Hconv.
+    - intros * ? IHe ? IHP ? ? ? ? * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
+      premof @neuEmptyElimCong_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @neuEmptyElimCong_prem1 Hpre Hpre1.
       match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => eapply IHe in H as [? _] end; tea.
       split.
       + econstructor ; tea.
@@ -660,19 +725,24 @@ Section Transitivity.
       + eapply typing_subst1 ; tea.
         1: now eapply conv_neu_sound.
         eapply IHP.
-    - intros * ? [ih ?] [] * ? hconv.
+    - intros * ? [ih ?] [] * ? Hpre hconv.
       inversion hconv; subst; clear hconv; refold.
+      premof @neuFstCongAlg_prem0 Hpre Hpre0.
       edestruct ih as [? []%sig_ty_inj]; tea.
       split; [now econstructor|now symmetry].
-    - intros * ? [ih ?] [] * ? hconv.
+    - intros * ? [ih ?] [] * ? Hpre hconv.
       inversion hconv; subst; clear hconv; refold.
+      premof @neuSndCongAlg_prem0 Hpre Hpre0.
       edestruct ih as [? []%sig_ty_inj]; tea.
       split; [now econstructor|].
       eapply typing_subst1; tea.
       econstructor.
       now eapply conv_neu_sound.
-    - intros * hconve [ihe ?] ? [ihP] ? [ihhr] [hm hn] * ? hconv.
+    - intros * hconve [ihe ?] ? [ihP] ? [ihhr] [hm hn] * ? Hpre hconv.
       inversion hconv; subst; clear hconv; refold.
+      premof @neuIdElimCong_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @neuIdElimCong_prem1 Hpre Hpre1. sndpre Hpre1.
+      premof @neuIdElimCong_prem2 Hpre Hpre2.
       edestruct ihe as [? []%id_ty_inj]; tea.
       eapply algo_conv_sound in hconve as []%conv_neu_typing_unique.
       2: edestruct hm as [? [? [[-> ]]]%termGen'] ; now eexists.
@@ -695,9 +765,12 @@ Section Transitivity.
         econstructor; tea.
         symmetry.
         now econstructor.
-    - intros * ? [ih hnn] ? [ihC hC] ? [ihu hu] [hm hn] * HΔ Hconv.
+    - intros * ? [ih hnn] ? [ihC hC] ? [ihu hu] [hm hn] * HΔ Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
-      match goal with H : [_ |-[al] n' ~h _ ▹ _] |- _ => eapply ih in H as [hn'' eΣ]; [|tea] end.
+      premof @neuProdRecCong_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @neuProdRecCong_prem1 Hpre Hpre1. sndpre Hpre1.
+      premof @neuProdRecCong_prem2 Hpre Hpre2.
+      match goal with H : [_ |-[al] n' ~h _ ▹ _] |- _ => eapply ih in H as [hn'' eΣ]; [|tea|tea] end.
       match type of eΣ with [_ |-[de] _ ≅ tSigW _ ?X ?Y] => rename X into A1; rename Y into B1 end.
       pose proof eΣ as [eA eB]%sigW_ty_inj.
       assert [Γ,, tSigW gr A B |-[de] C] by boundary.
@@ -710,18 +783,22 @@ Section Transitivity.
       assert [Γ,, A1 |-[de] B1] by (eapply stability; tea).
       split.
       + eapply (neuProdRecCong (A := A) (B := B)); tea.
-        * eapply ihC; [|eassumption].
+        * eapply ihC; [|exact Hpre1|eassumption].
           now eapply conv_ccons.
-        * eapply ihu; [| |eassumption].
+        * eapply ihu; [| |exact Hpre2|eassumption].
           1: eapply conv_ccons; [eapply conv_ccons|]; tea.
           eapply TypeSym, prodRecMotive_conv_annot; tea.
       + eapply typing_subst1; tea.
         now eapply conv_neu_sound.
-    - intros * ? [ih hnn] ? [ihP hP] ? [ihhn hhn] ? [ihhc hhc] [hm hm'] * HΔ Hconv.
+    - intros * ? [ih hnn] ? [ihP hP] ? [ihhn hhn] ? [ihhc hhc] [hm hm'] * HΔ Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       destruct (listElim_neu_annot Γ A A' A'' P P' hn hn' hc hc' n n' hnn (hm, hm'))
         as [eA'' eAA' HA HP HP' Hhn Hhn' Hhc Hhc'].
-      match goal with H : [_ |-[al] n' ~h _ ▹ _] |- _ => eapply ih in H as [hn'' eL]; [|tea] end.
+      premof @neuListElimCong_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @neuListElimCong_prem1 Hpre Hpre1. sndpre Hpre1.
+      premof @neuListElimCong_prem2 Hpre Hpre2. sndpre Hpre2.
+      premof @neuListElimCong_prem3 Hpre Hpre3.
+      match goal with H : [_ |-[al] n' ~h _ ▹ _] |- _ => eapply ih in H as [hn'' eL]; [|tea|tea] end.
       assert [Γ |-[de] tList A ≅ tList A'] by now constructor.
       assert [|-[de] Γ,, tList A ≅ Δ,, tList A'] by now eapply conv_ccons.
       assert [Γ |-[de] n ≅ n' : tList A] by (eapply TermConv; [now eapply conv_neu_sound|]; now constructor).
@@ -734,16 +811,17 @@ Section Transitivity.
         by (eapply TypeSym; now eapply elimConsHypTy_conv).
       split.
       + eapply (neuListElimCong (A'' := A'')); tea.
-        * eapply ihP; [|eassumption]; tea.
+        * eapply ihP; [| |eassumption]; tea.
         * eapply ihhn; [..|eassumption]; tea.
         * eapply ihhc; [..|eassumption]; tea.
       + now eapply typing_subst1.
-    - intros * ? [ihA hA] _ * HΔ Hconv.
+    - intros * ? [ihA hA] _ * HΔ Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
+      premof @neuPAbsurdCongAlg_prem0 Hpre Hpre0.
       split; [|exact hA].
       eapply neuPAbsurdCongAlg.
       now eapply ihA.
-    - intros * ? IH ? ? ? ? ? * ? Hconv.
+    - intros * ? IH ? ? ? ? ? * ? Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       edestruct IH as [[? HconvA] ?] ; tea.
       split.
@@ -752,18 +830,19 @@ Section Transitivity.
       1: symmetry.
       1,3: eapply RedConvTyC, subject_reduction_type ; tea ; boundary.
       eassumption.
-    - intros * ? ? Hu Ht' IHt ? ? ? * ? HconvA Hconv.
+    - intros * ? ? Hu Ht' IHt ? ? ? * ? HconvA Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       eapply whred_det in Hu ; tea.
       2,3: now eapply algo_conv_wh in H6 as [], Ht' as [].
       subst.
+      premof @termConvRed_prem3 Hpre Hpre0.
       econstructor ; tea.
       eapply IHt ; tea.
       etransitivity ; [|etransitivity].
       1: symmetry.
       1,3: eapply RedConvTyC, subject_reduction_type ; tea ; boundary.
       eassumption.
-    - intros * ? [IHA HpostA] ? IHB [] ? A'' ? HΓ Hconvty Hconv.
+    - intros * ? [IHA HpostA] ? IHB [] ? A'' ? HΓ Hconvty Hpre Hconv.
       replace A'' with U in *.
       2:{
         eapply algo_conv_wh in Hconv as [].
@@ -774,16 +853,19 @@ Section Transitivity.
       }
       inversion Hconv ; subst ; clear Hconv ; refold.
       2: now inversion H1.
+      premof @termPiCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @termPiCongAlg_prem1 Hpre Hpre1.
       econstructor.
       1: now eapply IHA.
       eapply IHB.
-      3: eassumption.
+      4: eassumption.
+      3: exact Hpre1.
       + econstructor ; tea. now econstructor.
       + do 3 econstructor.
         * now symmetry in HΓ ; boundary.
         * econstructor.
           boundary.
-    - intros * [_] ? A' ? ? Hconvty Hconv.
+    - intros * [_] ? A' ? ? Hconvty Hpre Hconv.
       replace A' with U in *.
         2:{
           eapply algo_conv_wh in Hconv as [].
@@ -795,7 +877,7 @@ Section Transitivity.
       inversion Hconv ; subst ; clear Hconv ; refold.
       + now econstructor.
       + inversion H0.
-    - intros * [_] ? A' ? ? Hconvty Hconv.
+    - intros * [_] ? A' ? ? Hconvty Hpre Hconv.
       replace A' with tNat in *.
         2:{
           eapply algo_conv_wh in Hconv as [].
@@ -807,7 +889,7 @@ Section Transitivity.
       inversion Hconv ; subst ; clear Hconv ; refold.
       2: now inversion H0.
       now econstructor.
-    - intros * ? IHt [] ? A' ? ? Hconvty Hconv.
+    - intros * ? IHt [] ? A' ? ? Hconvty Hpre Hconv.
       replace A' with tNat in *.
       2:{
         eapply algo_conv_wh in Hconv as [].
@@ -818,8 +900,9 @@ Section Transitivity.
       }
       inversion Hconv ; subst ; clear Hconv ; refold.
       2: now inversion H1.
+      premof @termSuccCongAlg_prem0 Hpre Hpre0.
       now econstructor.
-    - intros * [] ? A' ? ? Hconvty Hconv.
+    - intros * [] ? A' ? ? Hconvty Hpre Hconv.
       replace A' with U in *.
       2:{
         eapply algo_conv_wh in Hconv as [].
@@ -831,16 +914,17 @@ Section Transitivity.
       inversion Hconv ; subst ; clear Hconv ; refold.
       2: now inversion H0.
       now econstructor.
-    - intros * ? ? ? IH [] * ? h Hconv.
+    - intros * ? ? ? IH [] * ? h Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try match goal with H : isPosType _ |- _ => destruct H end.
       all: try solve [now unshelve eapply ty_conv_inj in h ; [econstructor | econstructor | cbn in *]].
       pose proof (prod_ty_inj_grade _ _ _ _ _ h); subst.
       eapply prod_ty_inj in h as [].
+      premof @termFunConvAlg_prem2 Hpre Hpre0.
       econstructor ; tea.
       eapply IH ; tea.
       now econstructor.
-    - intros * ? [IHA HpostA] ? IHB [] ? A'' ? HΓ Hconvty Hconv.
+    - intros * ? [IHA HpostA] ? IHB [] ? A'' ? HΓ Hconvty Hpre Hconv.
       replace A'' with U in *.
       2:{
         eapply algo_conv_wh in Hconv as [].
@@ -851,41 +935,49 @@ Section Transitivity.
       }
       inversion Hconv ; subst ; clear Hconv ; refold.
       2: inversion H1.
+      premof @termSigCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @termSigCongAlg_prem1 Hpre Hpre1.
       econstructor.
       1: now eapply IHA.
       eapply IHB.
-      3: eassumption.
+      4: eassumption.
+      3: exact Hpre1.
       + econstructor ; tea. now econstructor.
       + do 3 econstructor.
         * now symmetry in HΓ ; boundary.
         * econstructor.
           boundary.
-    - intros * ? ? ? [ihFst] ? ihSnd [] * ? h Hconv.
+    - intros * ? ? ? [ihFst] ? ihSnd [] * ? h Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try match goal with H : isPosType _ |- _ => destruct H end.
       all: try solve [now unshelve eapply ty_conv_inj in h ; [econstructor | econstructor | cbn in *]].
       pose proof (sig_ty_inj_grade _ _ _ _ _ h); subst.
       eapply sig_ty_inj in h as [].
+      premof @termPairConvAlg_prem2 Hpre Hpre0. sndpre Hpre0.
+      premof @termPairConvAlg_prem3 Hpre Hpre1.
       econstructor ; tea.
       1: eapply ihFst ; tea; now econstructor.
       eapply ihSnd; tea.
       eapply typing_subst1; tea.
       symmetry.
       now econstructor.
-    - intros * ? [ihA] ? [ihx] ? [ihy] ??? * ? r%red_compl_univ_r hconv.
+    - intros * ? [ihA] ? [ihx] ? [ihy] ??? * ? r%red_compl_univ_r Hpre hconv.
       inversion hconv; subst; clear hconv.
       all: try solve [unshelve epose proof (redty_whnf r _); try constructor; congruence].
       2: refold; apply algo_conv_wh in H4 as [? _]; inv_whne.
+      premof @termIdCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @termIdCongAlg_prem1 Hpre Hpre1. sndpre Hpre1.
+      premof @termIdCongAlg_prem2 Hpre Hpre2.
       econstructor; tea.
       * eapply ihA; tea; do 2 econstructor; boundary.
       * eapply ihx; tea; econstructor; now symmetry.
       * eapply ihy; tea; econstructor; now symmetry.
-    - intros * ??? * ? [? [? [? [r]]]]%red_compl_id_r hconv.
+    - intros * ??? * ? [? [? [? [r]]]]%red_compl_id_r Hpre hconv.
       inversion hconv; subst; clear hconv; refold.
       all: try solve [unshelve epose proof (redty_whnf r _); try constructor; congruence].
       all: try solve [refold; apply algo_conv_wh in H1 as [? _]; inv_whne].
       all: econstructor.
-    - intros * ? [IHA HpostA] ? IHB [] ? A'' ? HΓ Hconvty Hconv.
+    - intros * ? [IHA HpostA] ? IHB [] ? A'' ? HΓ Hconvty Hpre Hconv.
       replace A'' with U in *.
       2:{
         eapply algo_conv_wh in Hconv as [].
@@ -896,16 +988,19 @@ Section Transitivity.
       }
       inversion Hconv ; subst ; clear Hconv ; refold.
       2: inversion H1.
+      premof @termSigWCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @termSigWCongAlg_prem1 Hpre Hpre1.
       econstructor.
       1: now eapply IHA.
       eapply IHB.
-      3: eassumption.
+      4: eassumption.
+      3: exact Hpre1.
       + econstructor ; tea. now econstructor.
       + do 3 econstructor.
         * now symmetry in HΓ ; boundary.
         * econstructor.
           boundary.
-    - intros * ? [iha ha] ? [ihb hb] [] * ? h Hconv.
+    - intros * ? [iha ha] ? [ihb hb] [] * ? h Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
       all: try match goal with H : isPosType _ |- _ => destruct H end.
@@ -914,6 +1009,8 @@ Section Transitivity.
       eapply sigW_ty_inj in h as [eA2 eB2].
       assert [Γ |-[de] tSigW gr A B] as [? HB]%sigW_ty_inv by boundary.
       assert [Γ |-[de] a' : A] by boundary.
+      premof @termPairWCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @termPairWCongAlg_prem1 Hpre Hpre1.
       econstructor.
       1: eapply iha ; tea.
       eapply ihb; tea.
@@ -923,7 +1020,7 @@ Section Transitivity.
         now eapply TypeSym.
       + eapply typing_subst1; [now eapply TermSym|].
         now eapply TypeRefl.
-    - intros * ? [IHA HpostA] [] ? A'' ? HΓ Hconvty Hconv.
+    - intros * ? [IHA HpostA] [] ? A'' ? HΓ Hconvty Hpre Hconv.
       replace A'' with U in *.
       2:{
         eapply algo_conv_wh in Hconv as [].
@@ -934,29 +1031,33 @@ Section Transitivity.
       }
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
+      premof @termListCongAlg_prem0 Hpre Hpre0.
       econstructor.
       now eapply IHA.
-    - intros * [] * ? h Hconv.
+    - intros * [] * ? h Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
       all: try solve [now unshelve eapply ty_conv_inj in h ; [econstructor | econstructor | cbn in *]].
       now econstructor.
-    - intros * ? [ihh hh] ? [iht ht] [] * ? h Hconv.
+    - intros * ? [ihh hh] ? [iht ht] [] * ? h Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
       all: try solve [now unshelve eapply ty_conv_inj in h ; [econstructor | econstructor | cbn in *]].
       pose proof h as h'%list_ty_inj.
+      premof @termConsCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @termConsCongAlg_prem1 Hpre Hpre1.
       econstructor.
       + eapply ihh; tea.
       + eapply iht; tea.
-    - intros * Hnconv IH ? ? ? ? * ? h Hconv.
+    - intros * Hnconv IH ? ? ? ? * ? h Hpre Hconv.
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [now inversion Hnconv].
       all: try solve [destruct H ;
           now unshelve eapply ty_conv_inj in h ; [now econstructor | now econstructor | cbn in *]].
+      premof @termNeuConvAlg_prem0 Hpre Hpre0.
       econstructor ; tea.
       now eapply IH.
-    - intros * ? [ihP hP] [] ? A'' ? HΓ Hconvty Hconv.
+    - intros * ? [ihP hP] [] ? A'' ? HΓ Hconvty Hpre Hconv.
       replace A'' with U in *.
       2:{
         eapply algo_conv_wh in Hconv as [].
@@ -967,10 +1068,11 @@ Section Transitivity.
       }
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
+      premof @termPrfCongAlg_prem0 Hpre Hpre0.
       eapply termPrfCongAlg.
-      eapply ihP; [exact HΓ| |eassumption].
+      eapply ihP; [exact HΓ| |exact Hpre0|eassumption].
       eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
-    - intros * ? [ihA hA] ? [ihB hB] [] ? A'' ? HΓ Hconvty Hconv.
+    - intros * ? [ihA hA] ? [ihB hB] [] ? A'' ? HΓ Hconvty Hpre Hconv.
       replace A'' with tProp in *.
       2:{
         eapply algo_conv_wh in Hconv as [].
@@ -981,14 +1083,37 @@ Section Transitivity.
       }
       inversion Hconv ; subst ; clear Hconv ; refold.
       all: try solve [match goal with H : [_ |-[al] _ ~ _ ▹ _] |- _ => apply algo_conv_wh in H as [e _]; inversion e end].
+      premof @termPallCongAlg_prem0 Hpre Hpre0. sndpre Hpre0.
+      premof @termPallCongAlg_prem1 Hpre Hpre1.
       eapply termPallCongAlg.
       1: now eapply ihA.
-      eapply ihB; [| |eassumption].
+      eapply ihB; [| |exact Hpre1|eassumption].
       + econstructor; tea.
       + eapply TypeRefl, wfTypeProp.
         econstructor; [now eapply boundary_ctx_conv_l|boundary].
-    - intros * wt wu _ * HΓ Hconvty Hconv.
-      eapply algo_conv_wh in Hconv as [_ wv].
+    - intros * wt wu ft IHt fu IHu _ * HΓ Hconvty Hpre Hconv.
+      pose proof Hconv as [_ wv]%algo_conv_wh.
+      assert (∑ V, whne v -> [Γ |-[al] v ~ v ▹ V]) as [V HV].
+      {
+        pose proof wv as wv'.
+        eapply whnf_can_whne in wv' as [hc|hn].
+        1: exists v; intros hn; exfalso; now eapply can_whne_exclusive.
+        inversion Hconv ; subst ; refold.
+        all: try solve [inversion hn].
+        all: try match goal with H : isPosType _ |- _ => destruct H end.
+        all: try solve [now unshelve eapply ty_conv_inj in Hconvty ; [econstructor | econstructor | cbn in *]].
+        match goal with H : whne v -> [_ |-[al] v ~ v ▹ ?X] |- _ =>
+          specialize (H hn) as Hv; assert [Δ |-[bn] v ~ v ▹ X] as Hb end.
+        {
+          destruct Hpre as [_ Hpv].
+          econstructor ; tea.
+          1: boundary.
+          all: now eexists.
+        }
+        eapply algo_conv_sym in Hb as [V [HV _]].
+        2: now symmetry.
+        now exists V.
+      }
       now eapply termPrfIrrAlg.
 Qed.
 

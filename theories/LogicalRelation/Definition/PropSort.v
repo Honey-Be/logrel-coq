@@ -212,7 +212,8 @@ Next Obligation.
 Qed.
 
 (** Proofs are related by typing only (definitional proof irrelevance); we still record that they
-  reduce to a weak-head normal form, so that normalisation covers proofs too. *)
+  reduce to a weak-head normal form, and that a neutral normal form is related to itself by neutral
+  conversion, so that normalisation (deep normal forms included) covers proofs too. *)
 Module PrfRedTmEq.
 Section PrfRedTmEq.
   Context `{ta : tag} `{WfContext ta} `{WfType ta} `{ConvType ta}
@@ -226,7 +227,9 @@ Section PrfRedTmEq.
       redL : [Γ |- t :⤳*: nfL : PrfRedTy.outTy RA] ;
       redR : [Γ |- u :⤳*: nfR : PrfRedTy.outTy RA] ;
       whL : whnf nfL ;
-      whR : whnf nfR
+      whR : whnf nfR ;
+      neL : whne nfL -> [Γ |- nfL ~ nfL : PrfRedTy.outTy RA] ;
+      neR : whne nfR -> [Γ |- nfR ~ nfR : PrfRedTy.outTy RA]
   }.
   Arguments PrfRedTmEq : clear implicits.
 
@@ -241,7 +244,7 @@ Section PrfRedTmEq.
   Defined.
 
 End PrfRedTmEq.
-Arguments PrfRedTmEq {_ _ _ _ _ _}.
+Arguments PrfRedTmEq {_ _ _ _ _ _ _}.
 End PrfRedTmEq.
 
 Export PrfRedTmEq(PrfRedTmEq,Build_PrfRedTmEq).
@@ -254,7 +257,7 @@ Instance PrfRedTmEqWhRed `{GenericTypingProperties} {Γ A B} (RA : [Γ ||-Prf A 
   {| whredtmL := fun t u Rtu => PrfRedTmEq.whredL Rtu ;
     whredtmR := fun t u Rtu => PrfRedTmEq.whredR Rtu |}.
 Next Obligation.
-  destruct h as [?? [] [] ??]; cbn.
+  destruct h as [?? [] [] ????]; cbn.
   eapply convtm_irrelevance; tea.
   apply RA.
 Qed.

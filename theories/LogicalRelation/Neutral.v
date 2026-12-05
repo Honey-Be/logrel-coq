@@ -287,6 +287,9 @@ Proof.
   1,2: eapply redtmwf_refl; now eapply ty_conv.
   1: eapply whnf_whne, convneu_whne; eassumption.
   1: eapply whnf_whne, convneu_whne; symmetry; eassumption.
+  all: intros _; eapply convneu_conv; [|eassumption].
+  - etransitivity; [eassumption|now symmetry].
+  - etransitivity; [symmetry|]; eassumption.
 Qed.
 
 Lemma reflectLR {l Γ A B} (RA : [Γ ||-<l> A ≅ B]) : reflect RA.

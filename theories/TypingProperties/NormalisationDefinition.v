@@ -83,9 +83,11 @@ with dnf_tm : context -> term -> term -> Type :=
   dnorm_ty Γ A ->
   dnorm_tm (Γ,,A) tProp B ->
   dnf_tm Γ tProp (tPall A B)
-(** Proofs are irrelevant: they are only normalised to a weak-head normal form. *)
-| termDeepPrf {Γ P t} :
+(** Proofs are irrelevant: they are normalised to a weak-head normal form, and a neutral proof is
+    a deep neutral (canonical proof heads [tPlam], [tPapp] are not normalised further). *)
+| termDeepPrf {Γ P t T} :
   whnf t ->
+  (whne t -> dneu Γ T t) ->
   dnf_tm Γ (tPrf P) t
 (** Deep neutrals (wh neutrals, with recursively normalising/neutral subterms).
     Note that the type is "inferred". *)    
@@ -258,6 +260,8 @@ Proof.
   all: try (intros ; solve [now econstructor ; eauto using credalg_wk]).
   all: try solve [econstructor ; eauto ; cbn ; now erewrite <- !wk_up_ren_on].
   all: try solve [intros; cbn; econstructor; now apply whnf_ren].
+  all: try solve [intros * ? ? IH Δ ρ; cbn; econstructor; [now apply whnf_ren|];
+    intros ?%whne_ren; now eapply IH].
   - intros * ?? IH **.
     econstructor.
     1: now apply whnf_ren.

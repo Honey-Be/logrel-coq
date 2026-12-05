@@ -1619,8 +1619,13 @@ Section BundledConv.
       eapply termPallCongAlg_prem0, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
       eapply termPallCongAlg_prem1, IHB in Hpre0 as [? [? Hpre1]%dup] ; eauto.
       eapply termPallCongAlg_concl in Hpre1 ; eauto.
-    - intros * ?? [? Hconcl]%dup.
-      eapply termPrfIrrAlg_concl in Hconcl ; eauto.
+    - intros * wt wu ft IHt fu IHu [Ht Hu].
+      split.
+      2: now eapply termPrfIrrAlg_concl.
+      match goal with H : context [PTmRedEq _ (tPrf _) _ _] |- _ => eapply H end ; tea.
+      + intros w ; eapply IHt ; tea ; split ; now eexists.
+      + intros w ; eapply IHu ; tea ; split ; now eexists.
+      + now split.
 Qed.
 
   Definition BundledConvInductionConcl : Type :=

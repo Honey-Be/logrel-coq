@@ -331,10 +331,12 @@ Section Weakenings.
         now eapply PropNfEq_wk.
     - intros PA _; unshelve econstructor.
       + intros; now eapply LRPrf_, wkPrf.
-      + destruct PA as [pL pR rL rR wL wR e]; cbn; intros Δ ρ wfΔ t u [nfL nfR redl redr whl whr].
+      + destruct PA as [pL pR rL rR wL wR e]; cbn; intros Δ ρ wfΔ t u [nfL nfR redl redr whl whr nel ner].
         exists nfL⟨ρ⟩ nfR⟨ρ⟩; unfold PrfRedTy.outTy in *; cbn in *.
         1,2: change (tPrf pL⟨ρ⟩) with (tPrf pL)⟨ρ⟩; now eapply redtmwf_wk.
         1,2: now eapply whnf_ren.
+        all: intros ?%whne_ren; change (tPrf pL⟨ρ⟩) with (tPrf pL)⟨ρ⟩; eapply convneu_wk; tea;
+          first [now apply nel | now apply ner].
   Qed.
 
   Theorem wkLR0@{i j k l} : wkStmt@{i j k l} zero.

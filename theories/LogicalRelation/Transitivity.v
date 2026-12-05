@@ -551,9 +551,11 @@ Section Transitivity.
           cbn in *; subst.
         unshelve eapply (@Build_PrfRedTy _ _ _ _ _ _ _ _ pA pC); tea; now etransitivity.
       + destruct PAB as [pA pB rA rB wA wB eAB], PBC as [pB' pC rB' rC wB' wC eBC]; cbn in *; subst.
-        intros ???; cbn; intros [nfL nfR redl redr whl whr] [nfL' nfR' redl' redr' whl' whr'].
+        intros ???; cbn; intros [nfL nfR redl redr whl whr nel ner] [nfL' nfR' redl' redr' whl' whr' nel' ner'].
         exists nfL nfR'; unfold PrfRedTy.outTy in *; cbn in *; tea.
-        eapply redtmwf_conv; tea; eapply convty_term, convtm_prf; now symmetry.
+        1: eapply redtmwf_conv; tea; eapply convty_term, convtm_prf; now symmetry.
+        intros ?; eapply convneu_conv; [now apply ner'|].
+        eapply convty_term, convtm_prf; now symmetry.
   Qed.
 
   Theorem transLR0@{i j k l i' j' k' l' v}  {Γ l2 A B C} (RAB : [Γ ||-<zero> A ≅ B]) (RBC : [Γ ||-<l2> B ≅ C]) :

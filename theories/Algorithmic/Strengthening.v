@@ -302,10 +302,21 @@ Section ConvStr.
       + eapply IHA ; reflexivity.
       + eapply IHB with (ρ := wk_up _ ρ) (A' := tProp).
         all: reflexivity.
-    - intros * wt wu **.
-      subst.
+    - intros * wt wu ft IHt fu IHu * eA -> ->.
       push_renaming.
-      eapply termPrfIrrAlg.
+      assert (∑ T', whne t' -> [Δ |-[al] t' ~ t' ▹ T']) as [T' HT'].
+      { assert (whnf t') as wt' by now eapply whnf_ren.
+        eapply whnf_can_whne in wt' as [hc|hn].
+        - exists t'; intros hn; exfalso; now eapply can_whne_exclusive.
+        - edestruct IHt as [A0 [_ ?]]; [now eapply whne_ren|reflexivity|reflexivity|].
+          now exists A0. }
+      assert (∑ U', whne u' -> [Δ |-[al] u' ~ u' ▹ U']) as [U' HU'].
+      { assert (whnf u') as wu' by now eapply whnf_ren.
+        eapply whnf_can_whne in wu' as [hc|hn].
+        - exists u'; intros hn; exfalso; now eapply can_whne_exclusive.
+        - edestruct IHu as [A0 [_ ?]]; [now eapply whne_ren|reflexivity|reflexivity|].
+          now exists A0. }
+      eapply termPrfIrrAlg; tea.
       all: now eapply whnf_ren.
   Qed.
 
