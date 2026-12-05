@@ -356,7 +356,8 @@ Section Symmetry.
     - intros LA ihdom ih; eapply symLRList; eauto.
     - intros PA _; unshelve econstructor.
       + eapply LRPropSort_; destruct PA; now econstructor.
-      + intros; cbn; split; intros [nfL nfR rL rR pL pR e]; exists nfR nfL; tea; now symmetry.
+      + intros; cbn; split; intros [nfL nfR rL rR pL pR e sh]; exists nfR nfL; tea.
+        all: first [now symmetry | now eapply PropNfEq_sym].
     - intros PA _; unshelve econstructor.
       + eapply LRPrf_; destruct PA as [pL pR rL rR wL wR e].
         unshelve eapply (@Build_PrfRedTy _ _ _ _ _ _ _ _ pR pL); tea; now symmetry.

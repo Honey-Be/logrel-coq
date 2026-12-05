@@ -4,7 +4,7 @@ From LogRel.TypingProperties Require Import NormalisationDefinition PropertiesDe
 
 From LogRel Require Import LogicalRelation Fundamental.
 From LogRel.LogicalRelation Require Import Properties.
-From LogRel.LogicalRelation.Introductions Require Import Universe Nat Empty.
+From LogRel.LogicalRelation.Introductions Require Import Universe Nat Empty PropSort.
 From LogRel.Validity Require Import Validity Irrelevance Properties ValidityTactics.
 
 From Equations Require Import Equations.
@@ -119,6 +119,7 @@ Section TypeConstructors.
     - intros RΣ _ ?; split. 1: reflexivity. 1: now destruct RΣ.
       now unshelve eapply escapeEq, (instKripkeFam _ RΣ.(PolyRed.posRed)).
     - intros [] _ _; now escape.
+    - intros [] _ _; tea.
   Qed.
 End TypeConstructors.
 
@@ -262,6 +263,9 @@ Section TermConstructors.
     + intros []; cbn; intros ih eql [? [? [[-> ?] _]]%termGen']%dup [? [? [[-> ?] _]]%termGen']%dup.
       constructor.
       eapply (escapeEqzero_bwd parRed); tea; eauto.
+    + intros _ _ H; eapply termGen' in H as [? [[] _]].
+    + intros [] _ _ _; cbn in *.
+      now eapply TermPrfCong.
   Qed.
 
 
@@ -308,6 +312,8 @@ Section TermConstructors.
         apply (instKripkeFam wfΓ (PolyRed.posRed polyRed)).
     - intros []; cbn; intros -> ? [? [[-> ?] _]]%termGen' [? [[-> ?] _]]%termGen'.
       now eapply escapeEqzero.
+    - intros _ _ _ H; eapply termGen' in H as [? [[] _]].
+    - intros [] **; cbn in *; tea.
   Qed.
 
 
@@ -476,6 +482,24 @@ Section NeutralConv.
     exact (whredL_conv RA).
   Qed.
 
+  (** Two convertible neutral propositions are neutrally convertible: the reducibility of
+    propositions records the head shape of the two normal forms. *)
+  Lemma _prop_neu_conv_inj (Γ : context) (t t' : term) :
+    whne t -> whne t' ->
+    [Γ |-[de] t ≅ t' : tProp] ->
+    [Γ |-[de] t ~ t' : tProp].
+  Proof.
+    intros wt wt' Hconv.
+    eapply Fundamental in Hconv as [HΓ HP Hconv].
+    eapply redValidTm in Hconv.
+    assert (wfΓ : [|- Γ]) by (escape; gtyping).
+    assert (Rt : [LRPropSort_ one (propSortRedTy wfΓ) | _ ||- t ≅ t' : _]) by now eapply irrLR.
+    pose proof (whredtm_whnf (whredtmL Rt) (whnf_whne wt)).
+    pose proof (whredtm_whnf (whredtmR Rt) (whnf_whne wt')).
+    destruct Rt as [?? ????? sh]; cbn in *; subst.
+    now eapply PropNfEq_ne_l.
+  Qed.
+
 End NeutralConv.
 
 #[local, refine] Instance ConvNeutralConvPosLogRel : ConvNeutralConvPos de := {}.
@@ -488,6 +512,7 @@ Proof.
   - eapply _id_conv_inj ; gen_typing.
   - eapply _pairW_conv_inj ; gen_typing.
   - eapply _list_conv_inj ; gen_typing.
+  - now eapply _prop_neu_conv_inj.
   - eapply _neu_conv_inj ; gen_typing.
 Qed.
 
@@ -603,6 +628,7 @@ Section Normalisation.
   + intros * ? ? ? Hp ? Hp' ?; split; apply norm_isPair.
     - destruct Hp as [|? []]; now constructor.
     - destruct Hp' as [|? []]; now constructor.
+  + intros * _ _ _ wt wu; split; now apply norm_whnf.
   Qed.
 
   #[local, refine] Instance ConvNeuNfProperties : ConvNeuProperties (ta := nf) := {}.
@@ -622,6 +648,7 @@ Section Normalisation.
   + intros * ??????? []; split; now constructor.
   + intros * ??? []; split; now constructor.
   + intros * ????? []; split; now constructor.
+  + intros; split; constructor.
   Qed.
 
   #[local, refine] Instance RedTermNfProperties : RedTermProperties (ta := nf) := {}.

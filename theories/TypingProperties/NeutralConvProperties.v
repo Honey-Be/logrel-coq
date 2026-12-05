@@ -114,6 +114,12 @@ Section NeuConvProperties.
       + now bsimpl.
       + cbn; f_equal; now bsimpl.
 
+    - cbn in *; econstructor.
+      + now eapply typing_wk.
+      + now eapply typing_wk.
+      + eapply typing_meta_conv; [now eapply typing_wk|exact (f_equal tPrf (wk_pFalse ρ))].
+      + eapply typing_meta_conv; [now eapply typing_wk|exact (f_equal tPrf (wk_pFalse ρ))].
+
     - econstructor ; eauto.
       now eapply typing_wk.
 
@@ -193,6 +199,9 @@ Section NeuConvProperties.
           [Γ |- A ≅ A'], [Γ,, tList A |- P ≅ P'], [Γ |- hn ≅ hn' : P[(tNil A)..]],
           [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P],
           [Γ |- n ~ n' : tList A] & [Γ |- P[n..] ≅ T]]
+      | tPAbsurd A e => ∑ A' e',
+        [× t' = tPAbsurd A' e', [Γ |- A ≅ A'], [Γ |- e : tPrf pFalse], [Γ |- e' : tPrf pFalse]
+          & [Γ |- A ≅ T]]
       | _ => False
     end.
 
@@ -237,6 +246,7 @@ Section NeuConvProperties.
     - econstructor.
       eapply typing_subst1.
       all: eauto using conv_neu_sound with boundary.
+    - now econstructor.
     - destruct n ; cbn in * ; eauto.
       all: prod_hyp_splitter ; subst.
       all: repeat esplit ; eauto.
@@ -255,7 +265,7 @@ Section NeuConvProperties.
     all: prod_hyp_splitter ; subst.
     all: eapply neuConvConv ; refold ; tea.
     all: econstructor ; eauto.
-    now boundary.
+    all: now boundary.
   Qed.
 
   Lemma conv_neu_neu_inj `{H : !ConvNeutralConv de} : NeutralInj de.
@@ -391,6 +401,11 @@ Section NeuConvProperties.
       + eapply neuConvConv; [exact IHDeclNeutralConversion|tea].
       + eapply TypeSym, typing_subst1; eauto using conv_neu_sound.
 
+    - assert [Γ |- A'] by boundary.
+      eapply neuConvConv.
+      1: eapply neuConvPAbsurd; [eassumption|now eapply TypeSym|eassumption|eassumption].
+      now eapply TypeSym.
+
     - econstructor ; eauto.
 
   Qed.
@@ -454,6 +469,9 @@ Section NeuConvProperties.
       eapply typing_subst1 ; tea.
       now eapply conv_neu_sound.
 
+    - eapply termGen' in Hty as [? [[->]]].
+      now eapply TypeTrans.
+
     - eapply TypeTrans ; refold ; eauto.
       now eapply TypeSym.
 
@@ -482,7 +500,7 @@ Section NeuConvProperties.
   Proof.
     intros H H'.
     induction H in n3, H' |- *.
-    1-9: eapply neuConvGen in H' ; cbn in * ; refold ; prod_hyp_splitter ; subst.
+    1-10: eapply neuConvGen in H' ; cbn in * ; refold ; prod_hyp_splitter ; subst.
     - now econstructor.
     - eapply conv_neu_typing in H.
       2: clear H ; eauto using conv_neu_sound with boundary.
@@ -598,6 +616,7 @@ Section NeuConvProperties.
         eapply TypeSym, elimConsHypTy_conv; tea.
       + eapply IHDeclNeutralConversion.
         eapply neuConvConv; [eassumption| now eapply TypeSym].
+    - eapply neuConvPAbsurd; tea; now eapply TypeTrans.
     - econstructor ; eauto.
       eapply IHDeclNeutralConversion.
       econstructor ; eauto.
@@ -625,6 +644,7 @@ Module DeclarativeTypingProperties.
     : ConvTermProperties (ta := de) := {}.
   Proof.
     4,7,11: shelve.
+    all: try solve [intros; first [eapply TermPrfCong | eapply TermPallCong | eapply TermProofIrr]; eassumption].
     all: gen_typing.
     Unshelve.
     - intros.

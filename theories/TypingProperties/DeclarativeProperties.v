@@ -170,10 +170,11 @@ Section TypingWk.
       + now eapply ihA.
       + eapply ihB with (ρ := wk_up _ ρ); constructor; tea; now eapply ihA.
       + eapply iht with (ρ := wk_up _ ρ); constructor; tea; now eapply ihA.
-    - intros * _ ihf _ iha Δ ρ HΔ; cbn.
+    - intros * _ ihA _ ihB _ ihf _ iha Δ ρ HΔ; cbn.
       red in ihf; cbn in ihf.
       eapply typing_meta_conv.
-      1: eapply wfTermPapp; [now eapply ihf|now eapply iha].
+      1: eapply wfTermPapp; [now eapply ihA| |now eapply ihf|now eapply iha].
+      1: eapply ihB with (ρ := wk_up _ ρ); constructor; tea; now eapply ihA.
       now asimpl.
     - intros * _ ihA _ ihe Δ ρ HΔ; cbn; eapply wfTermPAbsurd.
       + now eapply ihA.

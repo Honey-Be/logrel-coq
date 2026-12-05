@@ -389,6 +389,8 @@ Section GenericTyping.
         [Γ,, A |- t : tPrf B] ->
         [Γ |- tPlam A t : tPrf (tPall A B)] ;
     ty_papp {Γ} {f a A B} :
+        [Γ |- A] ->
+        [Γ,, A |- B : tProp] ->
         [Γ |- f : tPrf (tPall A B)] ->
         [Γ |- a : A] ->
         [Γ |- tPapp f a : tPrf B[a..]] ;
@@ -533,11 +535,14 @@ Section GenericTyping.
       [Γ |- A ≅ A'] ->
       [Γ,, A |- B ≅ B' : tProp] ->
       [Γ |- tPall A B ≅ tPall A' B' : tProp] ;
-    (** Definitional proof irrelevance *)
+    (** Definitional proof irrelevance, at weak-head normal proofs: the logical relation only
+      relates the weak-head normal forms of proofs, and the normalisation instance (where typing
+      is trivial and conversion means normalising) validates only this form. *)
     convtm_irrelevance {Γ P t u} :
       [Γ |- P : tProp] ->
       [Γ |- t : tPrf P] ->
       [Γ |- u : tPrf P] ->
+      whnf t -> whnf u ->
       [Γ |- t ≅ u : tPrf P] ;
   }.
 

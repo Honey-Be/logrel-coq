@@ -543,9 +543,9 @@ Section Transitivity.
       + apply LRPropSort_; destruct PAB, PBC; now econstructor.
       + intros ???; cbn; intros Rtu Ruv.
         pose proof (equ := whredtm_det (whredtmR Rtu) (whredtmL Ruv)); cbn in equ.
-        destruct Rtu as [nfL nfR rL rR pL pR e], Ruv as [nfL' nfR' rL' rR' pL' pR' e'];
+        destruct Rtu as [nfL nfR rL rR pL pR e sh], Ruv as [nfL' nfR' rL' rR' pL' pR' e' sh'];
           cbn in *; subst.
-        exists nfL nfR'; tea; now etransitivity.
+        exists nfL nfR'; tea; [now etransitivity|now eapply PropNfEq_trans].
     - intros PAB _ ??? [PBC [? eqP]]; subst; unshelve econstructor.
       + apply LRPrf_; destruct PAB as [pA pB rA rB wA wB eAB], PBC as [pB' pC rB' rC wB' wC eBC];
           cbn in *; subst.

@@ -250,15 +250,21 @@ Section Properties.
       [Γ |- t ≅ t' : tList A] ->
       list_hd_view Γ A nft nft' ;
 
-    prop_conv_inj (Γ : context) (t t' : term)
-      (nft : isProp t) (nft' : isProp t') :
-      [Γ |- t ≅ t' : tProp] ->
-      prop_hd_view Γ nft nft' ;
-
     (* neu_conv_inj (Γ : context) (A t t' : term) :
       whne A -> whne t -> whne t' ->
       [Γ |- t ≅ t' : A] ->
       [Γ |- t ~ t' : A] *)
+  }.
+
+  (** Stage J: injectivity of the proposition formers. Propositions are reducible opaquely (the
+    logical relation never decodes them), so this is not a consequence of the logical relation; it
+    follows from completeness of the algorithmic conversion, which compares [tPall] componentwise. *)
+  Class PropConstructorsInj :=
+  {
+    prop_conv_inj (Γ : context) (t t' : term)
+      (nft : isProp t) (nft' : isProp t') :
+      [Γ |- t ≅ t' : tProp] ->
+      prop_hd_view Γ nft nft'
   }.
 
   (** Completeness of neutral conversion, at positive types or at all types *)
@@ -352,6 +358,16 @@ Section Properties.
     ty_dnorm {Γ A} : [Γ |- A] -> dnorm_ty Γ A ;
   }.
 
+  (** ** Consistency of the impredicative propositions (stage J) *)
+
+  (** A closed proof of ⊥ would give, through [tPAbsurd], a closed neutral at every type. Proofs
+    are never computed with, so this cannot come from normalisation: it is established separately,
+    by a truth model in which propositions denote Rocq propositions. *)
+  Class PropConsistency :=
+  {
+    prop_consistency {e} : [ε |- e : tPrf pFalse] -> False
+  }.
+
   Context `{ta' : tag}
     `{!WfContext ta'} `{!WfType ta'} `{!Typing ta'} `{!ConvType ta'} `{!ConvTerm ta'}.
 
@@ -374,10 +390,12 @@ Arguments Strengthening _ {_ _ _ _ _}.
 Arguments TypeReductionComplete _ {_ _}.
 Arguments TypeConstructorsInj _ {_ _}.
 Arguments TermConstructorsInj _ {_ _}.
+Arguments PropConstructorsInj _ {_ _}.
 Arguments ConvNeutralConvPos _ {_ _}.
 Arguments ConvNeutralConv _ {_ _}.
-Arguments NeutralInj _ {_ _}.
+Arguments NeutralInj _ {_ _ _}.
 Arguments Normalisation _ {_ _}.
 Arguments DeepNormalisation _ {_ _}.
+Arguments PropConsistency _ {_}.
 Arguments ConvImplies _ {_ _} _ {_ _}.
 Arguments TypingImplies _ {_ _} _ {_ _}.

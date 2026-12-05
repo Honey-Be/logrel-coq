@@ -189,6 +189,8 @@ Section Definitions.
           [Γ,, A |- t : tPrf B] ->
           [Γ |- tPlam A t : tPrf (tPall A B)]
       | wfTermPapp {Γ} {f a A B} :
+          [Γ |- A] ->
+          [Γ,, A |- B : tProp] ->
           [Γ |- f : tPrf (tPall A B)] ->
           [Γ |- a : A] ->
           [Γ |- tPapp f a : tPrf B[a..]]
@@ -751,7 +753,7 @@ Definition termGenData (Γ : context) (t T : term) : Type :=
     | tPrf P => [× T = U & [Γ |- P : tProp]]
     | tPall A B => [× T = tProp, [Γ |- A] & [Γ,, A |- B : tProp]]
     | tPlam A t => ∑ B, [× T = tPrf (tPall A B), [Γ |- A], [Γ,, A |- B : tProp] & [Γ,, A |- t : tPrf B]]
-    | tPapp f a => ∑ A B, [× T = tPrf B[a..], [Γ |- f : tPrf (tPall A B)] & [Γ |- a : A]]
+    | tPapp f a => ∑ A B, [× T = tPrf B[a..], [Γ |- A], [Γ,, A |- B : tProp], [Γ |- f : tPrf (tPall A B)] & [Γ |- a : A]]
     | tPAbsurd A e => [× T = A, [Γ |- A] & [Γ |- e : tPrf pFalse]]
   end.
 

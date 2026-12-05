@@ -280,6 +280,17 @@ Section ConvPosNormalising.
         eapply typing_subst1.
         1: now eapply boundary_neu_conv_l.
         boundary.
+    - destruct t ; cbn in * ; try solve [congruence].
+      destruct u ; cbn in * ; try solve [congruence].
+      inversion Heqt' ; subst ; clear Heqt'.
+      inversion Hequ' ; subst ; clear Hequ'.
+      eexists ; split.
+      1: eapply neuConvPAbsurd.
+      + now eapply ty_str.
+      + now eapply ty_conv_str.
+      + now eapply tm_str.
+      + now eapply tm_str.
+      + now constructor.
     - edestruct IHHconv as (?&[]); tea.
       eexists ; split ; tea.
       now etransitivity.
@@ -338,7 +349,8 @@ Qed.
 (** There are no closed proofs of false, i.e. no closed inhabitants of the empty type.*)
 
 Section Consistency.
-  Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!Normalisation de}.
+  Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!Normalisation de}
+    `{!PropConsistency de}.
 
 
   Lemma no_neutral_empty_ctx {A t} : whne t -> [ε |-[de] t : A] -> False.
@@ -353,6 +365,7 @@ Section Consistency.
     - intros [? [[?]]]%termGen'; eauto.
     - intros [? [[? [? [? ? ? ? ht ?]]] ?]]%termGen'; eauto.
     - intros [? [[? ? ? ? ? hl] ?]]%termGen'; eauto.
+    - intros [? [[? ? he] ?]]%termGen'; now eapply prop_consistency.
   Qed.
 
   Lemma wty_norm {Γ t A} : [Γ |- t : A] ->
@@ -381,7 +394,7 @@ End Consistency.
   number is convertible to 0 or a successor, but would have no control over the argument of the latter. *)
 Section Canonicity.
   Context `{!TypingSubst de} `{!TypeConstructorsInj de}
-    `{!DeepNormalisation de}.
+    `{!DeepNormalisation de} `{!PropConsistency de}.
 
   Let Pnorm Γ A t := (Γ = ε) -> A = tNat -> [ε |- t : tNat] ->
     ∑ n : nat, [ε |- t ≅ Nat.iter n tSucc tZero : tNat].

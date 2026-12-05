@@ -605,6 +605,35 @@ Section Boundary.
         eapply typing_subst1; tea; now eapply TypeRefl
     end.
 
+  (** Cases of [boundary] for impredicative propositions (stage J), dispatched before the
+    positional bullets. *)
+  Ltac prop_boundary :=
+    intros; prod_hyp_splitter;
+    lazymatch goal with
+    | |- [?Γ |- U] => econstructor; boundary
+    | |- [?Γ |- tProp] => econstructor; boundary
+    | |- [?Γ |- tPrf (tPall ?A ?B)] => econstructor; now econstructor
+    | |- [?Γ |- tPrf ?B[?a..]] =>
+        econstructor;
+        lazymatch goal with
+        | Ha : [Γ |- a : ?A] , HB : [Γ,, ?A |- B : tProp] |- _ =>
+            exact (fst (snd (typing_subst1 Γ A)) a Ha tProp B HB)
+        end
+    | |- [?Γ |- tPrf ?P] × [?Γ |- tPrf ?P'] => split; now econstructor
+    | |- [× [?Γ |- U], [?Γ |- tPrf ?P : U] & [?Γ |- tPrf ?P' : U]] =>
+        split; [econstructor; boundary| now econstructor..]
+    | |- [× [?Γ |- tProp], [?Γ |- tPall ?A ?B : tProp] & [?Γ |- tPall ?A' ?B' : tProp]] =>
+        split; [econstructor; boundary|now econstructor|];
+        econstructor; [assumption|];
+        eapply (_stability1 Γ A' A); tea; now eapply TypeSym
+    | |- [× [?Γ |- tPrf ?P], [?Γ |- ?t : tPrf ?P] & [?Γ |- ?u : tPrf ?P]] =>
+        split; [now econstructor|assumption|assumption]
+    | |- [× [?Γ |- ?A], [?Γ |- tPAbsurd ?A ?e : ?A] & [?Γ |- tPAbsurd ?A' ?e' : ?A]] =>
+        split; [assumption|now econstructor|];
+        eapply wfTermConv; [now econstructor|now eapply TypeSym]
+    | |- [?Γ |- ?A] => assumption
+    end.
+
   Lemma boundary : WfDeclInductionConcl
     (fun _ => True) (fun _ _ => True)
     (fun Γ A t => [Γ |- A])
@@ -615,6 +644,11 @@ Section Boundary.
     all: try easy.
     all: try (lazymatch goal with
       | |- context [tList] => solve [list_boundary]
+      end).
+    all: try (lazymatch goal with
+      | |- context [tProp] => solve [prop_boundary]
+      | |- context [tPrf] => solve [prop_boundary]
+      | |- context [tPAbsurd] => solve [prop_boundary]
       end).
     (* The two remaining list cases: the eliminator congruence and its cons computation rule. *)
     all: lazymatch goal with |- context [tList] => idtac | _ => shelve end.

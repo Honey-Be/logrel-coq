@@ -58,6 +58,15 @@ Section PropRedTmEq.
     `{RedType ta} `{Typing ta} `{ConvNeuConv ta} `{ConvTerm ta}
     `{RedTerm ta}.
 
+  (** Related normal propositions have the same head: both are quantifications, or both are
+    neutrals related by neutral conversion. The components of two quantifications are not related
+    here (the relation would have to recurse into the domain, which may be any type); their
+    injectivity comes from the algorithmic completeness proof instead. *)
+  Inductive PropNfEq {Γ} : term -> term -> Set :=
+  | PallNfEq {A A' B B'} : PropNfEq (tPall A B) (tPall A' B')
+  | NeNfEq {n n'} : [Γ |- n ~ n' : tProp] -> PropNfEq n n'.
+  Arguments PropNfEq : clear implicits.
+
   Record PropRedTmEq {Γ t u} : Set :=
     {
       nfL : term ;
@@ -66,7 +75,8 @@ Section PropRedTmEq.
       redR : [Γ |- u :⤳*: nfR : tProp ] ;
       propL : isProp nfL ;
       propR : isProp nfR ;
-      eq : [Γ |- nfL ≅ nfR : tProp]
+      eq : [Γ |- nfL ≅ nfR : tProp] ;
+      shape : PropNfEq Γ nfL nfR
   }.
   Arguments PropRedTmEq : clear implicits.
 
@@ -81,10 +91,11 @@ Section PropRedTmEq.
   Defined.
 
 End PropRedTmEq.
-Arguments PropRedTmEq {_ _ _ _}.
+Arguments PropRedTmEq {_ _ _ _ _}.
+Arguments PropNfEq {_ _}.
 End PropRedTmEq.
 
-Export PropRedTmEq(PropRedTmEq,Build_PropRedTmEq).
+Export PropRedTmEq(PropRedTmEq,Build_PropRedTmEq,PropNfEq,PallNfEq,NeNfEq).
 
 Notation "[ Γ ||-Prop t ≅ u :Prop]" := (PropRedTmEq Γ t u).
 
@@ -95,6 +106,37 @@ Instance PropRedTmEqWhRed `{GenericTypingProperties} {Γ} : WhRedTmRel Γ tProp 
 Next Obligation.
   now destruct h.
 Qed.
+
+Section PropNfEqProperties.
+  Context `{GenericTypingProperties}.
+
+  Lemma PropNfEq_sym {Γ t u} : PropNfEq Γ t u -> PropNfEq Γ u t.
+  Proof.
+    intros []; constructor; now symmetry.
+  Qed.
+
+  Lemma PropNfEq_trans {Γ t u v} : PropNfEq Γ t u -> PropNfEq Γ u v -> PropNfEq Γ t v.
+  Proof.
+    intros [A A' B B'|n n' e1] h2.
+    - remember (tPall A' B') as w eqn:hw; destruct h2 as [|m m' e2]; [constructor|].
+      subst; apply convneu_whne in e2; inversion e2.
+    - destruct h2 as [|m m' e2].
+      + symmetry in e1; apply convneu_whne in e1; inversion e1.
+      + constructor; now etransitivity.
+  Qed.
+
+  Lemma PropNfEq_wk {Γ Δ t u} (ρ : Δ ≤ Γ) : [|- Δ] -> PropNfEq Γ t u -> PropNfEq Δ t⟨ρ⟩ u⟨ρ⟩.
+  Proof.
+    intros wfΔ []; cbn; constructor.
+    change tProp with tProp⟨ρ⟩; now eapply convneu_wk.
+  Qed.
+
+  Lemma PropNfEq_ne_l {Γ t u} : whne t -> PropNfEq Γ t u -> [Γ |- t ~ u : tProp].
+  Proof.
+    intros hne h; revert hne; destruct h; intros hne; [inversion hne|tea].
+  Qed.
+
+End PropNfEqProperties.
 
 (** ** Reducibility of the types of proofs *)
 

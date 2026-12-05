@@ -276,6 +276,7 @@ Proof.
   1,2: now eapply redtmwf_refl.
   1: eapply NeProp, convneu_whne; eassumption.
   1: eapply NeProp, convneu_whne; symmetry; eassumption.
+  2: constructor; now eapply convneu_conv.
   eapply convtm_convneu; [now constructor|]; now eapply convneu_conv.
 Qed.
 

@@ -2,7 +2,7 @@
 From LogRel Require Import Utils Syntax.All GenericTyping DeclarativeTyping LogicalRelation.
 From LogRel.LogicalRelation Require Import Properties.
 From LogRel.Validity Require Import Validity Irrelevance Properties ValidityTactics.
-From LogRel.Validity.Introductions Require Import Application Universe Pi Lambda Var Nat Empty SimpleArr Sigma Id SigmaW List.
+From LogRel.Validity.Introductions Require Import Application Universe Pi Lambda Var Nat Empty SimpleArr Sigma Id SigmaW List PropSort.
 
 Set Primitive Projections.
 Set Universe Polymorphism.
@@ -1008,6 +1008,108 @@ Section Fundamental.
   Qed.
 
 
+  (** *** Impredicative propositions and proofs (stage J) *)
+
+  Lemma FundTyProp : forall Γ : context, FundCon Γ -> FundTy Γ tProp.
+  Proof. intros ? VΓ; exists VΓ; eapply propSortValid. Qed.
+
+  Lemma FundTyPrf : forall (Γ : context) (P : term), FundTm Γ tProp P -> FundTy Γ (tPrf P).
+  Proof. intros * [VΓ VP VPP]; exists VΓ; now eapply prfValid. Qed.
+
+  Lemma FundTmPrf : forall (Γ : context) (P : term), FundTm Γ tProp P -> FundTm Γ U (tPrf P).
+  Proof. intros * [VΓ VP VPP]; exists VΓ (UValid VΓ); now eapply prfValidU. Qed.
+
+  Lemma FundTmPall : forall (Γ : context) (A B : term),
+    FundTy Γ A -> FundTm (Γ,, A) tProp B -> FundTm Γ tProp (tPall A B).
+  Proof.
+    intros * [VΓ VA] [VΓA VPA VB].
+    pose proof (VPA0 := propSortValid (l:=one) (validSnoc VΓ VA)).
+    assert (VB0 : [Γ,, A ||-v<one> B : tProp | validSnoc VΓ VA | VPA0]) by irrValid.
+    exists VΓ (propSortValid VΓ); exact (pallValid VΓ VA _ VPA0 VB0).
+  Qed.
+
+  Lemma FundTmPlam : forall (Γ : context) (A B t : term),
+    FundTy Γ A -> FundTm (Γ,, A) tProp B -> FundTm (Γ,, A) (tPrf B) t ->
+    FundTm Γ (tPrf (tPall A B)) (tPlam A t).
+  Proof.
+    intros * [VΓ VA] [VΓA VPA VB] [VΓA' VPrfB Vt].
+    pose proof (VPA0 := propSortValid (l:=one) (validSnoc VΓ VA)).
+    assert (VB0 : [Γ,, A ||-v<one> B : tProp | validSnoc VΓ VA | VPA0]) by irrValid.
+    pose proof (VPrfB0 := prfValid VB0).
+    assert (Vt0 : [Γ,, A ||-v<one> t : tPrf B | validSnoc VΓ VA | VPrfB0]) by irrValid.
+    pose proof (VPrf := prfValid (pallValid VΓ VA (propSortValid VΓ) VPA0 VB0)).
+    exists VΓ VPrf; exact (plamValid VΓ VA VPA0 VB0 VPrfB0 Vt0 VPrf).
+  Qed.
+
+  Lemma FundTmPapp : forall (Γ : context) (f a A B : term),
+    FundTy Γ A -> FundTm (Γ,, A) tProp B ->
+    FundTm Γ (tPrf (tPall A B)) f -> FundTm Γ A a ->
+    FundTm Γ (tPrf B[a..]) (tPapp f a).
+  Proof.
+    intros * [VΓ VA] [VΓA VPA VB] [VΓ1 VPi Vf] [VΓ2 VA2 Va].
+    pose proof (VPA0 := propSortValid (l:=one) (validSnoc VΓ VA)).
+    assert (VB0 : [Γ,, A ||-v<one> B : tProp | validSnoc VΓ VA | VPA0]) by irrValid.
+    assert (VPi0 : [Γ ||-v<one> tPrf (tPall A B) | VΓ]) by irrValid.
+    assert (Vf0 : [Γ ||-v<one> f : tPrf (tPall A B) | VΓ | VPi0]) by irrValid.
+    assert (Va0 : [Γ ||-v<one> a : A | VΓ | VA]) by irrValid.
+    pose proof (VBa := substSTm VΓ VA VPA0 Va0 VB0).
+    assert (VBa0 : [Γ ||-v<one> B[a..] : tProp | VΓ | propSortValid VΓ])
+      by (eapply irrValidTmRfl; [reflexivity|exact VBa]).
+    pose proof (VPrfBa := prfValid VBa0).
+    exists VΓ VPrfBa; exact (pappValid VΓ VA VPA0 VB0 VPi0 Vf0 Va0 VPrfBa).
+  Qed.
+
+  Lemma FundTmPAbsurd : forall (Γ : context) (A e : term),
+    FundTy Γ A -> FundTm Γ (tPrf pFalse) e -> FundTm Γ A (tPAbsurd A e).
+  Proof.
+    intros * [VΓ VA] [VΓ1 VF Ve].
+    assert (VF0 : [Γ ||-v<one> tPrf pFalse | VΓ]) by irrValid.
+    assert (Ve0 : [Γ ||-v<one> e : tPrf pFalse | VΓ | VF0]) by irrValid.
+    exists VΓ VA; exact (pabsurdValid VΓ VA VA VF0 Ve0 Ve0).
+  Qed.
+
+  Lemma FundTyEqPrfCong : forall (Γ : context) (P P' : term),
+    FundTmEq Γ tProp P P' -> FundTyEq Γ (tPrf P) (tPrf P').
+  Proof. intros * [VΓ VP VPP']; exists VΓ; now eapply prfValid. Qed.
+
+  Lemma FundTmEqPrfCong : forall (Γ : context) (P P' : term),
+    FundTmEq Γ tProp P P' -> FundTmEq Γ U (tPrf P) (tPrf P').
+  Proof. intros * [VΓ VP VPP']; exists VΓ (UValid VΓ); now eapply prfValidU. Qed.
+
+  Lemma FundTmEqPallCong : forall (Γ : context) (A A' B B' : term),
+    FundTy Γ A -> FundTyEq Γ A A' -> FundTmEq (Γ,, A) tProp B B' ->
+    FundTmEq Γ tProp (tPall A B) (tPall A' B').
+  Proof.
+    intros * [VΓ VA] [VΓ1 VAA'] [VΓA VPA VBB'].
+    assert (VAA0 : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    pose proof (VPA0 := propSortValid (l:=one) (validSnoc VΓ VAA0)).
+    assert (VB0 : [Γ,, A ||-v<one> B ≅ B' : tProp | validSnoc VΓ VAA0 | VPA0]) by irrValid.
+    exists VΓ (propSortValid VΓ); exact (pallValid VΓ VAA0 _ VPA0 VB0).
+  Qed.
+
+  Lemma FundTmEqProofIrr : forall (Γ : context) (P t u : term),
+    FundTm Γ tProp P -> FundTm Γ (tPrf P) t -> FundTm Γ (tPrf P) u ->
+    FundTmEq Γ (tPrf P) t u.
+  Proof.
+    intros * [VΓ VP VPP] [VΓ1 VPrf Vt] [VΓ2 VPrf2 Vu].
+    assert (Vu0 : [Γ ||-v<one> u : tPrf P | VΓ1 | VPrf]) by irrValid.
+    exists VΓ1 VPrf; exact (proofIrrValid VΓ1 VPrf Vt Vu0).
+  Qed.
+
+  Lemma FundTmEqPAbsurdCong : forall (Γ : context) (A A' e e' : term),
+    FundTy Γ A -> FundTyEq Γ A A' ->
+    FundTm Γ (tPrf pFalse) e -> FundTm Γ (tPrf pFalse) e' ->
+    FundTmEq Γ A (tPAbsurd A e) (tPAbsurd A' e').
+  Proof.
+    intros * [VΓ VA] [VΓ1 VAA'] [VΓ2 VF Ve] [VΓ3 VF3 Ve'].
+    assert (VAA0 : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    assert (VF0 : [Γ ||-v<one> tPrf pFalse | VΓ]) by irrValid.
+    assert (Ve0 : [Γ ||-v<one> e : tPrf pFalse | VΓ | VF0]) by irrValid.
+    assert (Ve0' : [Γ ||-v<one> e' : tPrf pFalse | VΓ | VF0]) by irrValid.
+    exists VΓ VA; exact (pabsurdValid VΓ VAA0 VA VF0 Ve0 Ve0').
+  Qed.
+
+
 Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) Γ)
     × (forall (Γ : context) (A : term), [Γ |-[ de ] A] -> FundTy (ta := ta) Γ A)
     × (forall (Γ : context) (A t : term), [Γ |-[ de ] t : A] -> FundTm (ta := ta) Γ A t)
@@ -1025,6 +1127,8 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTyId.
   + intros; now apply FundTySigW.
   + intros; now apply FundTyList.
+  + intros; now apply FundTyProp.
+  + intros; now apply FundTyPrf.
   + intros; now apply FundTyUniv.
   + intros; now apply FundTmVar.
   + intros; now apply FundTmProd.
@@ -1050,12 +1154,18 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTmNil.
   + intros; now apply FundTmCons.
   + intros; now apply FundTmListElim.
+  + intros; now apply FundTmPrf.
+  + intros; now apply FundTmPall.
+  + intros; now apply FundTmPlam.
+  + intros; now eapply FundTmPapp.
+  + intros; now apply FundTmPAbsurd.
   + intros; now eapply FundTmConv.
   + intros; now apply FundTyEqPiCong.
   + intros; now apply FundTyEqSigCong.
   + intros; now eapply FundTyEqId.
   + intros; now apply FundTyEqSigWCong.
   + intros; now apply FundTyEqList.
+  + intros; now apply FundTyEqPrfCong.
   + intros; now apply FundTyEqRefl.
   + intros; now apply FundTyEqUniv.
   + intros; now apply FundTyEqSym.
@@ -1091,6 +1201,10 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTmEqListElimCong.
   + intros; now apply FundTmEqListElimNil.
   + intros; now apply FundTmEqListElimCons.
+  + intros; now apply FundTmEqPrfCong.
+  + intros; now apply FundTmEqPallCong.
+  + intros; now apply FundTmEqProofIrr.
+  + intros; now apply FundTmEqPAbsurdCong.
   + intros; now apply FundTmEqRefl.
   + intros; now eapply FundTmEqConv.
   + intros; now apply FundTmEqSym.

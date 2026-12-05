@@ -71,6 +71,7 @@ theories/LogicalRelation/Introductions/Application.v
 theories/LogicalRelation/Introductions/SimpleArr.v
 theories/LogicalRelation/Introductions/Nat.v
 theories/LogicalRelation/Introductions/Empty.v
+theories/LogicalRelation/Introductions/PropSort.v
 theories/LogicalRelation/Introductions/Sigma.v
 theories/LogicalRelation/Introductions/SigmaW.v
 theories/LogicalRelation/Introductions/Id.v
@@ -89,6 +90,7 @@ theories/Validity/Introductions/Lambda.v
 theories/Validity/Introductions/SimpleArr.v
 theories/Validity/Introductions/Nat.v
 theories/Validity/Introductions/Empty.v
+theories/Validity/Introductions/PropSort.v
 theories/Validity/Introductions/Sigma.v
 theories/Validity/Introductions/SigmaW.v
 theories/Validity/Introductions/Id.v

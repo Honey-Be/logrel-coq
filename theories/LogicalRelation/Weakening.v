@@ -323,11 +323,12 @@ Section Weakenings.
           now eapply wkNeNfEq.
     - intros; unshelve econstructor.
       + intros; now eapply LRPropSort_, wkPropSort.
-      + cbn; intros Δ ρ wfΔ t u [nfL nfR rL rR pL pR e]; exists nfL⟨ρ⟩ nfR⟨ρ⟩;
+      + cbn; intros Δ ρ wfΔ t u [nfL nfR rL rR pL pR e sh]; exists nfL⟨ρ⟩ nfR⟨ρ⟩;
           change tProp with tProp⟨ρ⟩.
         1,2: now eapply redtmwf_wk.
         1,2: now eapply isProp_ren.
-        now eapply convtm_wk.
+        1: now eapply convtm_wk.
+        now eapply PropNfEq_wk.
     - intros PA _; unshelve econstructor.
       + intros; now eapply LRPrf_, wkPrf.
       + destruct PA as [pL pR rL rR wL wR e]; cbn; intros Δ ρ wfΔ t u [nfL nfR redl redr whl whr].

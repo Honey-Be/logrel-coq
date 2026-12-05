@@ -27,6 +27,10 @@ Inductive whnf : term -> Type :=
   | whnf_tPrf {P} : whnf (tPrf P)
   | whnf_tPall {A B} : whnf (tPall A B)
   | whnf_tPlam {A t} : whnf (tPlam A t)
+  (** Stage J: proof applications never reduce (proofs are not computed with, by definitional
+      proof irrelevance); they are weak-head normal but not neutral, like proof abstractions,
+      so that closed neutrals still have a variable or a proof of ⊥ at their head. *)
+  | whnf_tPapp {t u} : whnf (tPapp t u)
   | whnf_whne {n} : whne n -> whnf n
 with whne : term -> Type :=
   | whne_tRel {v} : whne (tRel v)
@@ -38,9 +42,7 @@ with whne : term -> Type :=
   | whne_tIdElim {A x P hr y e} : whne e -> whne (tIdElim A x P hr y e)
   | whne_tProdRec {r gr C t u} : whne t -> whne (tProdRec r gr C t u)
   | whne_tListElim {gp gq gr A P hn hc l} : whne l -> whne (tListElim gp gq gr A P hn hc l)
-  (** Stage J: proof applications and the elimination of a proof of ⊥ into any type never
-      reduce; proofs are not computed with (definitional proof irrelevance). *)
-  | whne_tPapp {t u} : whne (tPapp t u)
+  (** Stage J: the elimination of a proof of ⊥ into any type never reduces, whatever the proof. *)
   | whne_tPAbsurd {A e} : whne (tPAbsurd A e).
 
 #[global] Hint Constructors whne whnf : gen_typing.
@@ -327,7 +329,8 @@ Inductive isCanonical : term -> Type :=
   | can_tProp : isCanonical tProp
   | can_tPrf {P} : isCanonical (tPrf P)
   | can_tPall {A B} : isCanonical (tPall A B)
-  | can_tPlam {A t} : isCanonical (tPlam A t).
+  | can_tPlam {A t} : isCanonical (tPlam A t)
+  | can_tPapp {t u} : isCanonical (tPapp t u).
 
 #[global] Hint Constructors isCanonical : gen_typing.
 
