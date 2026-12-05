@@ -526,7 +526,7 @@ Lemma SE_rel_inv {a} (R R' : Sem (kT a)) t x x' u y y' :
 Proof. intros H hx hy; apply H; assumption. Qed.
 
 Definition FamSE ka kb (RA : Sem (kT ka)) (RB RB' : term -> D -> Sem (kT kb)) : Prop :=
-  forall a d d' a' y, projT1 d = ka -> DE d d' -> RA a (as_ ka d) a' y -> SE (kT kb) (RB a d) (RB' a d').
+  forall a d d' a' y, projT1 d = ka -> DE d d' -> SE ka y y -> RA a (as_ ka d) a' y -> SE (kT kb) (RB a d) (RB' a d').
 
 Lemma dfst_mkS_sk ka kb v : projT1 (dfst (existT Sem (mkS ka kb) v)) = ka.
 Proof. destruct ka, kb; reflexivity. Qed.
@@ -541,7 +541,7 @@ Proof.
     assert (hd : DE (existT Sem ka va) (existT Sem ka va)) by now apply DE_existT.
     specialize (H a va a' va' hva hva' hA0).
     unshelve eapply (SE_rel _ _ _ _ _ _ _ _ _ _ _ H).
-    + eapply hB; [reflexivity|exact hd|rewrite as_self; exact hA0].
+    + eapply hB; [reflexivity|exact hd|exact hva'|rewrite as_self; exact hA0].
     + apply DE_as, dapp_DE; [now apply DE_existT|exact hd].
     + apply DE_as, dapp_DE; now apply DE_existT.
   - intros H a va a' va' hva hva' hA0.
@@ -549,7 +549,7 @@ Proof.
     assert (hd : DE (existT Sem ka va) (existT Sem ka va)) by now apply DE_existT.
     specialize (H a va a' va' hva hva' hA').
     unshelve eapply (SE_rel_inv _ _ _ _ _ _ _ _ _ _ _ H).
-    + eapply hB; [reflexivity|exact hd|rewrite as_self; exact hA0].
+    + eapply hB; [reflexivity|exact hd|exact hva'|rewrite as_self; exact hA0].
     + apply DE_as, dapp_DE; [now apply DE_existT|exact hd].
     + apply DE_as, dapp_DE; now apply DE_existT.
 Qed.
@@ -572,10 +572,10 @@ Proof.
   split; intros [H1 H2].
   - pose proof (SE_rel _ _ _ _ _ _ _ _ hA s1 s1' H1) as H1'.
     split; [exact H1'|].
-    exact (SE_rel _ _ _ _ _ _ _ _ (hB _ _ _ _ _ (dfst_mkS_sk ka kb v) h1 H1) s2 s2' H2).
+    exact (SE_rel _ _ _ _ _ _ _ _ (hB _ _ _ _ _ (dfst_mkS_sk ka kb v) h1 (SE_l _ _ _ s1') H1) s2 s2' H2).
   - pose proof (SE_rel_inv _ _ _ _ _ _ _ _ hA s1 s1' H1) as H1'.
     split; [exact H1'|].
-    exact (SE_rel_inv _ _ _ _ _ _ _ _ (hB _ _ _ _ _ (dfst_mkS_sk ka kb v) h1 H1') s2 s2' H2).
+    exact (SE_rel_inv _ _ _ _ _ _ _ _ (hB _ _ _ _ _ (dfst_mkS_sk ka kb v) h1 (SE_l _ _ _ s1') H1') s2 s2' H2).
 Qed.
 
 Lemma SigWR_SE ka kb RA RA' RB RB' :
@@ -597,10 +597,10 @@ Proof.
     exists g1, A1, B1, a, b, g1', A1', B1', a', b'; (split; [exact r|split; [exact r'|]]).
   - pose proof (SE_rel _ _ _ _ _ _ _ _ hA s1 s1' H1) as H1'.
     split; [exact H1'|].
-    exact (SE_rel _ _ _ _ _ _ _ _ (hB _ _ _ _ _ (dfst_mkS_sk ka kb v) h1 H1) s2 s2' H2).
+    exact (SE_rel _ _ _ _ _ _ _ _ (hB _ _ _ _ _ (dfst_mkS_sk ka kb v) h1 (SE_l _ _ _ s1') H1) s2 s2' H2).
   - pose proof (SE_rel_inv _ _ _ _ _ _ _ _ hA s1 s1' H1) as H1'.
     split; [exact H1'|].
-    exact (SE_rel_inv _ _ _ _ _ _ _ _ (hB _ _ _ _ _ (dfst_mkS_sk ka kb v) h1 H1') s2 s2' H2).
+    exact (SE_rel_inv _ _ _ _ _ _ _ _ (hB _ _ _ _ _ (dfst_mkS_sk ka kb v) h1 (SE_l _ _ _ s1') H1') s2 s2' H2).
 Qed.
 
 Lemma IdR_SE ka RA RA' x vx vx' y vy vy' :
@@ -635,14 +635,14 @@ Qed.
 
 Lemma PallP_iff ka RA RA' PB PB' :
   SE (kT ka) RA RA' ->
-  (forall a d d' a' y, projT1 d = ka -> DE d d' -> RA a (as_ ka d) a' y -> (PB a d <-> PB' a d')) ->
+  (forall a d d' a' y, projT1 d = ka -> DE d d' -> SE ka y y -> RA a (as_ ka d) a' y -> (PB a d <-> PB' a d')) ->
   (PallP ka RA PB <-> PallP ka RA' PB').
 Proof.
   intros hA hB; unfold PallP; split; intros H a va hva hA0.
   - assert (hA1 : RA a va a va) by (eapply SE_rel_inv; eauto).
-    eapply (hB _ (existT Sem ka va)); [reflexivity|now apply DE_existT|rewrite as_self; exact hA1|now apply H].
+    eapply (hB _ (existT Sem ka va)); [reflexivity|now apply DE_existT|exact hva|rewrite as_self; exact hA1|now apply H].
   - assert (hA1 : RA' a va a va) by (eapply SE_rel; eauto).
-    eapply (hB _ (existT Sem ka va)); [reflexivity|now apply DE_existT|rewrite as_self; exact hA0|now apply H].
+    eapply (hB _ (existT Sem ka va)); [reflexivity|now apply DE_existT|exact hva|rewrite as_self; exact hA0|now apply H].
 Qed.
 
 Lemma NatRel_SE : SE (kT kN) NatRel NatRel.
@@ -811,7 +811,7 @@ Proof.
   - apply Hξ.
   - apply DE_existT, URel_SE.
   - apply DE_existT, PiR_SE; [apply DE_as, IHA; assumption|].
-    intros a' d d' a'' y _ hd _; apply DE_as, IHB; [now apply ren_scons_ext|now apply ren_sconsD_ext].
+    intros a' d d' a'' y _ hd _ _; apply DE_as, IHB; [now apply ren_scons_ext|now apply ren_sconsD_ext].
   - apply dlam_DE2.
     + apply IHt; [now apply ren_scons_ext|apply ren_sconsD_ext; [assumption|apply DE_existT, dflt_SE]].
     + intros a' x x' hx; apply IHt;
@@ -826,7 +826,7 @@ Proof.
   - apply DE_existT, EmptyRel_SE.
   - apply DE_existT, dflt_SE.
   - apply DE_existT, SigR_SE; [apply DE_as, IHA; assumption|].
-    intros a' d d' a'' y _ hd _; apply DE_as, IHB; [now apply ren_scons_ext|now apply ren_sconsD_ext].
+    intros a' d d' a'' y _ hd _ _; apply DE_as, IHB; [now apply ren_scons_ext|now apply ren_sconsD_ext].
   - apply dpair_DE; [apply IHa|apply IHb]; assumption.
   - apply dfst_DE, IHp; assumption.
   - apply dsnd_DE, IHp; assumption.
@@ -834,7 +834,7 @@ Proof.
     apply DE_existT, IdR_SE; apply DE_as; [apply IHA|apply IHx|apply IHy]; assumption.
   - apply IHhr; assumption.
   - apply DE_existT, SigWR_SE; [apply DE_as, IHA; assumption|].
-    intros a' d d' a'' y _ hd _; apply DE_as, IHB; [now apply ren_scons_ext|now apply ren_sconsD_ext].
+    intros a' d d' a'' y _ hd _ _; apply DE_as, IHB; [now apply ren_scons_ext|now apply ren_sconsD_ext].
   - apply dpair_DE; [apply IHa|apply IHb]; assumption.
   - rewrite (ren_subst_ext t ρ σ σ' Hσ).
     apply DE_existT, selR_corr, PR_corr; intros a b.
@@ -852,7 +852,7 @@ Proof.
   - apply DE_existT, PropRel_SE.
   - apply DE_existT, PrfRel_SE, (DE_as kP), IHP; assumption.
   - apply DE_existT; cbn [SE]; apply PallP_iff; [apply DE_as, IHA; assumption|].
-    intros a' d d' a'' y _ hd _; apply (DE_as kP), IHB; [now apply ren_scons_ext|now apply ren_sconsD_ext].
+    intros a' d d' a'' y _ hd _ _; apply (DE_as kP), IHB; [now apply ren_scons_ext|now apply ren_sconsD_ext].
   - apply DE_existT, dflt_SE.
 Qed.
 
@@ -908,7 +908,7 @@ Proof.
   - apply Hξ.
   - apply DE_existT, URel_SE.
   - apply DE_existT, PiR_SE; [apply DE_as, IHA; assumption|].
-    intros a' d d' a'' y _ hd _; apply DE_as, IHB;
+    intros a' d d' a'' y _ hd _ _; apply DE_as, IHB;
       [now apply sk_free_up|apply prop_scons; [assumption|eapply DE_l; exact hd]
       |now apply subst_scons_ext|now apply subst_sconsD_ext].
   - apply dlam_DE2.
@@ -927,7 +927,7 @@ Proof.
   - apply DE_existT, EmptyRel_SE.
   - apply DE_existT, dflt_SE.
   - apply DE_existT, SigR_SE; [apply DE_as, IHA; assumption|].
-    intros a' d d' a'' y _ hd _; apply DE_as, IHB;
+    intros a' d d' a'' y _ hd _ _; apply DE_as, IHB;
       [now apply sk_free_up|apply prop_scons; [assumption|eapply DE_l; exact hd]
       |now apply subst_scons_ext|now apply subst_sconsD_ext].
   - apply dpair_DE; [apply IHa|apply IHb]; assumption.
@@ -937,7 +937,7 @@ Proof.
     apply DE_existT, IdR_SE; apply DE_as; [apply IHA|apply IHx|apply IHy]; assumption.
   - apply IHhr; assumption.
   - apply DE_existT, SigWR_SE; [apply DE_as, IHA; assumption|].
-    intros a' d d' a'' y _ hd _; apply DE_as, IHB;
+    intros a' d d' a'' y _ hd _ _; apply DE_as, IHB;
       [now apply sk_free_up|apply prop_scons; [assumption|eapply DE_l; exact hd]
       |now apply subst_scons_ext|now apply subst_sconsD_ext].
   - apply dpair_DE; [apply IHa|apply IHb]; assumption.
@@ -962,7 +962,7 @@ Proof.
   - apply DE_existT, PropRel_SE.
   - apply DE_existT, PrfRel_SE, (DE_as kP), IHP; assumption.
   - apply DE_existT; cbn [SE]; apply PallP_iff; [apply DE_as, IHA; assumption|].
-    intros a' d d' a'' y _ hd _; apply (DE_as kP), IHB;
+    intros a' d d' a'' y _ hd _ _; apply (DE_as kP), IHB;
       [now apply sk_free_up|apply prop_scons; [assumption|eapply DE_l; exact hd]
       |now apply subst_scons_ext|now apply subst_sconsD_ext].
   - apply DE_existT, dflt_SE.

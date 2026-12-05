@@ -129,7 +129,7 @@ Definition FamOK ka kb (RA : Sem (kT ka)) (RB : term -> D -> Sem (kT kb)) : Prop
      RA a (as_ ka d) a' (as_ ka d') -> PERok (RB a d) /\ SE (kT kb) (RB a d) (RB a' d')).
 
 Lemma FamOK_SE ka kb RA RB : FamOK ka kb RA RB -> FamSE ka kb RA RB RB.
-Proof. intros [H _] a d d' a' y _ hd _; now apply H. Qed.
+Proof. intros [H _] a d d' a' y _ hd _ _; now apply H. Qed.
 
 Lemma FamOK_ex ka kb RA RB a va a' va' : FamOK ka kb RA RB ->
   SE ka va va -> SE ka va' va' -> RA a va a' va' ->

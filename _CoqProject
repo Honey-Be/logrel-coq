@@ -149,3 +149,4 @@ theories/Graded/CountExamples.v
 theories/PropModel/TruthModel.v
 theories/PropModel/TruthPER.v
 theories/PropModel/TruthSk.v
+theories/PropModel/TruthValid.v
