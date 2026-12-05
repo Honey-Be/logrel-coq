@@ -58,6 +58,12 @@ Section Definitions.
       | wfTypeList {Γ} {A} :
           [ Γ |- A ] ->
           [ Γ |- tList A ]
+      | wfTypeProp {Γ} :
+          [ |- Γ ] ->
+          [ Γ |- tProp ]
+      | wfTypePrf {Γ} {P} :
+          [ Γ |- P : tProp ] ->
+          [ Γ |- tPrf P ]
       | wfTypeUniv {Γ} {A} :
           [ Γ |- A : U ] -> 
           [ Γ |- A ]
@@ -169,6 +175,27 @@ Section Definitions.
         [Γ |- hc : elimConsHypTy gp gq gr A P] ->
         [Γ |- l : tList A] ->
         [Γ |- tListElim gp gq gr A P hn hc l : P[l..]]
+      (** Stage J: impredicative propositions. *)
+      | wfTermPrf {Γ} {P} :
+          [Γ |- P : tProp] ->
+          [Γ |- tPrf P : U]
+      | wfTermPall {Γ} {A B} :
+          [Γ |- A] ->
+          [Γ,, A |- B : tProp] ->
+          [Γ |- tPall A B : tProp]
+      | wfTermPlam {Γ} {A B t} :
+          [Γ |- A] ->
+          [Γ,, A |- B : tProp] ->
+          [Γ,, A |- t : tPrf B] ->
+          [Γ |- tPlam A t : tPrf (tPall A B)]
+      | wfTermPapp {Γ} {f a A B} :
+          [Γ |- f : tPrf (tPall A B)] ->
+          [Γ |- a : A] ->
+          [Γ |- tPapp f a : tPrf B[a..]]
+      | wfTermPAbsurd {Γ} {A e} :
+          [Γ |- A] ->
+          [Γ |- e : tPrf pFalse] ->
+          [Γ |- tPAbsurd A e : A]
       | wfTermConv {Γ} {t A B} :
           [ Γ |- t : A ] -> 
           [ Γ |- A ≅ B ] -> 
@@ -199,6 +226,9 @@ Section Definitions.
       | TypeListCong {Γ} {A A'} :
           [ Γ |- A ≅ A'] ->
           [ Γ |- tList A ≅ tList A']
+      | TypePrfCong {Γ} {P P'} :
+          [ Γ |- P ≅ P' : tProp] ->
+          [ Γ |- tPrf P ≅ tPrf P']
       | TypeRefl {Γ} {A} : 
           [ Γ |- A ] ->
           [ Γ |- A ≅ A]
@@ -419,6 +449,26 @@ Section Definitions.
           [Γ |- tl : tList A] ->
           [Γ |- tListElim gp gq gr A P hn hc (tCons A' hd tl) ≅
             tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl) : P[(tCons A' hd tl)..]]
+      | TermPrfCong {Γ} {P P'} :
+          [Γ |- P ≅ P' : tProp] ->
+          [Γ |- tPrf P ≅ tPrf P' : U]
+      | TermPallCong {Γ} {A A' B B'} :
+          [Γ |- A] ->
+          [Γ |- A ≅ A'] ->
+          [Γ,, A |- B ≅ B' : tProp] ->
+          [Γ |- tPall A B ≅ tPall A' B' : tProp]
+      (** Definitional proof irrelevance. *)
+      | TermProofIrr {Γ} {P t u} :
+          [Γ |- P : tProp] ->
+          [Γ |- t : tPrf P] ->
+          [Γ |- u : tPrf P] ->
+          [Γ |- t ≅ u : tPrf P]
+      | TermPAbsurdCong {Γ} {A A' e e'} :
+          [Γ |- A] ->
+          [Γ |- A ≅ A'] ->
+          [Γ |- e : tPrf pFalse] ->
+          [Γ |- e' : tPrf pFalse] ->
+          [Γ |- tPAbsurd A e ≅ tPAbsurd A' e' : A]
       | TermRefl {Γ} {t A} :
           [ Γ |- t : A ] -> 
           [ Γ |- t ≅ t : A ]
@@ -522,6 +572,13 @@ Section Definitions.
       [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
       [Γ |- n ~ n' : tList A] ->
       [Γ |- tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n' : P[n..]]
+
+  | neuConvPAbsurd {A A' e e'} :
+      [Γ |- A] ->
+      [Γ |- A ≅ A'] ->
+      [Γ |- e : tPrf pFalse] ->
+      [Γ |- e' : tPrf pFalse] ->
+      [Γ |- tPAbsurd A e ~ tPAbsurd A' e' : A]
 
   | neuConvConv {A B n n'} :
       [Γ |- n ~ n' : A] ->
@@ -690,6 +747,12 @@ Definition termGenData (Γ : context) (t T : term) : Type :=
     | tCons A hd tl => [× T = tList A, [Γ |- A], [Γ |- hd : A] & [Γ |- tl : tList A]]
     | tListElim gp gq gr A P hn hc l =>
       [× T = P[l..], [Γ |- A], [Γ,, tList A |- P], [Γ |- hn : P[(tNil A)..]], [Γ |- hc : elimConsHypTy gp gq gr A P] & [Γ |- l : tList A]]
+    | tProp => False
+    | tPrf P => [× T = U & [Γ |- P : tProp]]
+    | tPall A B => [× T = tProp, [Γ |- A] & [Γ,, A |- B : tProp]]
+    | tPlam A t => ∑ B, [× T = tPrf (tPall A B), [Γ |- A], [Γ,, A |- B : tProp] & [Γ,, A |- t : tPrf B]]
+    | tPapp f a => ∑ A B, [× T = tPrf B[a..], [Γ |- f : tPrf (tPall A B)] & [Γ |- a : A]]
+    | tPAbsurd A e => [× T = A, [Γ |- A] & [Γ |- e : tPrf pFalse]]
   end.
 
 (* Use `termGen` from later on instead after this file. *)
@@ -763,6 +826,6 @@ Lemma neutral_ty_inv Γ A :
 Proof.
   intros Hty Hne.
   inversion Hty ; subst ; refold.
-  1-8: inversion Hne.
+  all: try now inversion Hne.
   easy.
 Qed.

@@ -83,7 +83,6 @@ Inductive isType : term -> Type :=
   | ListType {A} : isType (tList A)
   | PropSortType : isType tProp
   | PrfType {P} : isType (tPrf P)
-  | PallType {A B} : isType (tPall A B)
   | NeType {A}  : whne A -> isType A.
 
 Inductive isPosType : term -> Type :=
@@ -121,6 +120,11 @@ Inductive isList : term -> Type :=
   | NilList {A} : isList (tNil A)
   | ConsList {A hd tl} : isList (tCons A hd tl)
   | NeList {n} : whne n -> isList n.
+
+(** Stage J: weak-head normal propositions. *)
+Inductive isProp : term -> Type :=
+  | PallProp {A B} : isProp (tPall A B)
+  | NeProp {n} : whne n -> isProp n.
 
 Definition isPosType_isType t (i : isPosType t) : isType t.
 Proof. destruct i; now constructor. Defined.
@@ -168,8 +172,14 @@ Definition isList_whnf t (i : isList t) : whnf t :=
   | NeList n => whnf_whne n
   end.
 
-#[global] Hint Resolve isPosType_isType isType_whnf isFun_whnf isNat_whnf isPair_whnf isId_whnf isPairW_whnf isList_whnf : gen_typing.
-#[global] Hint Constructors isPosType isType isFun isNat isId isPairW isList : gen_typing.
+Definition isProp_whnf t (i : isProp t) : whnf t :=
+  match i with
+  | PallProp => whnf_tPall
+  | NeProp n => whnf_whne n
+  end.
+
+#[global] Hint Resolve isPosType_isType isType_whnf isFun_whnf isNat_whnf isPair_whnf isId_whnf isPairW_whnf isList_whnf isProp_whnf : gen_typing.
+#[global] Hint Constructors isPosType isType isFun isNat isId isPairW isList isProp : gen_typing.
 
 Equations Derive Signature for isNat.
 
@@ -239,6 +249,16 @@ Proof.
   now eexists.
 Qed.
 
+Derive Signature for isProp.
+
+Lemma isProp_ne t (n : isProp t) : whne t -> ∑ w, n = NeProp w.
+Proof.
+  intros w.
+  dependent inversion n ; subst.
+  1: inversion w.
+  now eexists.
+Qed.
+
 (** * Unicity of witnesses *)
 
 Definition whne_uniq {t} (w1 w2 : whne t) : w1 = w2.
@@ -273,6 +293,12 @@ Proof.
 Qed.
 
 Lemma isList_uniq {t} (p q : isList t) : p = q.
+Proof.
+  destruct p; depind q; try easy; try now inversion w.
+  f_equal; eapply whne_uniq.
+Qed.
+
+Lemma isProp_uniq {t} (p q : isProp t) : p = q.
 Proof.
   destruct p; depind q; try easy; try now inversion w.
   f_equal; eapply whne_uniq.
@@ -499,6 +525,19 @@ Section RenWhnf.
   Qed.
 
   Lemma isList_ren p : isList (p⟨ρ⟩) <~> isList p.
+  Proof.
+    split.
+    - remember p⟨ρ⟩ as p'.
+      intros Hid.
+      induction Hid in p, Heqp' |- * ; cbn.
+      all: push_renaming ; econstructor ; eauto.
+      all: now eapply whne_ren ; cbn.
+    - induction 1 ; cbn.
+      all: econstructor.
+      now eapply whne_ren.
+  Qed.
+
+  Lemma isProp_ren p : isProp (p⟨ρ⟩) <~> isProp p.
   Proof.
     split.
     - remember p⟨ρ⟩ as p'.

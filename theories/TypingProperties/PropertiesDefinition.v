@@ -70,6 +70,8 @@ Section Properties.
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A'], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
       | @SigWType gr A B, @SigWType gr' A' B' => [× gr = gr', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']]
       | @ListType A, @ListType A' => [Γ |- A ≅ A']
+      | PropSortType, PropSortType => True
+      | @PrfType P, @PrfType P' => [Γ |- P ≅ P' : tProp]
       | _, _ => False
     end.
 
@@ -99,6 +101,7 @@ Section Properties.
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A' : U], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
       | @SigWType gr A B, @SigWType gr' A' B' => [× gr = gr', [Γ |- A ≅ A' : U] & [Γ,, A |- B ≅ B' : U]]
       | @ListType A, @ListType A' => [Γ |- A ≅ A' : U]
+      | @PrfType P, @PrfType P' => [Γ |- P ≅ P' : tProp]
       | _, _ => False
     end.
 
@@ -196,6 +199,25 @@ Section Properties.
     subst; f_equal; apply isList_uniq.
   Qed.
 
+  (** Stage J: weak-head normal propositions. *)
+  Definition prop_hd_view (Γ : context) {t t' : term}
+    (nft : isProp t) (nft' : isProp t') : Type :=
+    match nft, nft' with
+      | @PallProp A B, @PallProp A' B' => [Γ |- A ≅ A'] × [Γ,, A |- B ≅ B' : tProp]
+      | NeProp _, NeProp _ => [Γ |- t ≅ t' : tProp]
+      | _, _ => False
+    end.
+
+  Lemma prop_hd_view_irr {Γ t0 t0' t1 t1'}
+    (nft0 : isProp t0) (nft0' : isProp t0') (nft1 : isProp t1) (nft1' : isProp t1') :
+    t0 = t1 -> t0' = t1' -> prop_hd_view Γ nft0 nft0' -> prop_hd_view Γ nft1 nft1'.
+  Proof.
+    intros ??.
+    enough (h : prop_hd_view Γ nft0 nft0' = prop_hd_view Γ nft1 nft1')
+    by now rewrite h.
+    subst; f_equal; apply isProp_uniq.
+  Qed.
+
   Class TermConstructorsInj :=
   {
     univ_conv_inj (Γ : context) (T T' : term)
@@ -227,6 +249,11 @@ Section Properties.
       (nft : isList t) (nft' : isList t') :
       [Γ |- t ≅ t' : tList A] ->
       list_hd_view Γ A nft nft' ;
+
+    prop_conv_inj (Γ : context) (t t' : term)
+      (nft : isProp t) (nft' : isProp t') :
+      [Γ |- t ≅ t' : tProp] ->
+      prop_hd_view Γ nft nft' ;
 
     (* neu_conv_inj (Γ : context) (A t t' : term) :
       whne A -> whne t -> whne t' ->
@@ -295,6 +322,11 @@ Section Properties.
         [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P],
         [Γ |- n ≅ n' : tList A] &
         [Γ |- P[n..] ≅ T]]
+    | @whne_tPAbsurd A e, @whne_tPAbsurd A' e' =>
+      [× [Γ |- A ≅ A'],
+        [Γ |- e : tPrf pFalse],
+        [Γ |- e' : tPrf pFalse] &
+        [Γ |- A ≅ T]]
     | _, _ => False
   end.
 

@@ -258,6 +258,9 @@ Section GenericTyping.
     wft_list {Γ} {A} :
       [ Γ |- A ] ->
       [ Γ |- tList A ] ;
+    wft_propsort {Γ} :
+      [ |- Γ ] ->
+      [ Γ |- tProp ] ;
     wft_term {Γ} {A} :
       [ Γ |- A : U ] ->
       [ Γ |- A ] ;
@@ -373,6 +376,26 @@ Section GenericTyping.
         [Γ |- hc : elimConsHypTy gp gq gr A P] ->
         [Γ |- l : tList A] ->
         [Γ |- tListElim gp gq gr A P hn hc l : P[l..]] ;
+    ty_prf {Γ} {P} :
+        [Γ |- P : tProp] ->
+        [Γ |- tPrf P : U] ;
+    ty_pall {Γ} {A B} :
+        [Γ |- A] ->
+        [Γ,, A |- B : tProp] ->
+        [Γ |- tPall A B : tProp] ;
+    ty_plam {Γ} {A B t} :
+        [Γ |- A] ->
+        [Γ,, A |- B : tProp] ->
+        [Γ,, A |- t : tPrf B] ->
+        [Γ |- tPlam A t : tPrf (tPall A B)] ;
+    ty_papp {Γ} {f a A B} :
+        [Γ |- f : tPrf (tPall A B)] ->
+        [Γ |- a : A] ->
+        [Γ |- tPapp f a : tPrf B[a..]] ;
+    ty_pabsurd {Γ} {A e} :
+        [Γ |- A] ->
+        [Γ |- e : tPrf pFalse] ->
+        [Γ |- tPAbsurd A e : A] ;
     ty_exp {Γ t A A'} : [Γ |- t : A'] -> [Γ |- A ⤳* A'] -> [Γ |- t : A] ;
     ty_conv {Γ t A A'} : [Γ |- t : A'] -> [Γ |- A' ≅ A] -> [Γ |- t : A] ;
   }.
@@ -409,6 +432,8 @@ Section GenericTyping.
     convty_list {Γ A A'} :
       [Γ |- A ≅ A'] ->
       [Γ |- tList A ≅ tList A'] ;
+    convty_propsort {Γ} :
+      [|- Γ] -> [Γ |- tProp ≅ tProp] ;
   }.
 
   Class ConvTermProperties :=
@@ -500,6 +525,20 @@ Section GenericTyping.
       [Γ |- hd ≅ hd' : A] ->
       [Γ |- tl ≅ tl' : tList A] ->
       [Γ |- tCons A hd tl ≅ tCons A' hd' tl' : tList A] ;
+    convtm_prf {Γ P P'} :
+      [Γ |- P ≅ P' : tProp] ->
+      [Γ |- tPrf P ≅ tPrf P' : U] ;
+    convtm_pall {Γ A A' B B'} :
+      [Γ |- A] ->
+      [Γ |- A ≅ A'] ->
+      [Γ,, A |- B ≅ B' : tProp] ->
+      [Γ |- tPall A B ≅ tPall A' B' : tProp] ;
+    (** Definitional proof irrelevance *)
+    convtm_irrelevance {Γ P t u} :
+      [Γ |- P : tProp] ->
+      [Γ |- t : tPrf P] ->
+      [Γ |- u : tPrf P] ->
+      [Γ |- t ≅ u : tPrf P] ;
   }.
 
   Class ConvNeuProperties :=
@@ -559,6 +598,12 @@ Section GenericTyping.
       [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
       [Γ |- n ~ n' : tList A] ->
       [Γ |- tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n' : P[n..]] ;
+    convneu_pabsurd {Γ A A' e e'} :
+      [Γ |- A] ->
+      [Γ |- A ≅ A'] ->
+      [Γ |- e : tPrf pFalse] ->
+      [Γ |- e' : tPrf pFalse] ->
+      [Γ |- tPAbsurd A e ~ tPAbsurd A' e' : A] ;
   }.
 
   Class RedTypeProperties :=
@@ -734,11 +779,11 @@ Class GenericTypingProperties `(ta : tag)
 #[export] Hint Resolve wfc_wft wfc_ty wfc_convty wfc_convtm wfc_redty wfc_redtm : gen_typing.
 (* Priority 2 *)
 #[export] Hint Resolve wfc_nil wfc_cons | 2 : gen_typing.
-#[export] Hint Resolve wft_wk wft_U wft_prod wft_sig wft_Id wft_sigW wft_list | 2 : gen_typing.
-#[export] Hint Resolve ty_wk ty_var ty_prod ty_lam ty_app ty_nat ty_empty ty_zero ty_succ ty_natElim ty_emptyElim ty_sig ty_pair ty_fst ty_snd ty_Id ty_refl ty_IdElim ty_sigW ty_pairW ty_prodRec ty_list ty_nil ty_cons ty_listElim | 2 : gen_typing.
-#[export] Hint Resolve convty_wk convty_uni convty_prod convty_sig convty_Id convty_sigW convty_list | 2 : gen_typing.
-#[export] Hint Resolve convtm_wk convtm_prod convtm_sig convtm_eta convtm_nat convtm_empty convtm_zero convtm_succ convtm_eta_sig convtm_Id convtm_refl convtm_sigW convtm_pairW convtm_list convtm_nil convtm_cons | 2 : gen_typing.
-#[export] Hint Resolve convneu_wk convneu_var convneu_app convneu_natElim convneu_emptyElim convneu_fst convneu_snd convneu_IdElim convneu_prodRec convneu_listElim | 2 : gen_typing.
+#[export] Hint Resolve wft_wk wft_U wft_prod wft_sig wft_Id wft_sigW wft_list wft_propsort | 2 : gen_typing.
+#[export] Hint Resolve ty_wk ty_var ty_prod ty_lam ty_app ty_nat ty_empty ty_zero ty_succ ty_natElim ty_emptyElim ty_sig ty_pair ty_fst ty_snd ty_Id ty_refl ty_IdElim ty_sigW ty_pairW ty_prodRec ty_list ty_nil ty_cons ty_listElim ty_prf ty_pall ty_plam ty_papp ty_pabsurd | 2 : gen_typing.
+#[export] Hint Resolve convty_wk convty_uni convty_prod convty_sig convty_Id convty_sigW convty_list convty_propsort | 2 : gen_typing.
+#[export] Hint Resolve convtm_wk convtm_prod convtm_sig convtm_eta convtm_nat convtm_empty convtm_zero convtm_succ convtm_eta_sig convtm_Id convtm_refl convtm_sigW convtm_pairW convtm_list convtm_nil convtm_cons convtm_prf convtm_pall | 2 : gen_typing.
+#[export] Hint Resolve convneu_wk convneu_var convneu_app convneu_natElim convneu_emptyElim convneu_fst convneu_snd convneu_IdElim convneu_prodRec convneu_listElim convneu_pabsurd | 2 : gen_typing.
 #[export] Hint Resolve redty_ty_src redtm_ty_src | 2 : gen_typing.
 (* Priority 4 *)
 #[export] Hint Resolve wft_term convty_term convtm_convneu | 4 : gen_typing.

@@ -44,6 +44,8 @@ Section TypingWk.
       constructor; eauto.
       eapply ihB; constructor; eauto.
     - intros * _ ihA **; cbn; constructor; eauto.
+    - intros; cbn; now eapply wfTypeProp.
+    - intros * _ ihP Δ ρ HΔ; cbn; eapply wfTypePrf; now eapply ihP.
     - intros * _ IHA ? * ?.
       econstructor.
       now eapply IHA.
@@ -160,6 +162,22 @@ Section TypingWk.
         1: now eapply ihhc.
         now rewrite wk_elimConsHypTy.
       * now eapply ihl.
+    - intros * _ ihP Δ ρ HΔ; cbn; eapply wfTermPrf; now eapply ihP.
+    - intros * _ ihA _ ihB Δ ρ HΔ; cbn; eapply wfTermPall.
+      + now eapply ihA.
+      + eapply ihB with (ρ := wk_up _ ρ); constructor; tea; now eapply ihA.
+    - intros * _ ihA _ ihB _ iht Δ ρ HΔ; cbn; eapply wfTermPlam.
+      + now eapply ihA.
+      + eapply ihB with (ρ := wk_up _ ρ); constructor; tea; now eapply ihA.
+      + eapply iht with (ρ := wk_up _ ρ); constructor; tea; now eapply ihA.
+    - intros * _ ihf _ iha Δ ρ HΔ; cbn.
+      red in ihf; cbn in ihf.
+      eapply typing_meta_conv.
+      1: eapply wfTermPapp; [now eapply ihf|now eapply iha].
+      now asimpl.
+    - intros * _ ihA _ ihe Δ ρ HΔ; cbn; eapply wfTermPAbsurd.
+      + now eapply ihA.
+      + now eapply ihe.
     - intros * _ IHt _ IHAB ? ρ ?.
       econstructor.
       1: now eapply IHt.
@@ -181,6 +199,7 @@ Section TypingWk.
       constructor; eauto.
       eapply ihCD; constructor; eauto.
     - intros * _ ihA **; cbn; constructor; eauto.
+    - intros * _ ihP Δ ρ HΔ; cbn; eapply TypePrfCong; now eapply ihP.
     - intros * _ IHA ? ρ ?.
       eapply TypeRefl.
       now eapply IHA.
@@ -415,6 +434,20 @@ Section TypingWk.
       * now eapply ihAA'.
       * now eapply ihhd.
       * now eapply ihtl.
+    - intros * _ ihP Δ ρ HΔ; cbn; eapply TermPrfCong; now eapply ihP.
+    - intros * _ ihA _ ihAA' _ ihB Δ ρ HΔ; cbn; eapply TermPallCong.
+      + now eapply ihA.
+      + now eapply ihAA'.
+      + eapply ihB with (ρ := wk_up _ ρ); constructor; tea; now eapply ihA.
+    - intros * _ ihP _ iht _ ihu Δ ρ HΔ; cbn; eapply TermProofIrr.
+      + now eapply ihP.
+      + now eapply iht.
+      + now eapply ihu.
+    - intros * _ ihA _ ihAA' _ ihe _ ihe' Δ ρ HΔ; cbn; eapply TermPAbsurdCong.
+      + now eapply ihA.
+      + now eapply ihAA'.
+      + now eapply ihe.
+      + now eapply ihe'.
     - intros * _ IHt ? ρ ?.
       now econstructor.
     - intros * _ IHt _ IHA ? ρ ?.
@@ -679,6 +712,7 @@ Module WeakDeclarativeTypingProperties.
   - now econstructor.
   - now econstructor.
   - now econstructor.
+  - intros; eapply TypeRefl; now eapply wfTypeProp.
   Qed.
 
   #[export, refine] Instance ConvTermDeclProperties : ConvTermProperties (ta := de) := {}.
@@ -721,6 +755,9 @@ Module WeakDeclarativeTypingProperties.
   - now econstructor.
   - intros; eapply (TermNilCong (A' := A)); tea; now apply TypeRefl.
   - intros; eapply (TermConsCong (A' := A)); tea; now apply TypeRefl.
+  - intros; now eapply TermPrfCong.
+  - intros; now eapply TermPallCong.
+  - intros; now eapply TermProofIrr.
   Qed.
 
   #[export, refine] Instance ConvNeuDeclProperties : ConvNeuProperties (ta := de) := {}.
@@ -743,6 +780,7 @@ Module WeakDeclarativeTypingProperties.
   - intros * ??????? []; split; now econstructor.
   - intros * ??? [] ?; split; now econstructor.
   - intros * ????? []; split; now econstructor.
+  - intros; split; [constructor|constructor|now eapply TermPAbsurdCong].
   Qed.
 
   #[export, refine] Instance RedTermDeclProperties : RedTermProperties (ta := de) := {}.
