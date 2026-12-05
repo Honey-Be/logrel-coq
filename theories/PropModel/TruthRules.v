@@ -1233,3 +1233,268 @@ Proof.
   - apply dapp_DE; [apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg|exact hdh]|exact hdt]|exact hda].
   - apply dapp_DE; [apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg'|exact hdh']|exact hdt']|exact hda'].
 Qed.
+
+Lemma consVars_inst A h tl σ : (consVars A)[tl .: (h .: σ)] = tCons A[σ] h tl.
+Proof. unfold consVars; now asimpl. Qed.
+
+Lemma ev_consVars A tl h σ dt dh ξ : ev (consVars A) (tl .: (h .: σ)) (dt .: (dh .: ξ)) = dcons (esk A) dh dt.
+Proof. unfold consVars; cbn [ev]; rewrite !esk_ren'; reflexivity. Qed.
+
+Lemma listElim_iter Γ gp gq gr A A' P P' hn hn' hc hc' σ ξ σ' ξ' :
+  VCtx Γ -> TyV Γ A -> TyV (Γ,, tList A) P ->
+  SkTm Γ (elimConsHypTy gp gq gr A P) hc -> SkTm Γ (elimConsHypTy gp gq gr A P) hc' ->
+  ER Γ σ ξ σ' ξ' -> projT1 (ev hn σ ξ) = esk P -> projT1 (ev hn' σ' ξ') = esk P ->
+  RD (esk P) P[(tNil A)..] σ ξ hn[σ] (ev hn σ ξ) hn'[σ'] (ev hn' σ' ξ') ->
+  RD (esk (elimConsHypTy gp gq gr A P)) (elimConsHypTy gp gq gr A P) σ ξ hc[σ] (ev hc σ ξ) hc'[σ'] (ev hc' σ' ξ') ->
+  forall l d l' d', ListR (RT (esk A) A σ ξ) l d l' d' -> DE d d -> DE d' d' ->
+    projT1 d = mkL (esk A) -> projT1 d' = mkL (esk A) -> exists w w',
+    ListIter (NE_z (esk P) hn σ ξ) (LE_st (esk P) gp gq gr A P hn hc σ ξ) l d w /\
+    ListIter (NE_z (esk P) hn' σ' ξ') (LE_st (esk P) gp gq gr A' P' hn' hc' σ' ξ') l' d' w' /\
+    SE (esk P) w w /\ SE (esk P) w' w' /\
+    RD (esk P) P (l .: σ) (d .: ξ) (tListElim gp gq gr A[σ] P[up_term_term σ] hn[σ] hc[σ] l) (existT Sem (esk P) w)
+      (tListElim gp gq gr A'[σ'] P'[up_term_term σ'] hn'[σ'] hc'[σ'] l') (existT Sem (esk P) w').
+Proof.
+  intros V VA VP kc kc' HE ez ez' Hn Hc.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  pose proof (TyV_per _ _ _ _ _ _ V VA HE) as PA.
+  assert (EL : forall l1 d1 l2 d2, DE d1 d1 -> DE d2 d2 -> projT1 d1 = mkL (esk A) -> projT1 d2 = mkL (esk A) ->
+     ListR (RT (esk A) A σ ξ) l1 d1 l2 d2 -> ER (Γ,, tList A) (l1 .: σ) (d1 .: ξ) (l2 .: σ) (d2 .: ξ)).
+  { intros l1 d1 l2 d2 h1 h2 k1 k2 h; apply (ER_cons _ (tList A) _ _ _ _ _ _ _ _ HL h1 h2 k1 k2).
+    exact (proj2 (RD_List _ _ _ _ _ _ _ k1 k2) h). }
+  assert (dz : DE (ev hn σ ξ) (existT Sem (esk P) (NE_z (esk P) hn σ ξ))) by
+    (unfold NE_z; rewrite <- (D_eta _ _ ez); apply ev_proper, hg).
+  assert (dz' : DE (ev hn' σ' ξ') (existT Sem (esk P) (NE_z (esk P) hn' σ' ξ'))) by
+    (unfold NE_z; rewrite <- (D_eta _ _ ez'); apply ev_proper, hg').
+  assert (sc : projT1 (ev hc σ ξ) = esk (elimConsHypTy gp gq gr A P)) by exact (sk_at _ _ _ σ ξ kc hg sk).
+  assert (sc' : projT1 (ev hc' σ' ξ') = esk (elimConsHypTy gp gq gr A P)) by exact (sk_at _ _ _ σ' ξ' kc' hg' sk').
+  assert (e2 : esk (P[consVars A .: (↑ >> (↑ >> tRel))])⟨↑⟩ = esk P) by
+    (rewrite esk_ren'; apply esk_subst'; apply sk_free_scons; [reflexivity|intros x; reflexivity]).
+  intros l d l' d' H; induction H as [l d l' d' A1 A1' r r'|l d l' d' A1 h tl A1' h' tl' r r' Hh Ht IH];
+    intros hd hd' kd kd'.
+  - exists (NE_z (esk P) hn σ ξ), (NE_z (esk P) hn' σ' ξ').
+    split; [eapply li_nil; exact r|split; [eapply li_nil; exact r'|]].
+    split; [apply DE_as, ev_proper, hg|split; [apply DE_as, ev_proper, hg'|]].
+    assert (en : DE (ev (tNil A) σ ξ) (ev (tNil A) σ ξ)) by (apply ev_proper, hg).
+    assert (kn : projT1 (ev (tNil A) σ ξ) = mkL (esk A)) by (cbn [ev]; apply dnil_sk).
+    assert (L0 : ListR (RT (esk A) A σ ξ) (tNil A)[σ] (ev (tNil A) σ ξ) l d) by
+      (eapply lr_nil; [exact (rd_refl _)|exact r]).
+    assert (L1 : ListR (RT (esk A) A σ ξ) l d l' d') by (eapply lr_nil; [exact r|exact r']).
+    destruct (VP _ _ _ _ (EL _ _ _ _ en hd kn kd L0)) as (_&_&S0).
+    destruct (VP _ _ _ _ (EL _ _ _ _ hd hd kd kd (ListR_refl_l _ _ _ _ _ PA hd hd' L1))) as (PM&_&_).
+    pose proof Hn as h0.
+    eapply RD_tr in h0; [|apply RT_inst1; [reflexivity|exact hg]|exact dz|exact dz'].
+    eapply RD_tr in h0; [|exact S0|apply DE_existT, DE_as, ev_proper, hg|apply DE_existT, DE_as, ev_proper, hg'].
+    refine (RD_exp_r _ _ _ _ _ _ _ _ _ _ PM _ _ (rd_listElim_nil _ _ _ _ _ _ _ _ _ r') _ _);
+      [apply DE_existT, DE_as, ev_proper, hg|apply DE_existT, DE_as, ev_proper, hg'|apply DE_existT, DE_as, ev_proper, hg'|].
+    exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ PM (DE_existT _ _ _ (DE_as _ _ _ (ev_proper _ _ _ hg)))
+      (DE_existT _ _ _ (DE_as _ _ _ (ev_proper _ _ _ hg'))) (rd_listElim_nil _ _ _ _ _ _ _ _ _ r)
+      (DE_existT _ _ _ (DE_as _ _ _ (ev_proper _ _ _ hg))) h0).
+  - assert (ht : DE (dtail d) (dtail d)) by (apply dtail_DE, hd).
+    assert (ht' : DE (dtail d') (dtail d')) by (apply dtail_DE, hd').
+    assert (kt : projT1 (dtail d) = mkL (esk A)) by (apply dtail_sk, kd).
+    assert (kt' : projT1 (dtail d') = mkL (esk A)) by (apply dtail_sk, kd').
+    assert (hh : DE (delem d 0) (delem d 0)) by (apply delem_DE, hd).
+    assert (hh' : DE (delem d' 0) (delem d' 0)) by (apply delem_DE, hd').
+    assert (kh : projT1 (delem d 0) = esk A) by (apply delem_sk, kd).
+    assert (kh' : projT1 (delem d' 0) = esk A) by (apply delem_sk, kd').
+    destruct (IH ht ht' kt kt') as (w1&w1'&i1&i1'&sw1&sw1'&r1).
+    assert (L1 : ListR (RT (esk A) A σ ξ) l d l' d') by (eapply lr_cons; [exact r|exact r'|exact Hh|exact Ht]).
+    pose proof (ListR_refl_l _ _ _ _ _ PA hd hd' L1) as LL.
+    destruct (ListR_inv_cons _ _ _ _ _ _ _ _ _ _ _ LL r r) as [HhL HtL].
+    set (E1 := tListElim gp gq gr A[σ] P[up_term_term σ] hn[σ] hc[σ] tl) in *.
+    set (E1' := tListElim gp gq gr A'[σ'] P'[up_term_term σ'] hn'[σ'] hc'[σ'] tl') in *.
+    set (D1 := dapp (dapp (dapp (ev hc σ ξ) h (delem d 0)) tl (dtail d)) E1 (existT Sem (esk P) w1)).
+    set (D1' := dapp (dapp (dapp (ev hc' σ' ξ') h' (delem d' 0)) tl' (dtail d')) E1' (existT Sem (esk P) w1')).
+    assert (dd : DE D1 D1) by
+      (apply dapp_DE; [apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg|exact hh]|exact ht]|apply DE_existT, sw1]).
+    assert (dd' : DE D1' D1') by
+      (apply dapp_DE; [apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg'|exact hh']|exact ht']|apply DE_existT, sw1']).
+    assert (k1 : projT1 D1 = esk P) by (rewrite <- e2; apply (dapp_sk' _ _ _ (esk P[tRel 0 .: (↑ >> (↑ >> tRel))])),
+      (dapp_sk' _ _ _ (esk (tList A⟨↑⟩))), (dapp_sk' _ _ _ (esk A)), sc).
+    assert (k1' : projT1 D1' = esk P) by (rewrite <- e2; apply (dapp_sk' _ _ _ (esk P[tRel 0 .: (↑ >> (↑ >> tRel))])),
+      (dapp_sk' _ _ _ (esk (tList A⟨↑⟩))), (dapp_sk' _ _ _ (esk A)), sc').
+    exists (as_ (esk P) D1), (as_ (esk P) D1').
+    split; [exact (li_cons _ _ _ _ _ _ _ _ r i1)|split; [exact (li_cons _ _ _ _ _ _ _ _ r' i1')|]].
+    split; [apply DE_as, dd|split; [apply DE_as, dd'|]].
+    pose proof (cons_hyp_app gp gq gr A P hc hc' σ ξ σ' ξ' h (delem d 0) h' (delem d' 0) tl (dtail d) tl' (dtail d')
+      E1 (existT Sem (esk P) w1) E1' (existT Sem (esk P) w1') hg hg' sc sc' Hc hh hh' kh kh' Hh ht ht' kt kt'
+      (proj2 (RD_List _ _ _ _ _ _ _ kt kt') Ht) (DE_existT _ _ _ sw1) (DE_existT _ _ _ sw1') eq_refl eq_refl r1) as h2.
+    rewrite consVars_inst, ev_consVars in h2.
+    assert (dc : DE (dcons (esk A) (delem d 0) (dtail d)) (dcons (esk A) (delem d 0) (dtail d))) by
+      (apply dcons_DE; assumption).
+    assert (kc1 : projT1 (dcons (esk A) (delem d 0) (dtail d)) = mkL (esk A)) by apply dcons_sk.
+    assert (Lc : ListR (RT (esk A) A σ ξ) (tCons A[σ] h tl) (dcons (esk A) (delem d 0) (dtail d)) l d).
+    { eapply lr_cons; [exact (rd_refl _)|exact r| |].
+      - eapply RD_tr; [exact (proj1 PA)| |exact hh|exact HhL].
+        apply DE_sym, delem_dcons; assumption.
+      - refine (ListR_SE _ _ _ _ _ _ _ _ _ (proj1 PA) _ ht HtL).
+        apply DE_sym, dtail_dcons; assumption. }
+    destruct (VP _ _ _ _ (EL _ _ _ _ dc hd kc1 kd Lc)) as (_&_&S1).
+    destruct (VP _ _ _ _ (EL _ _ _ _ hd hd kd kd LL)) as (PM&_&_).
+    eapply RD_tr in h2; [|exact S1|exact dd|exact dd'].
+    assert (e1 : DE D1 (existT Sem (esk P) (as_ (esk P) D1))) by (rewrite <- (D_eta _ _ k1); exact dd).
+    assert (e1' : DE D1' (existT Sem (esk P) (as_ (esk P) D1'))) by (rewrite <- (D_eta _ _ k1'); exact dd').
+    refine (RD_exp_r _ _ _ _ _ _ _ _ _ _ PM _ _ (rd_listElim_cons _ _ _ _ _ _ _ _ _ _ _ r') _ _);
+      [apply DE_existT, DE_as, dd|apply DE_existT, DE_as, dd'|apply DE_existT, DE_as, dd'|].
+    refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PM _ _ (rd_listElim_cons _ _ _ _ _ _ _ _ _ _ _ r) _ _);
+      [apply DE_existT, DE_as, dd|apply DE_existT, DE_as, dd'|apply DE_existT, DE_as, dd|].
+    eapply RD_tr; [exact (proj1 PM)|exact e1|exact e1'|exact h2].
+Qed.
+
+Lemma TmR_listElim Γ gp gq gr A A' P P' hn hn' hc hc' l l' :
+  VCtx Γ -> TyV Γ A -> TyV (Γ,, tList A) P -> esk P' = esk P ->
+  SkTm Γ P[(tNil A)..] hn -> SkTm Γ P[(tNil A)..] hn' ->
+  SkTm Γ (elimConsHypTy gp gq gr A P) hc -> SkTm Γ (elimConsHypTy gp gq gr A P) hc' ->
+  SkTm Γ (tList A) l -> SkTm Γ (tList A) l' ->
+  TmR Γ P[(tNil A)..] hn hn' -> TmR Γ (elimConsHypTy gp gq gr A P) hc hc' -> TmR Γ (tList A) l l' ->
+  TmR Γ P[l..] (tListElim gp gq gr A P hn hc l) (tListElim gp gq gr A' P' hn' hc' l').
+Proof.
+  intros V VA VP eP khn khn' khc khc' kl kl' Hn Hc Hl σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  assert (e0 : esk P[(tNil A)..] = esk P) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  assert (en : esk P[l..] = esk P) by (apply esk_subst'; apply sk_free_scons; [exact (proj1 kl)|exact sk_free_ids]).
+  assert (ez : projT1 (ev hn σ ξ) = esk P) by (rewrite <- e0; exact (sk_at _ _ _ σ ξ khn hg sk)).
+  assert (ez' : projT1 (ev hn' σ' ξ') = esk P) by (rewrite <- e0; exact (sk_at _ _ _ σ' ξ' khn' hg' sk')).
+  assert (sl : projT1 (ev l σ ξ) = mkL (esk A)) by exact (sk_at _ _ _ σ ξ kl hg sk).
+  assert (sl' : projT1 (ev l' σ' ξ') = mkL (esk A)) by exact (sk_at _ _ _ σ' ξ' kl' hg' sk').
+  pose proof (Hn _ _ _ _ HE) as rn; rewrite e0 in rn.
+  destruct (listElim_iter Γ gp gq gr A A' P P' hn hn' hc hc' σ ξ σ' ξ' V VA VP khc khc' HE ez ez' rn (Hc _ _ _ _ HE) _ _ _ _
+    (proj1 (RD_List _ _ _ _ _ _ _ sl sl') (Hl _ _ _ _ HE)) (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') sl sl')
+    as (w&w'&i&i'&sw&sw'&r).
+  rewrite en.
+  eapply RD_tr_inv; [|exact (ev_listElim_DE _ _ _ _ _ _ _ _ _ _ _ _ _ hg eq_refl (ev_proper _ _ _ hg) i sw)|
+    exact (ev_listElim_DE _ _ _ _ _ _ _ _ _ _ _ _ _ hg' eP (ev_proper _ _ _ hg') i' sw')|exact r].
+  apply RT_inst1; [exact (proj1 kl)|exact hg].
+Qed.
+
+Lemma TmR_listElim_nil Γ gp gq gr A P hn hc A' : VCtx Γ -> TyV (Γ,, tList A) P -> TyV Γ P[(tNil A')..] ->
+  esk A' = esk A -> SkTm Γ P[(tNil A)..] hn ->
+  TmR Γ P[(tNil A)..] hn hn -> TmR Γ P[(tNil A')..] (tListElim gp gq gr A P hn hc (tNil A')) hn.
+Proof.
+  intros V VP VN eA khn Hn σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  assert (e0 : esk P[(tNil A)..] = esk P) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  assert (e1 : esk P[(tNil A')..] = esk P) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  assert (ez : projT1 (ev hn σ ξ) = esk P) by (rewrite <- e0; exact (sk_at _ _ _ σ ξ khn hg sk)).
+  assert (dz : DE (ev (tListElim gp gq gr A P hn hc (tNil A')) σ ξ) (ev hn σ ξ)).
+  { eapply DE_trans; [exact (ev_listElim_DE (esk P) gp gq gr A P hn hc (tNil A') σ ξ (ev (tNil A') σ ξ)
+      (NE_z (esk P) hn σ ξ) hg eq_refl (ev_proper _ _ _ hg) (li_nil _ _ _ _ _ (rd_refl _))
+      (DE_as _ _ _ (ev_proper _ _ _ hg)))|].
+    unfold NE_z; rewrite <- (D_eta _ _ ez); apply ev_proper, hg. }
+  pose proof (TyV_per _ _ _ _ _ _ V VN HE) as PN.
+  refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PN (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') _ (DE_sym _ _ dz) _).
+  - exact (rd_listElim_nil _ _ _ _ _ _ _ _ _ (rd_refl _)).
+  - pose proof (Hn _ _ _ _ HE) as h0; rewrite e0 in h0; rewrite e1.
+    assert (k1 : projT1 (ev (tNil A) σ ξ) = mkL (esk A)) by (cbn [ev]; apply dnil_sk).
+    assert (k2 : projT1 (ev (tNil A') σ ξ) = mkL (esk A)) by (cbn [ev]; rewrite dnil_sk, eA; reflexivity).
+    assert (EN : ER (Γ,, tList A) ((tNil A)[σ] .: σ) (ev (tNil A) σ ξ .: ξ) ((tNil A')[σ] .: σ) (ev (tNil A') σ ξ .: ξ)).
+    { apply (ER_cons _ (tList A) _ _ _ _ _ _ _ _ HL (ev_proper _ _ _ hg) (ev_proper _ _ _ hg) k1 k2).
+      apply (proj2 (RD_List _ _ _ _ _ _ _ k1 k2)); eapply lr_nil; exact (rd_refl _). }
+    destruct (VP _ _ _ _ EN) as (_&_&S).
+    eapply RD_tr_inv; [apply RT_inst1; [reflexivity|exact hg]|apply ev_proper, hg|apply ev_proper, hg'|].
+    eapply RD_tr_inv; [exact (SE_sym _ _ _ S)|apply ev_proper, hg|apply ev_proper, hg'|].
+    eapply RD_tr; [apply RT_inst1; [reflexivity|exact hg]|apply ev_proper, hg|apply ev_proper, hg'|exact h0].
+Qed.
+
+Lemma TmR_listElim_cons Γ gp gq gr A P hn hc A' hd tl :
+  VCtx Γ -> TyV Γ A -> TyV (Γ,, tList A) P -> TyV Γ P[(tCons A' hd tl)..] -> esk A' = esk A ->
+  SkTm Γ P[(tNil A)..] hn -> SkTm Γ (elimConsHypTy gp gq gr A P) hc -> SkTm Γ A hd -> SkTm Γ (tList A) tl ->
+  TmR Γ P[(tNil A)..] hn hn -> TmR Γ (elimConsHypTy gp gq gr A P) hc hc -> TmR Γ A hd hd -> TmR Γ (tList A) tl tl ->
+  TmR Γ P[(tCons A' hd tl)..] (tListElim gp gq gr A P hn hc (tCons A' hd tl))
+    (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl)).
+Proof.
+  intros V VA VP VS eA khn khc khd ktl Hn Hc Hh Ht σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  pose proof (TyV_per _ _ _ _ _ _ V VA HE) as PA.
+  assert (e0 : esk P[(tNil A)..] = esk P) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  assert (et : esk P[tl..] = esk P) by (apply esk_subst'; apply sk_free_scons; [exact (proj1 ktl)|exact sk_free_ids]).
+  assert (es : esk P[(tCons A' hd tl)..] = esk P) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  assert (e2 : esk (P[consVars A .: (↑ >> (↑ >> tRel))])⟨↑⟩ = esk P) by
+    (rewrite esk_ren'; apply esk_subst'; apply sk_free_scons; [reflexivity|intros x; reflexivity]).
+  assert (ez : projT1 (ev hn σ ξ) = esk P) by (rewrite <- e0; exact (sk_at _ _ _ σ ξ khn hg sk)).
+  assert (sc : projT1 (ev hc σ ξ) = esk (elimConsHypTy gp gq gr A P)) by exact (sk_at _ _ _ σ ξ khc hg sk).
+  assert (sc' : projT1 (ev hc σ' ξ') = esk (elimConsHypTy gp gq gr A P)) by exact (sk_at _ _ _ σ' ξ' khc hg' sk').
+  assert (sh : projT1 (ev hd σ ξ) = esk A) by exact (sk_at _ _ _ σ ξ khd hg sk).
+  assert (sh' : projT1 (ev hd σ' ξ') = esk A) by exact (sk_at _ _ _ σ' ξ' khd hg' sk').
+  assert (st : projT1 (ev tl σ ξ) = mkL (esk A)) by exact (sk_at _ _ _ σ ξ ktl hg sk).
+  assert (st' : projT1 (ev tl σ' ξ') = mkL (esk A)) by exact (sk_at _ _ _ σ' ξ' ktl hg' sk').
+  (* the recursive call on the tail *)
+  pose proof (TmR_listElim Γ gp gq gr A A P P hn hn hc hc tl tl V VA VP eq_refl khn khn khc khc ktl ktl Hn Hc Ht _ _ _ _ HE) as rE.
+  rewrite et in rE.
+  eapply RD_tr in rE; [|apply RT_inst1; [exact (proj1 ktl)|exact hg]|apply ev_proper, hg|apply ev_proper, hg'].
+  pose proof (cons_hyp_app gp gq gr A P hc hc σ ξ σ' ξ' hd[σ] (ev hd σ ξ) hd[σ'] (ev hd σ' ξ') tl[σ] (ev tl σ ξ)
+    tl[σ'] (ev tl σ' ξ') (tListElim gp gq gr A P hn hc tl)[σ] (ev (tListElim gp gq gr A P hn hc tl) σ ξ)
+    (tListElim gp gq gr A P hn hc tl)[σ'] (ev (tListElim gp gq gr A P hn hc tl) σ' ξ') hg hg' sc sc' (Hc _ _ _ _ HE)
+    (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') sh sh' (Hh _ _ _ _ HE) (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') st st'
+    (Ht _ _ _ _ HE) (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') eq_refl eq_refl rE) as hs.
+  rewrite consVars_inst, ev_consVars in hs.
+  (* the type: from A to A' in the annotation of the cons *)
+  assert (kC : projT1 (ev (tCons A hd tl) σ ξ) = mkL (esk A)) by (cbn [ev]; apply dcons_sk).
+  assert (kC' : projT1 (ev (tCons A' hd tl) σ ξ) = mkL (esk A)) by (cbn [ev]; rewrite dcons_sk, eA; reflexivity).
+  assert (EC : ER (Γ,, tList A) ((tCons A hd tl)[σ] .: σ) (ev (tCons A hd tl) σ ξ .: ξ)
+      ((tCons A' hd tl)[σ] .: σ) (ev (tCons A' hd tl) σ ξ .: ξ)).
+  { apply (ER_cons _ (tList A) _ _ _ _ _ _ _ _ HL (ev_proper _ _ _ hg) (ev_proper _ _ _ hg) kC kC').
+    exact (TmR_cons Γ A A A' hd hd tl tl eq_refl eA khd khd ktl ktl Hh Ht _ _ _ _ HL). }
+  destruct (VP _ _ _ _ EC) as (_&_&SC).
+  assert (dR : forall σ0 ξ0, GoodEnv ξ0 ->
+    DE (ev (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl)) σ0 ξ0)
+       (dapp (dapp (dapp (ev hc σ0 ξ0) hd[σ0] (ev hd σ0 ξ0)) tl[σ0] (ev tl σ0 ξ0))
+          (tListElim gp gq gr A P hn hc tl)[σ0] (ev (tListElim gp gq gr A P hn hc tl) σ0 ξ0))).
+  { intros σ0 ξ0 h0; cbn [ev]; apply dapp_DE; [apply dapp_DE; [apply dapp_DE; [apply ev_proper, h0|apply ev_proper, h0]|
+      apply ev_proper, h0]|exact (ev_proper (tListElim gp gq gr A P hn hc tl) σ0 ξ0 h0)]. }
+  assert (dl : DE (dapp (dapp (dapp (ev hc σ ξ) hd[σ] (ev hd σ ξ)) tl[σ] (ev tl σ ξ))
+          (tListElim gp gq gr A P hn hc tl)[σ] (ev (tListElim gp gq gr A P hn hc tl) σ ξ))
+      (dapp (dapp (dapp (ev hc σ ξ) hd[σ] (ev hd σ ξ)) tl[σ] (ev tl σ ξ))
+          (tListElim gp gq gr A P hn hc tl)[σ] (ev (tListElim gp gq gr A P hn hc tl) σ ξ))) by
+    (apply DE_r with (ev (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl)) σ ξ), dR, hg).
+  assert (dr : DE (dapp (dapp (dapp (ev hc σ' ξ') hd[σ'] (ev hd σ' ξ')) tl[σ'] (ev tl σ' ξ'))
+          (tListElim gp gq gr A P hn hc tl)[σ'] (ev (tListElim gp gq gr A P hn hc tl) σ' ξ'))
+      (dapp (dapp (dapp (ev hc σ' ξ') hd[σ'] (ev hd σ' ξ')) tl[σ'] (ev tl σ' ξ'))
+          (tListElim gp gq gr A P hn hc tl)[σ'] (ev (tListElim gp gq gr A P hn hc tl) σ' ξ'))) by
+    (apply DE_r with (ev (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl)) σ' ξ'), dR, hg').
+  assert (rR : RD (esk P) P[(tCons A' hd tl)..] σ ξ
+     (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl))[σ]
+     (ev (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl)) σ ξ)
+     (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl))[σ']
+     (ev (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl)) σ' ξ')).
+  { eapply RD_tr_inv; [apply RT_inst1; [reflexivity|exact hg]|apply dR, hg|apply dR, hg'|].
+    eapply RD_tr_inv; [exact (SE_sym _ _ _ SC)|exact dl|exact dr|exact hs]. }
+  (* the left-hand side computes to the right-hand side, with equal information *)
+  set (dC := ev (tCons A' hd tl) σ ξ).
+  assert (dtl : DE (ev tl σ ξ) (dtail dC)) by
+    (apply DE_sym, dtail_dcons; [rewrite eA; exact st|apply ev_proper, hg]).
+  assert (dhd : DE (delem dC 0) (ev hd σ ξ)) by
+    (apply delem_dcons; [rewrite eA; exact sh|apply ev_proper, hg]).
+  assert (hC : DE dC dC) by (apply ev_proper, hg).
+  assert (kt : projT1 (dtail dC) = mkL (esk A)) by (apply dtail_sk, kC').
+  pose proof (proj1 (RD_List _ _ _ _ _ _ _ st st) (Ht _ _ _ _ HL)) as LtL.
+  assert (LtL' : ListR (RT (esk A) A σ ξ) tl[σ] (dtail dC) tl[σ] (dtail dC)) by
+    exact (ListR_SE _ _ _ _ _ _ _ _ _ (proj1 PA) dtl dtl LtL).
+  pose proof (Hn _ _ _ _ HL) as rnL; rewrite e0 in rnL.
+  destruct (listElim_iter Γ gp gq gr A A P P hn hn hc hc σ ξ σ ξ V VA VP khc khc HL ez ez rnL (Hc _ _ _ _ HL) _ _ _ _
+    LtL' (dtail_DE _ _ hC) (dtail_DE _ _ hC) kt kt) as (w1&_&i1&_&sw1&_&_).
+  assert (E1 : DE (ev (tListElim gp gq gr A P hn hc tl) σ ξ) (existT Sem (esk P) w1)) by
+    exact (ev_listElim_DE _ _ _ _ _ _ _ _ _ _ _ _ _ hg eq_refl dtl i1 sw1).
+  set (X := dapp (dapp (dapp (ev hc σ ξ) hd[σ] (delem dC 0)) tl[σ] (dtail dC))
+    (tListElim gp gq gr A[σ] P[up_term_term σ] hn[σ] hc[σ] tl[σ]) (existT Sem (esk P) w1)).
+  assert (hX : DE X X) by
+    (apply dapp_DE; [apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg|apply delem_DE, hC]|apply dtail_DE, hC]|
+      apply DE_existT, sw1]).
+  assert (kX : projT1 X = esk P) by (rewrite <- e2; apply (dapp_sk' _ _ _ (esk P[tRel 0 .: (↑ >> (↑ >> tRel))])),
+      (dapp_sk' _ _ _ (esk (tList A⟨↑⟩))), (dapp_sk' _ _ _ (esk A)), sc).
+  assert (E2 : DE (ev (tListElim gp gq gr A P hn hc (tCons A' hd tl)) σ ξ) X).
+  { rewrite (D_eta _ _ kX).
+    refine (ev_listElim_DE _ _ _ _ _ _ _ _ _ _ _ _ _ hg eq_refl hC _ (DE_as _ _ _ hX)).
+    exact (li_cons _ _ _ _ _ _ _ _ (rd_refl (tCons A'[σ] hd[σ] tl[σ])) i1). }
+  assert (dL : DE (ev (tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl)) σ ξ)
+                  (ev (tListElim gp gq gr A P hn hc (tCons A' hd tl)) σ ξ)).
+  { eapply DE_trans; [apply dR, hg|]; apply DE_sym; eapply DE_trans; [exact E2|].
+    apply dapp_DE; [apply dapp_DE; [apply dapp_DE; [apply ev_proper, hg|exact dhd]|apply DE_sym, dtl]|].
+    apply DE_sym, E1. }
+  pose proof (TyV_per _ _ _ _ _ _ V VS HE) as PS; rewrite es in PS |- *.
+  refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PS (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') _ dL rR).
+  exact (rd_listElim_cons _ _ _ _ _ _ _ _ _ _ _ (rd_refl _)).
+Qed.
