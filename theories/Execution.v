@@ -9,7 +9,7 @@ From LogRel.Checkers Require Import Functions Soundness.
 From LogRel Require TermNotations.
 
 Import DeclarativeTypingData.
-#[local] Existing Instances TypingSubstLogRel RedCompleteLogRel TypeConstructorsInjLogRel.
+#[local] Existing Instances TypingSubstLogRel RedCompleteLogRel TypeConstructorsInjLogRel PropConstructorsInjLogRel.
 
 
 #[local] Definition infer (Γ : context) (t : term) : Fueled (exn errors term) :=

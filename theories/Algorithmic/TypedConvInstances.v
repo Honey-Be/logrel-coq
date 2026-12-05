@@ -32,7 +32,8 @@ Module AlgorithmicConvProperties.
       econstructor ; tea.
       1: now apply Hconv.
       eapply algo_conv_trans ; tea.
-      now eapply ctx_refl.
+      1: now eapply ctx_refl.
+      now split.
     - intros_bn.
       1-2: now apply typing_wk.
       now apply algo_conv_wk.
@@ -102,6 +103,7 @@ Qed.
       eapply algo_conv_trans ; tea.
       + now apply ctx_refl.
       + now constructor.
+      + now split.
     - intros_bn.
       all: eapply algo_conv_sound in bun_conv_ty ; tea.
       1-2: now econstructor.
@@ -269,7 +271,15 @@ Qed.
         econstructor; [now eapply ctx_refl|now symmetry].
       + econstructor; try reflexivity.
         now eapply termPallCongAlg.
-    - intros * tyP tyt tyu wt wu.
+    - intros * tyP tyt tyu wt wu nt nu.
+      assert (∑ T, whne t -> [Γ |-[al] t ~ t ▹ T]) as [T HT].
+      { pose proof wt as wt'; eapply whnf_can_whne in wt' as [hc|hn].
+        - exists t; intros hn; exfalso; now eapply can_whne_exclusive.
+        - destruct (nt hn) as [_ _ _ T HT _]; now exists T. }
+      assert (∑ U, whne u -> [Γ |-[al] u ~ u ▹ U]) as [U HU].
+      { pose proof wu as wu'; eapply whnf_can_whne in wu' as [hc|hn].
+        - exists u; intros hn; exfalso; now eapply can_whne_exclusive.
+        - destruct (nu hn) as [_ _ _ U HU _]; now exists U. }
       pose proof (bn_typing_sound _ _ _ tyP) as hP.
       pose proof (bn_typing_sound _ _ _ tyt) as ht.
       pose proof (bn_typing_sound _ _ _ tyu) as hu.
@@ -297,8 +307,7 @@ Qed.
       now symmetry.
     - red. intros_bn.
       + eapply algo_conv_trans ; tea.
-        * now constructor.
-        * now apply ctx_refl.
+        all: first [now constructor | now apply ctx_refl | (split; eassumption)].
       + eassumption.
     - intros_bn.
       1: eassumption.
@@ -816,7 +825,15 @@ Module IntermediateTypingProperties.
         econstructor; [now eapply ctx_refl|now symmetry].
       + econstructor; try reflexivity.
         now eapply termPallCongAlg.
-    - intros * hP ht hu wt wu.
+    - intros * hP ht hu wt wu nt nu.
+      assert (∑ T, whne t -> [Γ |-[al] t ~ t ▹ T]) as [T HT].
+      { pose proof wt as wt'; eapply whnf_can_whne in wt' as [hc|hn].
+        - exists t; intros hn; exfalso; now eapply can_whne_exclusive.
+        - destruct (nt hn) as [_ _ _ T HT _]; now exists T. }
+      assert (∑ U, whne u -> [Γ |-[al] u ~ u ▹ U]) as [U HU].
+      { pose proof wu as wu'; eapply whnf_can_whne in wu' as [hc|hn].
+        - exists u; intros hn; exfalso; now eapply can_whne_exclusive.
+        - destruct (nu hn) as [_ _ _ U HU _]; now exists U. }
       split; tea.
       + boundary.
       + now econstructor.

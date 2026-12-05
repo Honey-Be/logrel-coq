@@ -439,4 +439,25 @@ Section RedImplemComplete.
     all: try now cbn in Hconv.
   Qed.
 
+  (** Weak-head normal proofs are proof abstractions, proof applications or neutrals. *)
+  Lemma Prfterm_isPrf Γ P t :
+    [Γ |-[de] t : tPrf P] ->
+    whnf t ->
+    isPrfHead t + whne t.
+  Proof.
+    intros Hty Hwh.
+    destruct Hwh.
+    all: try solve [now left ; constructor | now right].
+    all: exfalso.
+    all: eapply termGen' in Hty ; cbn in *.
+    all: prod_hyp_splitter ; try easy.
+    all: subst.
+    all:
+      match goal with
+        H : [_ |-[de] _ ≅ tPrf _] |- _ => unshelve eapply ty_conv_inj in H as Hconv
+      end.
+    all: try now econstructor.
+    all: try now cbn in Hconv.
+  Qed.
+
 End RedImplemComplete.

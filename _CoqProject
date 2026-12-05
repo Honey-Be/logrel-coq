@@ -114,7 +114,7 @@ theories/Checkers/CtxAccessCorrectness.v
 theories/Checkers/ReductionCorrectness.v
 theories/Checkers/Soundness.v
 theories/Checkers/NegativeSoundness.v
-theories/Checkers/UntypedNegativeSoundness.v
+theories/Checkers/UntypedIncompleteness.v
 theories/Checkers/Completeness.v
 theories/Checkers/UntypedCompleteness.v
 theories/Checkers/Termination.v

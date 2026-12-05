@@ -74,20 +74,23 @@ Proof.
   now eapply (prfRed (l:=zero)).
 Defined.
 
-(** A proof in weak-head normal form is reducible as soon as it is well typed: the relation on
-  proofs relates any two well-typed weak-head normalising proofs of the same proposition. *)
+(** A proof in weak-head normal form is reducible as soon as it is well typed (and, when it is
+  neutral, convertible to itself as a neutral): the relation on proofs relates any two such
+  proofs of the same proposition. *)
 Lemma prfTmEq_red {Γ l P B t u t' u'} (RA : [Γ ||-<l> tPrf P ≅ B]) :
   [Γ |- t :⤳*: t' : tPrf P] -> [Γ |- u :⤳*: u' : tPrf P] ->
   whnf t' -> whnf u' ->
+  (whne t' -> [Γ |- t' ~ t' : tPrf P]) -> (whne u' -> [Γ |- u' ~ u' : tPrf P]) ->
   [RA | Γ ||- t ≅ u : tPrf P].
 Proof.
-  intros rt ru wt wu.
+  intros rt ru wt wu nt nu.
   destruct (invLREqL RA redIdAlg (PrfType (P:=P))) as [h [-> hP]]; cbn in hP.
   exists t' u'; tea; change (PrfRedTy.outTy h) with (tPrf (PrfRedTy.propL h)); now rewrite hP.
 Qed.
 
 Lemma prfTmEq_whnf {Γ l P B t u} (RA : [Γ ||-<l> tPrf P ≅ B]) :
   [Γ |- t : tPrf P] -> [Γ |- u : tPrf P] -> whnf t -> whnf u ->
+  (whne t -> [Γ |- t ~ t : tPrf P]) -> (whne u -> [Γ |- u ~ u : tPrf P]) ->
   [RA | Γ ||- t ≅ u : tPrf P].
 Proof.
   intros; eapply (prfTmEq_red (t':=t) (u':=u)); tea; now eapply redtmwf_refl.
@@ -99,7 +102,7 @@ Lemma prfTmEq_irr {Γ l P B t t' u u'} (RA : [Γ ||-<l> tPrf P ≅ B]) :
   [RA | Γ ||- t ≅ u' : tPrf P].
 Proof.
   destruct (invLREqL RA redIdAlg (PrfType (P:=P))) as [h [-> hP]]; cbn in hP.
-  intros [nt nt' rt rt' wt wt'] [nu nu' ru ru' wu wu'].
+  intros [nt nt' rt rt' wt wt' et et'] [nu nu' ru ru' wu wu' eu eu'].
   exists nt nu'; tea.
 Qed.
 

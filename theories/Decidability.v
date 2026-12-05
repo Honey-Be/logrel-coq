@@ -4,7 +4,7 @@ From LogRel Require Import Utils Syntax.All DeclarativeTyping GenericTyping
   AlgorithmicJudgments Bundled TypedConvProperties TypedConvInstances
   AlgorithmicTypingProperties PropertiesDefinition NeutralConvProperties NormalisationConsequences LogRelConsequences.
 
-From LogRel.Checkers Require Import Functions Soundness NegativeSoundness Termination.
+From LogRel.Checkers Require Import Functions Soundness NegativeSoundness Termination UntypedIncompleteness.
 From PartialFun Require Import Monad PartialFun MonadExn.
 
 Import AlgorithmicTypingProperties AlgorithmicTypedConvData DeclarativeTypingProperties.
@@ -14,7 +14,7 @@ Import IntermediateTypingProperties BundledTypingData.
 
 #[local]Existing Instances
   TypingSubstLogRel RedCompleteLogRel TypeConstructorsInjLogRel
-  TermConstructorsInjLogRel ConvNeutralConvPosLogRel
+  TermConstructorsInjLogRel PropConstructorsInjLogRel ConvNeutralConvPosLogRel
   ConvImpliesLogRel CompleteAlgoNormalisation.
 
 Definition inspect {A} (a : A) : ∑ b, a = b :=
@@ -62,3 +62,16 @@ Next Obligation.
 Qed.
 
 Print Assumptions check.
+
+(** Stage J: the untyped checker is not negatively sound (two convertible types it rejects),
+  with every hypothesis discharged by the logical relation. *)
+#[local] Existing Instance NormalisationLogRel.
+
+Corollary uconv_negative_soundness_false_closed :
+  ~ (forall Γ T V e, graph uconv (Γ,T,V) (exception e) ->
+      [Γ |-[de] T] -> [Γ |-[de] V] -> [Γ |-[de] T ≅ V] -> False).
+Proof.
+  exact uconv_negative_soundness_false.
+Qed.
+
+Print Assumptions uconv_negative_soundness_false_closed.

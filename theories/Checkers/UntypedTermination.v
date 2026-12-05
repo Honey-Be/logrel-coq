@@ -812,9 +812,46 @@ Proof.
       eapply IH ; tea.
       split ; now eexists.
 
+  (** Stage J: proof types, quantifications and proofs. *)
+  - intros * ?? * wu' [Hconcl []]%dup.
+    apply compute_domain.
+    simp _uconv uconv_tm_red build_nf_view2.
+    eapply Uterm_isType in wu' ; tea.
+    destruct wu' ; cbn ; try exact I ; grade_case.
+    2: now unshelve erewrite whne_nf_view1 ; cbn.
+    eapply termPrfCongAlg_prem0 in Hconcl ; eauto.
+
+  - intros * ?? ?? * wu' [Hconcl []]%dup.
+    apply compute_domain.
+    simp _uconv uconv_tm_red build_nf_view2.
+    eapply Propterm_isProp in wu' ; tea.
+    destruct wu' ; cbn.
+    2: now unshelve erewrite whne_nf_view1 ; cbn.
+    eapply termPallCongAlg_prem0 in Hconcl as [Hpre0 []]%dup.
+    split ; [eauto | intros [] ; cbn ; [|easy]].
+    intros [Hpost0 _]%implem_uconv_graph%uconv_sound_decl ; eauto.
+    eapply termPallCongAlg_prem1 in Hpost0 ; eauto.
+
+  (** Proofs are compared structurally: canonical proofs always agree, a canonical proof never
+    agrees with a neutral one, and neutral proofs are compared as neutrals. *)
+  - intros * wt _ IH u' wu' [Ht Hu'].
+    apply compute_domain.
+    simp _uconv uconv_tm_red build_nf_view2.
+    destruct (Prfterm_isPrf _ _ _ Ht wt) as [ht|nt] ;
+      destruct (Prfterm_isPrf _ _ _ Hu' wu') as [hu|nu].
+    + destruct ht, hu ; cbn ; easy.
+    + destruct ht ; cbn ; unshelve erewrite (whne_nf_view1 nu) ; cbn ; easy.
+    + unshelve erewrite (whne_nf_view1 nt) ; cbn.
+      destruct hu ; cbn ; easy.
+    + unshelve erewrite (whne_nf_view1 nt) ; cbn.
+      unshelve erewrite (whne_nf_view1 nu) ; cbn.
+      split ; [..|easy].
+      eapply IH ; tea.
+      split ; now eexists.
+
   - intros ? n ? ? * wu' [Hconcl]%dup.
     apply compute_domain.
-    destruct wu' as [n'| | | | | | | |].
+    destruct wu' as [n'| | | | | | | | |].
     all: simp _uconv uconv_ne ; cbn ; try easy ; grade_case.
     now destruct (Nat.eqb_spec n n') ; cbn.
 
@@ -958,6 +995,12 @@ Proof.
     intros [_ [Hpost3]%dup]%implem_uconv_graph%uconv_sound_decl ; eauto.
     eapply neuListElimCong_prem3 in Hpost3 ; eauto.
 
+  - intros * HA IHA * wu' [Hconcl]%dup.
+    apply compute_domain.
+    destruct wu'.
+    all: simp _uconv uconv_ne ; cbn; try exact I ; grade_case.
+    eapply neuPAbsurdCongAlg_prem0 in Hconcl ; eauto.
+
   - eauto.
 
   - intros * ? HA IHA * [? Hconcl]%dup.
@@ -1068,10 +1111,25 @@ Proof.
     apply compute_domain.
     simp _uconv uconv_tm_red build_nf_view2.
     destruct wB' ; cbn.
-    1-8: now unshelve erewrite whne_nf_view1 ; cbn.
+    1-10: now unshelve erewrite whne_nf_view1 ; cbn.
     do 2 (unshelve erewrite whne_nf_view1 ; tea ; cbn).
 
     eapply typeNeuConvAlg_prem2 in Hconcl as [Hpre0 []]%dup ; eauto.
+
+  - intros * wB' ?.
+    apply compute_domain.
+    simp _uconv uconv_tm_red.
+    destruct wB'.
+    all: simp build_nf_view2 ; cbn ; try easy ; grade_case.
+    now unshelve erewrite whne_nf_view1 ; cbn.
+
+  - intros * ? ? * wB' [Hconcl]%dup.
+    apply compute_domain.
+    simp _uconv uconv_tm_red.
+    destruct wB'.
+    all: simp build_nf_view2 ; cbn ; try easy ; grade_case.
+    2: now unshelve erewrite whne_nf_view1 ; cbn.
+    eapply typePrfCongAlg_prem0 in Hconcl ; eauto.
 
 Qed.
 

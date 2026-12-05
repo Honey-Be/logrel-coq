@@ -55,7 +55,11 @@ Section TypedToUntyped.
   Lemma prf_ctx_vars_tconv : [prf_ctx |-[al] tRel 0 ≅ tRel 1 : tPrf (tRel 2)].
   Proof.
     econstructor; try reflexivity.
-    eapply termPrfIrrAlg; do 2 constructor.
+    eapply termPrfIrrAlg.
+    1,2: do 2 constructor.
+    - intros _; econstructor; exact (in_here (ε,, tProp,, tPrf (tRel 0)) (tPrf (tRel 1))).
+    - intros _; econstructor.
+      exact (in_there _ _ (tPrf (tRel 1)) 0 (in_here (ε,, tProp) (tPrf (tRel 0)))).
   Qed.
 
   Lemma prf_ctx_vars_not_uconv : [tRel 0 ≅ tRel 1] -> False.
@@ -541,7 +545,10 @@ Section UntypedToTyped.
       + intros ? T ? [h1 _].
         destruct (prfHead_ty _ _ _ ht h1) as [P eP].
         eapply conv_prf_l in eP as (?&->&?) ; tea.
-        eapply termPrfIrrAlg; now eapply isPrfHead_whnf.
+        eapply (termPrfIrrAlg (T := tProp) (U := tProp)).
+        1,2: now eapply isPrfHead_whnf.
+        * intros hn; exfalso; destruct ht; inversion hn.
+        * intros hn; exfalso; destruct hu; inversion hn.
     - intros * [[? [? [[decl [-> ? Hdecl]] ]]%termGen'] _].
       eexists.
       now econstructor.
