@@ -704,27 +704,6 @@ Section TypingSoundNeg.
     destruct H ; cbn in * ; try easy.
   Qed.
 
-  (** Weak-head normal propositions are quantifications or neutrals. *)
-  Lemma Propterm_isProp Γ P :
-    [Γ |-[de] P : tProp] ->
-    whnf P ->
-    isProp P.
-  Proof.
-    intros Hty Hwh.
-    destruct Hwh.
-    all: try solve [now econstructor].
-    all: exfalso.
-    all: eapply termGen' in Hty ; cbn in *.
-    all: prod_hyp_splitter ; try easy.
-    all: subst.
-    all:
-      match goal with
-        H : [_ |-[de] _ ≅ tProp] |- _ => unshelve eapply ty_conv_inj in H as Hconv
-      end.
-    all: try now econstructor.
-    all: try now cbn in Hconv.
-  Qed.
-
   Lemma papp_red_pall Γ f P P' A B :
     [Γ |-[ta] f ▹h tPrf P] -> [Γ |-[de] f : tPrf (tPall A B)] -> [P ⤳* P'] -> whnf P' ->
     ∑ A1 B1, P' = tPall A1 B1.

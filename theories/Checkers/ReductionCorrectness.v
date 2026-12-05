@@ -418,4 +418,25 @@ Section RedImplemComplete.
     now eapply wh_red_complete_whnf_class.
   Qed.
 
+  (** Weak-head normal propositions are quantifications or neutrals. *)
+  Lemma Propterm_isProp Γ P :
+    [Γ |-[de] P : tProp] ->
+    whnf P ->
+    isProp P.
+  Proof.
+    intros Hty Hwh.
+    destruct Hwh.
+    all: try solve [now econstructor].
+    all: exfalso.
+    all: eapply termGen' in Hty ; cbn in *.
+    all: prod_hyp_splitter ; try easy.
+    all: subst.
+    all:
+      match goal with
+        H : [_ |-[de] _ ≅ tProp] |- _ => unshelve eapply ty_conv_inj in H as Hconv
+      end.
+    all: try now econstructor.
+    all: try now cbn in Hconv.
+  Qed.
+
 End RedImplemComplete.
