@@ -1,0 +1,365 @@
+(** * Stage J7: the truth model, part 5: the rules are valid
+
+    One lemma per group of typing rules, stated on the semantic judgments of
+    [TruthValid].  Congruence rules are proved once; the typing rules are their
+    reflexive instances. *)
+From LogRel Require Import Utils Syntax.All DeclarativeTyping.
+From LogRel.PropModel Require Import TruthModel TruthPER TruthSk TruthValid.
+Import DeclarativeTypingData.
+
+(** ** Elements of the type formers *)
+
+Lemma RD_Nat σ ξ n d n' d' : RD kN tNat σ ξ n d n' d' <-> NatR n n'.
+Proof. unfold RD; change kN with (esk tNat) at 1; rewrite RT_Nat; reflexivity. Qed.
+
+Lemma RD_Empty σ ξ n d n' d' : RD kN tEmpty σ ξ n d n' d' -> False.
+Proof. unfold RD; change kN with (esk tEmpty) at 1; rewrite RT_Empty; intros []. Qed.
+
+Lemma RD_Prf P σ ξ t d t' d' : RD kN (tPrf P) σ ξ t d t' d' <-> as_ kP (ev P σ ξ).
+Proof. unfold RD; change kN with (esk (tPrf P)) at 1; rewrite RT_Prf; reflexivity. Qed.
+
+Lemma RD_Prop σ ξ P d P' d' : RD kP tProp σ ξ P d P' d' <->
+  Stable (as_ kP d) /\ Stable (as_ kP d') /\ (as_ kP d <-> as_ kP d').
+Proof. unfold RD; change kP with (esk tProp) at 1; rewrite RT_Prop; reflexivity. Qed.
+
+Lemma RD_Id A x y σ ξ e d e' d' : RD kN (tId A x y) σ ξ e d e' d' <->
+  (exists A1 z, rd e (tRefl A1 z)) /\ (exists A1 z, rd e' (tRefl A1 z)) /\
+  RD (esk A) A σ ξ x[σ] (ev x σ ξ) y[σ] (ev y σ ξ).
+Proof. unfold RD; change kN with (esk (tId A x y)) at 1; rewrite RT_Id; reflexivity. Qed.
+
+Lemma RD_Pi g A B σ ξ f d f' d' : projT1 d = mkA (esk A) (esk B) -> projT1 d' = mkA (esk A) (esk B) ->
+  RD (esk (tProd g A B)) (tProd g A B) σ ξ f d f' d' <->
+  (forall a da a' da', DE da da -> DE da' da' -> projT1 da = esk A -> projT1 da' = esk A ->
+    RD (esk A) A σ ξ a da a' da' ->
+    RD (esk B) B (a .: σ) (da .: ξ) (tApp g f a) (dapp d a da) (tApp g f' a') (dapp d' a' da')).
+Proof.
+  intros e e'; unfold RD; rewrite RT_Prod; cbn [esk]; unfold PiR.
+  rewrite <- (D_eta _ d e), <- (D_eta _ d' e'); split.
+  - intros H a da a' da' hd hd' ea ea' r.
+    pose proof (H a (as_ (esk A) da) a' (as_ (esk A) da') (SE_as_self _ _ hd) (SE_as_self _ _ hd') r) as h.
+    rewrite <- (D_eta _ da ea), <- (D_eta _ da' ea') in h; exact h.
+  - intros H a va a' va' hv hv' r.
+    refine (H a (existT Sem (esk A) va) a' (existT Sem (esk A) va') _ _ eq_refl eq_refl _);
+      [now apply DE_existT|now apply DE_existT|now rewrite !as_self].
+Qed.
+
+Lemma RD_Sig g A B σ ξ p d p' d' : projT1 d = mkS (esk A) (esk B) -> projT1 d' = mkS (esk A) (esk B) ->
+  RD (esk (tSig g A B)) (tSig g A B) σ ξ p d p' d' <->
+  RD (esk A) A σ ξ (tFst g p) (dfst d) (tFst g p') (dfst d') /\
+  RD (esk B) B (tFst g p .: σ) (dfst d .: ξ) (tSnd g p) (dsnd d) (tSnd g p') (dsnd d').
+Proof.
+  intros e e'; unfold RD; rewrite RT_Sig; cbn [esk]; unfold SigR.
+  rewrite <- (D_eta _ d e), <- (D_eta _ d' e'); reflexivity.
+Qed.
+
+Lemma RD_SigW g A B σ ξ p d p' d' : projT1 d = mkS (esk A) (esk B) -> projT1 d' = mkS (esk A) (esk B) ->
+  RD (esk (tSigW g A B)) (tSigW g A B) σ ξ p d p' d' <->
+  exists g1 A1 B1 a b g1' A1' B1' a' b',
+    rd p (tPairW g1 A1 B1 a b) /\ rd p' (tPairW g1' A1' B1' a' b') /\
+    RD (esk A) A σ ξ a (dfst d) a' (dfst d') /\
+    RD (esk B) B (a .: σ) (dfst d .: ξ) b (dsnd d) b' (dsnd d').
+Proof.
+  intros e e'; unfold RD; rewrite RT_SigW; cbn [esk]; unfold SigWR.
+  rewrite <- (D_eta _ d e), <- (D_eta _ d' e'); reflexivity.
+Qed.
+
+Lemma RD_List A σ ξ l d l' d' : projT1 d = mkL (esk A) -> projT1 d' = mkL (esk A) ->
+  RD (esk (tList A)) (tList A) σ ξ l d l' d' <-> ListR (RT (esk A) A σ ξ) l d l' d'.
+Proof.
+  intros e e'; unfold RD; rewrite RT_List; cbn [esk]; unfold ListRel.
+  rewrite <- (D_eta _ d e), <- (D_eta _ d' e'); reflexivity.
+Qed.
+
+(** ** Types *)
+
+Lemma VTy_U Γ s : VCtx Γ -> VTy Γ (tSort s).
+Proof. intros V; apply VTy_intro; [exact V|apply TyV_U|exact I]. Qed.
+Lemma VTy_Nat Γ : VCtx Γ -> VTy Γ tNat.
+Proof. intros V; apply VTy_intro; [exact V|apply TyV_Nat|exact I]. Qed.
+Lemma VTy_Empty Γ : VCtx Γ -> VTy Γ tEmpty.
+Proof. intros V; apply VTy_intro; [exact V|apply TyV_Empty|exact I]. Qed.
+Lemma VTy_Prop Γ : VCtx Γ -> VTy Γ tProp.
+Proof. intros V; apply VTy_intro; [exact V|apply TyV_Prop|exact I]. Qed.
+
+Lemma VTy_Prod Γ g A B : VTy Γ A -> VTy (Γ,, A) B -> VTy Γ (tProd g A B).
+Proof.
+  intros hA hB; pose proof (VTy_ctx _ _ hA) as V.
+  apply VTy_intro; [exact V|exact (TyV_Prod _ _ _ _ V (VTy_TyV _ _ hA) (VTy_TyV _ _ hB))|].
+  split; [exact (proj2 hA)|exact (proj2 hB)].
+Qed.
+
+Lemma VTy_Sig Γ g A B : VTy Γ A -> VTy (Γ,, A) B -> VTy Γ (tSig g A B).
+Proof.
+  intros hA hB; pose proof (VTy_ctx _ _ hA) as V.
+  apply VTy_intro; [exact V|exact (TyV_Sig _ _ _ _ V (VTy_TyV _ _ hA) (VTy_TyV _ _ hB))|].
+  split; [exact (proj2 hA)|exact (proj2 hB)].
+Qed.
+
+Lemma VTy_SigW Γ g A B : VTy Γ A -> VTy (Γ,, A) B -> VTy Γ (tSigW g A B).
+Proof.
+  intros hA hB; pose proof (VTy_ctx _ _ hA) as V.
+  apply VTy_intro; [exact V|exact (TyV_SigW _ _ _ _ V (VTy_TyV _ _ hA) (VTy_TyV _ _ hB))|exact I].
+Qed.
+
+Lemma VTy_List Γ A : VTy Γ A -> VTy Γ (tList A).
+Proof. intros hA; apply VTy_intro; [exact (VTy_ctx _ _ hA)|exact (TyV_List _ _ (VTy_TyV _ _ hA))|exact I]. Qed.
+
+Lemma VTyEq_Prod Γ g A B C D : VTyEq Γ A B -> VTyEq (Γ,, A) C D -> VTyEq Γ (tProd g A C) (tProd g B D).
+Proof.
+  intros hAB hCD; pose proof hAB as (hA&hB&eAB&_); pose proof hCD as (hC&hD&eCD&_).
+  pose proof (VTy_ctx _ _ hA) as V.
+  split; [exact (VTy_Prod _ _ _ _ hA hC)|split; [exact (VTy_Prod _ _ _ _ hB (VTy_conv _ _ _ _ hAB hD))|split]].
+  - cbn [esk]; now rewrite eAB, eCD.
+  - intros σ ξ σ' ξ' HE; unfold RT; cbn [ev esk]; unfold dty.
+    rewrite <- eAB, <- eCD, !as_self.
+    apply PiR_SE; [exact (VTyEq_se _ _ _ _ _ _ _ hAB HE)|].
+    apply (fam_se _ _ _ _ _ _ _ _ _ V HE (VTy_TyV _ _ hA) eAB); intros; now apply (VTyEq_se _ _ _ _ _ _ _ hCD).
+Qed.
+
+Lemma VTyEq_Sig Γ g A B C D : VTyEq Γ A B -> VTyEq (Γ,, A) C D -> VTyEq Γ (tSig g A C) (tSig g B D).
+Proof.
+  intros hAB hCD; pose proof hAB as (hA&hB&eAB&_); pose proof hCD as (hC&hD&eCD&_).
+  pose proof (VTy_ctx _ _ hA) as V.
+  split; [exact (VTy_Sig _ _ _ _ hA hC)|split; [exact (VTy_Sig _ _ _ _ hB (VTy_conv _ _ _ _ hAB hD))|split]].
+  - cbn [esk]; now rewrite eAB, eCD.
+  - intros σ ξ σ' ξ' HE; unfold RT; cbn [ev esk]; unfold dty.
+    rewrite <- eAB, <- eCD, !as_self.
+    apply SigR_SE; [exact (VTyEq_se _ _ _ _ _ _ _ hAB HE)|].
+    apply (fam_se _ _ _ _ _ _ _ _ _ V HE (VTy_TyV _ _ hA) eAB); intros; now apply (VTyEq_se _ _ _ _ _ _ _ hCD).
+Qed.
+
+Lemma VTyEq_SigW Γ g A B C D : VTyEq Γ A B -> VTyEq (Γ,, A) C D -> VTyEq Γ (tSigW g A C) (tSigW g B D).
+Proof.
+  intros hAB hCD; pose proof hAB as (hA&hB&eAB&_); pose proof hCD as (hC&hD&eCD&_).
+  pose proof (VTy_ctx _ _ hA) as V.
+  split; [exact (VTy_SigW _ _ _ _ hA hC)|split; [exact (VTy_SigW _ _ _ _ hB (VTy_conv _ _ _ _ hAB hD))|split]].
+  - cbn [esk]; now rewrite eAB, eCD.
+  - intros σ ξ σ' ξ' HE; unfold RT; cbn [ev esk]; unfold dty.
+    rewrite <- eAB, <- eCD, !as_self.
+    apply SigWR_SE; [exact (VTyEq_se _ _ _ _ _ _ _ hAB HE)|].
+    apply (fam_se _ _ _ _ _ _ _ _ _ V HE (VTy_TyV _ _ hA) eAB); intros; now apply (VTyEq_se _ _ _ _ _ _ _ hCD).
+Qed.
+
+Lemma VTyEq_List Γ A B : VTyEq Γ A B -> VTyEq Γ (tList A) (tList B).
+Proof.
+  intros hAB; pose proof hAB as (hA&hB&e&_).
+  split; [now apply VTy_List|split; [now apply VTy_List|split; [cbn [esk]; now rewrite e|]]].
+  intros σ ξ σ' ξ' HE; unfold RT; cbn [ev esk]; unfold dty; rewrite <- e, !as_self.
+  apply ListRel_SE; exact (VTyEq_se _ _ _ _ _ _ _ hAB HE).
+Qed.
+
+Lemma TyV_Id Γ A x y : VCtx Γ -> TyV Γ A -> TmR Γ A x x -> TmR Γ A y y -> TyV Γ (tId A x y).
+Proof.
+  intros V VA hx hy σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg'].
+  unfold TyR; rewrite !RT_Id.
+  pose proof (TyV_per _ _ _ _ _ _ V VA HE) as P; pose proof (TyV_per_r _ _ _ _ _ _ V VA HE) as P'.
+  split; [apply IdR_PER; [exact P|apply SE_as_self, ev_proper, hg|apply SE_as_self, ev_proper, hg]|].
+  split; [apply IdR_PER; [exact P'|apply SE_as_self, ev_proper, hg'|apply SE_as_self, ev_proper, hg']|].
+  apply IdR_SE2; [exact P|exact (TyV_se _ _ _ _ _ _ VA HE)|..|exact (hx _ _ _ _ HE)|exact (hy _ _ _ _ HE)];
+    apply SE_as_self, ev_proper; assumption.
+Qed.
+
+Lemma VTy_Id Γ A x y : VTy Γ A -> TmR Γ A x x -> TmR Γ A y y -> VTy Γ (tId A x y).
+Proof.
+  intros hA hx hy; apply VTy_intro; [exact (VTy_ctx _ _ hA)| |exact I].
+  apply TyV_Id; [exact (VTy_ctx _ _ hA)|exact (VTy_TyV _ _ hA)|exact hx|exact hy].
+Qed.
+
+Lemma VTyEq_Id Γ A A' x x' y y' : VTyEq Γ A A' -> TmR Γ A x x' -> TmR Γ A y y' ->
+  VTyEq Γ (tId A x y) (tId A' x' y').
+Proof.
+  intros hAA hx hy; pose proof hAA as (hA&hA'&e&_).
+  pose proof (VTy_ctx _ _ hA) as V; pose proof (VTy_TyV _ _ hA) as VA.
+  split; [apply VTy_Id; [exact hA|exact (TmR_refl_l _ _ _ _ V VA hx)|exact (TmR_refl_l _ _ _ _ V VA hy)]|].
+  split; [apply VTy_Id; [exact hA'|exact (TmR_conv _ _ _ _ _ hAA (TmR_refl_r _ _ _ _ V VA hx))|
+    exact (TmR_conv _ _ _ _ _ hAA (TmR_refl_r _ _ _ _ V VA hy))]|].
+  split; [reflexivity|].
+  intros σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg'].
+  unfold RT; cbn [ev esk]; unfold dty; rewrite <- e, !as_self.
+  apply IdR_SE2; [exact (TyV_per _ _ _ _ _ _ V VA HE)|exact (VTyEq_se _ _ _ _ _ _ _ hAA HE)|..
+    |exact (hx _ _ _ _ HE)|exact (hy _ _ _ _ HE)]; apply SE_as_self, ev_proper; assumption.
+Qed.
+
+Lemma TmR_Prop Γ P P' σ ξ σ' ξ' : TmR Γ tProp P P' -> ER Γ σ ξ σ' ξ' ->
+  Stable (as_ kP (ev P σ ξ)) /\ Stable (as_ kP (ev P' σ' ξ')) /\ (as_ kP (ev P σ ξ) <-> as_ kP (ev P' σ' ξ')).
+Proof. intros H HE; exact (proj1 (RD_Prop _ _ _ _ _ _) (H _ _ _ _ HE)). Qed.
+
+Lemma VTyEq_Prf Γ P P' : VCtx Γ -> TmR Γ tProp P P' -> VTyEq Γ (tPrf P) (tPrf P').
+Proof.
+  intros V H; pose proof (TmR_refl_l _ _ _ _ V (TyV_Prop Γ) H) as Hl.
+  pose proof (TmR_refl_r _ _ _ _ V (TyV_Prop Γ) H) as Hr.
+  split; [apply VTy_intro; [exact V| |exact I]|split; [apply VTy_intro; [exact V| |exact I]|split; [reflexivity|]]].
+  - apply TyV_Prf; intros σ ξ σ' ξ' HE; exact (proj2 (proj2 (TmR_Prop _ _ _ _ _ _ _ Hl HE))).
+  - apply TyV_Prf; intros σ ξ σ' ξ' HE; exact (proj2 (proj2 (TmR_Prop _ _ _ _ _ _ _ Hr HE))).
+  - intros σ ξ σ' ξ' HE; refine (proj2 (proj2 (TyEq_Prf Γ P P' _ _ _ _ _ HE))).
+    intros σ0 ξ0 σ0' ξ0' HE0; exact (proj2 (proj2 (TmR_Prop _ _ _ _ _ _ _ H HE0))).
+Qed.
+
+(** ** Substitution of related terms *)
+
+Lemma TmR_subst Γ Δ τ X t u : SubV Γ τ Δ -> TmR Δ X t u ->
+  TmR Γ (subst_term τ X) (subst_term τ t) (subst_term τ u).
+Proof.
+  intros hτ H σ ξ σ' ξ' HE; destruct hτ as (hk&_&Hτ); destruct (ER_good _ _ _ _ _ HE) as [hg hg'].
+  pose proof (H _ _ _ _ (Hτ _ _ _ _ HE)) as r.
+  rewrite esk_subst by exact hk.
+  rewrite (subst_subst_ext t τ σ (fun x => (τ x)[σ])) by (intros; reflexivity).
+  rewrite (subst_subst_ext u τ σ' (fun x => (τ x)[σ'])) by (intros; reflexivity).
+  eapply RD_tr_inv; [apply RT_subst; assumption|apply ev_subst; assumption|apply ev_subst; assumption|exact r].
+Qed.
+
+Lemma ev_inst1 t a σ ξ : esk a = kN -> GoodEnv ξ -> DE (ev t[a..] σ ξ) (ev t (a[σ] .: σ) (ev a σ ξ .: ξ)).
+Proof.
+  intros ea hg; eapply DE_trans; [apply (ev_subst t (a..)); [now apply sk_free_scons, sk_free_ids|exact hg]|].
+  apply ev_ext; intros [|x]; cbn; [reflexivity|reflexivity|now apply ev_proper|apply hg].
+Qed.
+
+Lemma RT_inst1 k B a σ ξ : esk a = kN -> GoodEnv ξ -> SE (kT k) (RT k B[a..] σ ξ) (RT k B (a[σ] .: σ) (ev a σ ξ .: ξ)).
+Proof. intros ea hg; apply DE_as, ev_inst1; assumption. Qed.
+
+Lemma ev_inst2 t a b σ ξ : esk a = kN -> esk b = kN -> GoodEnv ξ ->
+  DE (ev t[b .: a..] σ ξ) (ev t (b[σ] .: (a[σ] .: σ)) (ev b σ ξ .: (ev a σ ξ .: ξ))).
+Proof.
+  intros ea eb hg; eapply DE_trans;
+    [apply (ev_subst t (b .: a..)); [now apply sk_free_scons, sk_free_scons, sk_free_ids|exact hg]|].
+  apply ev_ext; intros [|[|x]]; cbn; try reflexivity; try (now apply ev_proper); apply hg.
+Qed.
+
+Lemma RT_inst2 k B a b σ ξ : esk a = kN -> esk b = kN -> GoodEnv ξ ->
+  SE (kT k) (RT k B[b .: a..] σ ξ) (RT k B (b[σ] .: (a[σ] .: σ)) (ev b σ ξ .: (ev a σ ξ .: ξ))).
+Proof. intros ea eb hg; apply DE_as, ev_inst2; assumption. Qed.
+
+Lemma inst1_subst t a σ : t[a..][σ] = t[a[σ] .: σ].
+Proof. now asimpl. Qed.
+
+Lemma up_inst t a σ : t[up_term_term σ][a..] = t[a .: σ].
+Proof. now asimpl. Qed.
+
+(** ** Variables *)
+
+Lemma TmR_var Γ n d : in_ctx Γ n d -> TmR Γ d (tRel n) (tRel n).
+Proof. intros i σ ξ σ' ξ' HE; exact (ER_var _ _ _ i _ _ _ _ HE). Qed.
+
+(** ** Dependent functions *)
+
+Lemma dapp_dlam ka kb F t x : (forall t y y', SE ka y y' -> SE kb (F t y) (F t y')) -> DE x x ->
+  DE (dapp (dlam ka kb F) t x) (existT Sem kb (F t (as_ ka x))).
+Proof.
+  intros HF hx; unfold dlam; destruct (isN kb) eqn:e.
+  - apply isN_true in e; subst kb; cbn; apply DE_existT; exact I.
+  - cbn [dapp]; apply DE_existT, HF, SE_as_self, hx.
+Qed.
+
+Lemma lam_sk g A t σ ξ kb : projT1 (ev t (tRel 0 .: σ) (existT Sem (esk A) (dflt (esk A)) .: ξ)) = kb ->
+  projT1 (ev (tLambda g A t) σ ξ) = mkA (esk A) kb.
+Proof. intros e; cbn [ev]; cbv zeta; rewrite e; apply dlam_sk. Qed.
+
+Lemma lam_info g A t σ ξ a da kb : GoodEnv ξ -> DE da da -> projT1 da = esk A ->
+  projT1 (ev t (tRel 0 .: σ) (existT Sem (esk A) (dflt (esk A)) .: ξ)) = kb ->
+  projT1 (ev t (a .: σ) (da .: ξ)) = kb ->
+  DE (dapp (ev (tLambda g A t) σ ξ) a da) (ev t (a .: σ) (da .: ξ)).
+Proof.
+  intros hg hd e e0 e1; cbn [ev]; cbv zeta; rewrite e0.
+  eapply DE_trans; [apply dapp_dlam; [|exact hd]|].
+  - intros t0 y y' hy; apply DE_as, ev_ext; [reflexivity|intros [|x]; [now apply DE_existT|apply hg]].
+  - cbv beta; rewrite <- (D_eta _ da e); apply DE_sym, DE_eta; [exact e1|apply ev_proper, good_scons; assumption].
+Qed.
+
+Lemma rd_beta g g' A t a σ : rd (tApp g (tLambda g' A t)[σ] a) t[a .: σ].
+Proof. eapply rd_step; [exact (@BRed g g' A[σ] a t[up_term_term σ])|rewrite up_inst; apply rd_refl]. Qed.
+
+Lemma sk_at Γ A t σ ξ : SkTm Γ A t -> GoodEnv ξ -> SkEnv Γ ξ -> projT1 (ev t σ ξ) = esk A.
+Proof. intros [_ h] hg hs; now apply h. Qed.
+
+Lemma TmR_lam Γ g A A' A'' B t u :
+  VCtx Γ -> TyV (Γ,, A) B -> esk A' = esk A -> esk A'' = esk A ->
+  SkTm (Γ,, A) B t -> SkTm (Γ,, A) B u ->
+  TmR (Γ,, A) B t u -> TmR Γ (tProd g A B) (tLambda g A' t) (tLambda g A'' u).
+Proof.
+  intros V VB eA' eA'' ht hu H σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  assert (k0 : forall σ0 ξ0 (A0 w : term), esk A0 = esk A -> GoodEnv ξ0 -> SkEnv Γ ξ0 -> SkTm (Γ,, A) B w ->
+    projT1 (ev w (tRel 0 .: σ0) (existT Sem (esk A0) (dflt (esk A0)) .: ξ0)) = esk B).
+  { intros σ0 ξ0 A0 w e0 g0 s0 hw; apply (sk_at _ _ _ _ _ hw); [apply good_dflt, g0|apply sk_scons; [exact s0|exact e0]]. }
+  apply RD_Pi.
+  { rewrite (lam_sk _ _ _ _ _ (esk B)); [now rewrite eA'|exact (k0 _ _ _ _ eA' hg sk ht)]. }
+  { rewrite (lam_sk _ _ _ _ _ (esk B)); [now rewrite eA''|exact (k0 _ _ _ _ eA'' hg' sk' hu)]. }
+  intros a da a' da' hd hd' ea ea' r.
+  pose proof (ER_cons _ _ _ _ _ _ _ _ _ _ HE hd hd' ea ea' r) as HE'.
+  destruct (ER_good _ _ _ _ _ HE') as [hg2 hg2']; destruct (ER_sk _ _ _ _ _ HE') as [sk2 sk2'].
+  pose proof (proj1 (VB _ _ _ _ HE')) as PB.
+  assert (it : DE (dapp (ev (tLambda g A' t) σ ξ) a da) (ev t (a .: σ) (da .: ξ))).
+  { apply lam_info with (kb := esk B); [exact hg|exact hd|congruence|exact (k0 _ _ _ _ eA' hg sk ht)|].
+    exact (sk_at _ _ _ _ _ ht hg2 sk2). }
+  assert (iu : DE (dapp (ev (tLambda g A'' u) σ' ξ') a' da') (ev u (a' .: σ') (da' .: ξ'))).
+  { apply lam_info with (kb := esk B); [exact hg'|exact hd'|congruence|exact (k0 _ _ _ _ eA'' hg' sk' hu)|].
+    exact (sk_at _ _ _ _ _ hu hg2' sk2'). }
+  pose proof (H _ _ _ _ HE') as r0.
+  refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PB _ _ (rd_beta _ _ _ _ _ _) (DE_sym _ _ it) _);
+    [apply ev_proper, hg2|exact (DE_trans _ _ _ iu (DE_sym _ _ iu))|].
+  refine (RD_exp_r _ _ _ _ _ _ _ _ _ _ PB _ _ (rd_beta _ _ _ _ _ _) (DE_sym _ _ iu) r0);
+    apply ev_proper; assumption.
+Qed.
+
+Lemma TmR_app Γ g A B f f' a a' : SkTm Γ (tProd g A B) f -> SkTm Γ (tProd g A B) f' ->
+  SkTm Γ A a -> SkTm Γ A a' ->
+  TmR Γ (tProd g A B) f f' -> TmR Γ A a a' -> TmR Γ B[a..] (tApp g f a) (tApp g f' a').
+Proof.
+  intros hf hf' ha ha' Hf Ha σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (proj1 (RD_Pi _ _ _ _ _ _ _ _ _ (sk_at _ _ _ _ _ hf hg sk) (sk_at _ _ _ _ _ hf' hg' sk'))
+    (Hf _ _ _ _ HE)) as h.
+  specialize (h _ _ _ _ (ev_proper _ _ _ hg) (ev_proper _ _ _ hg') (sk_at _ _ _ _ _ ha hg sk)
+    (sk_at _ _ _ _ _ ha' hg' sk') (Ha _ _ _ _ HE)).
+  rewrite (esk_subst' B (a..)) by (apply sk_free_scons; [exact (proj1 ha)|exact sk_free_ids]).
+  eapply RD_tr_inv; [apply RT_inst1; [exact (proj1 ha)|exact hg]|exact (ev_proper _ _ _ hg)|
+    exact (ev_proper _ _ _ hg')|exact h].
+Qed.
+
+Lemma TmR_beta Γ g g' A B t a : VCtx Γ -> TyV Γ B[a..] -> SkTm (Γ,, A) B t -> SkTm Γ A a ->
+  SubV Γ (a..) (Γ,, A) -> TmR (Γ,, A) B t t ->
+  TmR Γ B[a..] (tApp g (tLambda g' A t) a) t[a..].
+Proof.
+  intros V VB ht ha hτ H.
+  pose proof (TmR_subst _ _ _ _ _ _ hτ H) as H'; change (TmR Γ B[a..] t[a..] t[a..]) in H'.
+  intros σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (H' _ _ _ _ HE) as r.
+  refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ (TyV_per _ _ _ _ _ _ V VB HE) _ _ _ _ r);
+    [apply ev_proper, hg|apply ev_proper, hg'| |].
+  - rewrite inst1_subst; apply rd_beta.
+  - eapply DE_trans; [apply ev_inst1; [exact (proj1 ha)|exact hg]|].
+    apply DE_sym; change (ev (tApp g (tLambda g' A t) a) σ ξ) with (dapp (ev (tLambda g' A t) σ ξ) a[σ] (ev a σ ξ)).
+    apply lam_info with (kb := esk B); [exact hg|exact (ev_proper _ _ _ hg)|exact (sk_at _ _ _ _ _ ha hg sk)| |].
+    + apply (sk_at _ _ _ _ _ ht); [apply good_dflt, hg|apply sk_scons; [exact sk|reflexivity]].
+    + apply (sk_at _ _ _ _ _ ht); [apply good_scons; [exact hg|exact (ev_proper _ _ _ hg)]|].
+      apply sk_scons; [exact sk|exact (sk_at _ _ _ _ _ ha hg sk)].
+Qed.
+
+Lemma TmR_eta Γ g A B f : TyV (Γ,, A) B -> SkTm Γ (tProd g A B) f ->
+  TmR Γ (tProd g A B) f f -> TmR Γ (tProd g A B) (tLambda g A (eta_expand g f)) f.
+Proof.
+  intros VB hf H σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  assert (sb : forall a0 d0, DE d0 d0 -> projT1 (ev (eta_expand g f) (a0 .: σ) (d0 .: ξ)) = esk B).
+  { intros a0 d0 h0; cbn [ev]; apply (dapp_sk' _ _ _ (esk A)).
+    rewrite (ev_sk_ren1 _ _ _ _ _ hg); exact (sk_at _ _ _ _ _ hf hg sk). }
+  assert (eb : forall a0 d0, DE d0 d0 -> DE (ev (eta_expand g f) (a0 .: σ) (d0 .: ξ)) (dapp (ev f σ ξ) a0 d0)).
+  { intros a0 d0 h0; cbn [ev]; apply dapp_DE; [|exact h0].
+    eapply DE_trans; [apply (ev_ren f ↑ (a0 .: σ) (d0 .: ξ)), good_scons; assumption|].
+    apply ev_ext; intros x; [reflexivity|apply hg]. }
+  apply RD_Pi; [rewrite (lam_sk _ _ _ _ _ (esk B)); [reflexivity|apply sb; apply DE_existT, dflt_SE]|
+    exact (sk_at _ _ _ _ _ hf hg' sk')|].
+  intros a da a' da' hd hd' ea ea' r.
+  pose proof (ER_cons _ _ _ _ _ _ _ _ _ _ HE hd hd' ea ea' r) as HE'.
+  pose proof (proj1 (RD_Pi _ _ _ _ _ _ _ _ _ (sk_at _ _ _ _ _ hf hg sk) (sk_at _ _ _ _ _ hf hg' sk'))
+    (H _ _ _ _ HE)) as h.
+  specialize (h a da a' da' hd hd' ea ea' r).
+  refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ (proj1 (VB _ _ _ _ HE')) _ _ _ _ h).
+  - apply dapp_DE; [apply ev_proper, hg|exact hd].
+  - apply dapp_DE; [apply ev_proper, hg'|exact hd'].
+  - assert (e : (eta_expand g f)[a .: σ] = tApp g f[σ] a) by (now asimpl).
+    pose proof (rd_beta g g A (eta_expand g f) a σ) as hr; rewrite e in hr; exact hr.
+  - apply DE_sym; eapply DE_trans; [|apply eb, hd].
+    apply lam_info with (kb := esk B); [exact hg|exact hd|exact ea| |apply sb, hd].
+    apply sb, DE_existT, dflt_SE.
+Qed.

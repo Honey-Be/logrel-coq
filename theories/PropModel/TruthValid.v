@@ -558,3 +558,167 @@ Proof.
   intros VA σ ξ σ' ξ' HE; unfold TyR; rewrite !RT_List; destruct (VA _ _ _ _ HE) as (p&p'&q).
   split; [apply ListRel_PER, p|split; [apply ListRel_PER, p'|apply ListRel_SE, q]].
 Qed.
+
+(** ** Basic facts on the judgments *)
+
+Lemma VTy_ctx Γ A : VTy Γ A -> VCtx Γ.
+Proof. intros H; apply H. Qed.
+
+Lemma VTy_TyV Γ A : VTy Γ A -> TyV Γ A.
+Proof. intros H; apply DTy_TyV, H. Qed.
+
+Lemma VTy_deep Γ A : VTy Γ A -> DeepPart Γ A.
+Proof. intros H; apply DTy_deep, H. Qed.
+
+Lemma VTy_intro Γ A : VCtx Γ -> TyV Γ A -> DeepPart Γ A -> VTy Γ A.
+Proof. intros V h h'; split; [exact V|apply DTy_unfold; now split]. Qed.
+
+Lemma VCtx_cons Γ A : VTy Γ A -> VCtx (Γ,, A).
+Proof. intros H; exact H. Qed.
+
+Lemma VCtx_tail Γ A : VCtx (Γ,, A) -> VCtx Γ.
+Proof. intros H; apply H. Qed.
+
+Lemma VCtx_head Γ A : VCtx (Γ,, A) -> VTy Γ A.
+Proof. intros H; exact H. Qed.
+
+Lemma TyV_se Γ A σ ξ σ' ξ' : TyV Γ A -> ER Γ σ ξ σ' ξ' -> SE (kT (esk A)) (RT (esk A) A σ ξ) (RT (esk A) A σ' ξ').
+Proof. intros V HE; exact (proj2 (proj2 (V _ _ _ _ HE))). Qed.
+
+Lemma TyV_per Γ A σ ξ σ' ξ' : VCtx Γ -> TyV Γ A -> ER Γ σ ξ σ' ξ' -> PERok (RT (esk A) A σ ξ).
+Proof. intros _ V HE; exact (proj1 (V _ _ _ _ HE)). Qed.
+
+Lemma TyV_per_r Γ A σ ξ σ' ξ' : VCtx Γ -> TyV Γ A -> ER Γ σ ξ σ' ξ' -> PERok (RT (esk A) A σ' ξ').
+Proof. intros _ V HE; exact (proj1 (proj2 (V _ _ _ _ HE))). Qed.
+
+Lemma VTyEq_se Γ A B σ ξ σ' ξ' : VTyEq Γ A B -> ER Γ σ ξ σ' ξ' ->
+  SE (kT (esk A)) (RT (esk A) A σ ξ) (RT (esk A) B σ' ξ').
+Proof. intros (_&_&_&H) HE; exact (H _ _ _ _ HE). Qed.
+
+Lemma VTyEq_refl Γ A : VTy Γ A -> VTyEq Γ A A.
+Proof.
+  intros H; split; [exact H|split; [exact H|split; [reflexivity|]]].
+  intros σ ξ σ' ξ' HE; exact (TyV_se _ _ _ _ _ _ (VTy_TyV _ _ H) HE).
+Qed.
+
+Lemma VTyEq_sym Γ A B : VTyEq Γ A B -> VTyEq Γ B A.
+Proof.
+  intros (hA&hB&e&H); split; [exact hB|split; [exact hA|split; [now symmetry|]]].
+  intros σ ξ σ' ξ' HE; rewrite <- e; apply SE_sym, H.
+  exact (ER_sym _ _ _ _ _ (VTy_ctx _ _ hA) HE).
+Qed.
+
+Lemma VTyEq_trans Γ A B C : VTyEq Γ A B -> VTyEq Γ B C -> VTyEq Γ A C.
+Proof.
+  intros (hA&hB&e&H) (_&hC&e'&H'); split; [exact hA|split; [exact hC|split; [congruence|]]].
+  intros σ ξ σ' ξ' HE; eapply SE_trans; [exact (H _ _ _ _ HE)|].
+  rewrite e; apply H'; exact (ER_refl_r _ _ _ _ _ (VTy_ctx _ _ hA) HE).
+Qed.
+
+Lemma ER_conv' Γ A A' : VTyEq Γ A A' -> forall σ ξ σ' ξ', ER (Γ,, A') σ ξ σ' ξ' -> ER (Γ,, A) σ ξ σ' ξ'.
+Proof.
+  intros (hA&_&e&H); apply ER_conv; [exact (VTy_ctx _ _ hA)|exact e|exact H].
+Qed.
+
+Lemma DTy_conv Γ A A' X : VTyEq Γ A A' -> DTy (Γ,, A) X -> DTy (Γ,, A') X.
+Proof. intros H; apply DTy_mono, ER_conv', H. Qed.
+
+Lemma VTy_conv Γ A A' X : VTyEq Γ A A' -> VTy (Γ,, A) X -> VTy (Γ,, A') X.
+Proof.
+  intros H [_ h]; split; [split; [exact (VTy_ctx _ _ (proj1 H))|exact (proj2 (proj1 (proj2 H)))]|].
+  exact (DTy_conv _ _ _ _ H h).
+Qed.
+
+(** ** Related terms *)
+
+Lemma TmR_sym Γ A t u : VCtx Γ -> TyV Γ A -> TmR Γ A t u -> TmR Γ A u t.
+Proof.
+  intros V VA H σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg'].
+  pose proof (ER_sym _ _ _ _ _ V HE) as HE'.
+  pose proof (H _ _ _ _ HE') as r.
+  apply (RD_sym (TyV_per _ _ _ _ _ _ V VA HE')) in r; [|now apply ev_proper|now apply ev_proper].
+  eapply RD_tr; [exact (TyV_se _ _ _ _ _ _ VA HE')|now apply ev_proper|now apply ev_proper|exact r].
+Qed.
+
+Lemma TmR_trans Γ A t u v : VCtx Γ -> TyV Γ A -> TmR Γ A t u -> TmR Γ A u v -> TmR Γ A t v.
+Proof.
+  intros V VA H H' σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg'].
+  pose proof (ER_refl_r _ _ _ _ _ V HE) as HR.
+  pose proof (H _ _ _ _ HE) as r; pose proof (H' _ _ _ _ HR) as r'.
+  eapply (RD_tr_inv _ _ _ _ _ _ _ _ _ _ _ _ _ (TyV_se _ _ _ _ _ _ VA HE)) in r';
+    [|now apply ev_proper|now apply ev_proper].
+  refine (RD_trans (TyV_per _ _ _ _ _ _ V VA HE) _ _ _ _ _ _ _ _ _ r r'); apply ev_proper; assumption.
+Qed.
+
+Lemma TmR_refl_l Γ A t u : VCtx Γ -> TyV Γ A -> TmR Γ A t u -> TmR Γ A t t.
+Proof. intros V VA H; eapply TmR_trans; [exact V|exact VA|exact H|now apply TmR_sym]. Qed.
+
+Lemma TmR_refl_r Γ A t u : VCtx Γ -> TyV Γ A -> TmR Γ A t u -> TmR Γ A u u.
+Proof. intros V VA H; eapply TmR_trans; [exact V|exact VA|now apply TmR_sym|exact H]. Qed.
+
+Lemma TmR_conv Γ A B t u : VTyEq Γ A B -> TmR Γ A t u -> TmR Γ B t u.
+Proof.
+  intros HAB H σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg'].
+  destruct HAB as (hA&hB&e&HS); rewrite <- e.
+  eapply RD_tr; [apply HS, (ER_refl_l _ _ _ _ _ (VTy_ctx _ _ hA) HE)|now apply ev_proper|now apply ev_proper|].
+  exact (H _ _ _ _ HE).
+Qed.
+
+Lemma VTmEq_sym Γ A t u : VTmEq Γ A t u -> VTmEq Γ A u t.
+Proof.
+  intros (hA&dt&du&H); split; [exact hA|split; [exact du|split; [exact dt|]]].
+  exact (TmR_sym _ _ _ _ (VTy_ctx _ _ hA) (VTy_TyV _ _ hA) H).
+Qed.
+
+Lemma VTmEq_trans Γ A t u v : VTmEq Γ A t u -> VTmEq Γ A u v -> VTmEq Γ A t v.
+Proof.
+  intros (hA&dt&_&H) (_&_&dv&H'); split; [exact hA|split; [exact dt|split; [exact dv|]]].
+  exact (TmR_trans _ _ _ _ _ (VTy_ctx _ _ hA) (VTy_TyV _ _ hA) H H').
+Qed.
+
+Lemma VTmEq_conv Γ A B t u : VTmEq Γ A t u -> VTyEq Γ A B -> VTmEq Γ B t u.
+Proof.
+  intros (hA&dt&du&H) HAB; split; [exact (proj1 (proj2 HAB))|split; [exact dt|split; [exact du|]]].
+  exact (TmR_conv _ _ _ _ _ HAB H).
+Qed.
+
+Lemma VTmEq_refl_l Γ A t u : VTmEq Γ A t u -> VTmEq Γ A t t.
+Proof. intros H; eapply VTmEq_trans; [exact H|now apply VTmEq_sym]. Qed.
+
+Lemma VTmEq_refl_r Γ A t u : VTmEq Γ A t u -> VTmEq Γ A u u.
+Proof. intros H; eapply VTmEq_trans; [now apply VTmEq_sym|exact H]. Qed.
+
+(** ** Codes *)
+
+Lemma TmR_U Γ A B σ ξ σ' ξ' : TmR Γ U A B -> ER Γ σ ξ σ' ξ' -> TyRR (RT kN A σ ξ) (RT kN B σ' ξ').
+Proof. intros H HE; pose proof (H _ _ _ _ HE) as r; unfold RD in r; rewrite RT_U in r; exact r. Qed.
+
+Lemma U_TmR Γ A B : (forall σ ξ σ' ξ', ER Γ σ ξ σ' ξ' -> TyRR (RT kN A σ ξ) (RT kN B σ' ξ')) -> TmR Γ U A B.
+Proof. intros H σ ξ σ' ξ' HE; unfold RD; rewrite RT_U; exact (H _ _ _ _ HE). Qed.
+
+Lemma univ_ty Γ A B : VTmEq Γ U A B -> esk A = kN -> esk B = kN -> VTyEq Γ A B.
+Proof.
+  intros (hU&dA&dB&H) eA eB; pose proof (VTy_ctx _ _ hU) as V.
+  assert (VA : TyV Γ A).
+  { intros σ ξ σ' ξ' HE; unfold TyR; rewrite eA.
+    destruct (TmR_U _ _ _ _ _ _ _ H HE) as (p&_&s).
+    destruct (TmR_U _ _ _ _ _ _ _ H (ER_refl_r _ _ _ _ _ V HE)) as (p'&_&s').
+    split; [exact p|split; [exact p'|]]; eapply SE_trans; [exact s|apply SE_sym, s']. }
+  assert (VB : TyV Γ B).
+  { intros σ ξ σ' ξ' HE; unfold TyR; rewrite eB.
+    destruct (TmR_U _ _ _ _ _ _ _ H (ER_refl_l _ _ _ _ _ V HE)) as (_&p&s).
+    destruct (TmR_U _ _ _ _ _ _ _ H HE) as (_&p'&s').
+    split; [exact p|split; [exact p'|]]; eapply SE_trans; [apply SE_sym, s|exact s']. }
+  split; [now apply VTy_intro|split; [now apply VTy_intro|split; [congruence|]]].
+  intros σ ξ σ' ξ' HE; rewrite eA; exact (proj2 (proj2 (TmR_U _ _ _ _ _ _ _ H HE))).
+Qed.
+
+Lemma ty_univ Γ A B : VTyEq Γ A B -> esk A = kN -> esk B = kN -> VTmEq Γ U A B.
+Proof.
+  intros (hA&hB&e&H) eA eB; pose proof (VTy_ctx _ _ hA) as V.
+  split; [apply VTy_intro; [exact V|apply TyV_U|exact I]|split; [exact (VTy_deep _ _ hA)|split; [exact (VTy_deep _ _ hB)|]]].
+  apply U_TmR; intros σ ξ σ' ξ' HE.
+  pose proof (VTy_TyV _ _ hA _ _ _ _ HE) as (p&_&_); pose proof (VTy_TyV _ _ hB _ _ _ _ HE) as (_&p'&_).
+  unfold TyR in *; rewrite eA in p, H; rewrite eB in p'.
+  split; [exact p|split; [exact p'|exact (H _ _ _ _ HE)]].
+Qed.
