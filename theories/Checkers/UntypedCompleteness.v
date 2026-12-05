@@ -374,6 +374,53 @@ Proof.
       patch_rec_ret ; econstructor ; [now eapply IH|..] ; cbn.
       now econstructor.
 
+  (** Stage J: propositions and proofs. *)
+  - split.
+    + intros.
+      unfold graph.
+      simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+      econstructor.
+    + intros * [(?&[]&?)%termGen' _].
+
+  - intros * ? [_ IHP].
+    split.
+    + intros ? [?%prf_ty_inv ?%prf_ty_inv].
+      unfold graph.
+      simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+      patch_rec_ret ; econstructor ; [now eapply IHP|..].
+      now constructor.
+    + intros * [(?&[? ?]&?)%termGen' (?&[? ?]&?)%termGen'].
+      unfold graph.
+      simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+      patch_rec_ret ; econstructor ; [now eapply IHP|..].
+      now constructor.
+
+  - intros * ? [IHA_ty _] ? [_ IHB_tm].
+    split_tm.
+    intros * [(?&[->]& _)%termGen' (?&[->]& _)%termGen'].
+    unfold graph.
+    simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+    assert ([Γ |-[ de ] tPall A B : tProp] × [Γ |-[ de ] tPall A' B' : tProp]) as
+      [[Hpre0 []]%termPallCongAlg_prem0%dup]%dup.
+    {
+      split ; now eapply wfTermPall.
+    }
+    econstructor ; [now eapply IHA_ty|..] ; cbn.
+    eapply implem_uconv_graph, uconv_sound_decl in IHA_ty as [Hpost0 _]; tea.
+    eapply termPallCongAlg_prem1 in Hpost0 ; eauto.
+    patch_rec_ret ; econstructor ; [now eapply IHB_tm|..].
+    now constructor.
+
+  - intros * ht hu.
+    split.
+    + intros * [Hz%type_isType _].
+      2: now eapply isPrfHead_whnf.
+      destruct ht ; inversion Hz ; inv_whne.
+    + intros.
+      unfold graph.
+      destruct ht, hu ; simp _uconv uconv_tm_red build_nf_view2 ; cbn.
+      all: econstructor.
+
   - intros.
     unfold graph.
     simp _uconv uconv_ne ; cbn ; rewrite ?grade_eqb_refl ; cbn.
@@ -477,6 +524,13 @@ Proof.
     eapply implem_uconv_graph, uconv_sound_decl in IHhn as [_ Hpos2] ; tea.
     eapply neuListElimCong_prem3 in Hpos2 as [Hpre3 []]%dup ; eauto.
     patch_rec_ret ; econstructor ; [now eapply IHhc|..] ; cbn.
+    now constructor.
+
+  - intros * ? [IHA _] ? [Hconcl]%dup.
+    unfold graph.
+    simp _uconv uconv_ne ; cbn.
+    eapply neuPAbsurdCongAlg_prem0 in Hconcl.
+    patch_rec_ret ; econstructor ; [now eapply IHA|..].
     now constructor.
 
 Qed.

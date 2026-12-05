@@ -115,6 +115,17 @@ Proof.
     econstructor.
     1: now exact (IHM tt).
     now constructor.
+  (** Stage J: the sort of propositions and proof types. *)
+  - intros.
+    unfold graph.
+    simp _conv conv_ty_red ; cbn.
+    econstructor.
+  - intros * ? [IHP] **.
+    unfold graph.
+    simp _conv conv_ty_red ; cbn.
+    patch_rec_ret; econstructor.
+    1: exact IHP.
+    now econstructor.
   - intros **.
     unfold graph.
     simp _conv conv_ne ; rewrite ?grade_eqb_refl ; cbn.
@@ -197,6 +208,12 @@ Proof.
     1: exact IHhn.
     econstructor.
     1: exact IHhc.
+    now econstructor.
+  - intros * ? [IHA] **.
+    unfold graph.
+    simp _conv conv_ne ; cbn.
+    econstructor.
+    1: exact (IHA tt).
     now econstructor.
   - intros * ? [IHm ?] **.
     unfold graph.
@@ -321,6 +338,25 @@ Proof.
     2-3: now eapply algo_conv_wh in H as [].
     destruct wP ; cbn.
     all: now econstructor ; [exact (IHm tt)|constructor].
+  (** Stage J: proof types, quantifications, and proof irrelevance. *)
+  - intros * ? [IHP] **.
+    unfold graph.
+    simp _conv conv_tm_red ; cbn.
+    patch_rec_ret; econstructor.
+    1: exact IHP.
+    now constructor.
+  - intros * ? [IHA] ? [IHB] **.
+    unfold graph.
+    simp _conv conv_tm_red ; cbn.
+    econstructor.
+    1: exact (IHA tt).
+    cbn; patch_rec_ret; econstructor.
+    1: exact IHB.
+    now constructor.
+  - intros **.
+    unfold graph.
+    simp _conv conv_tm_red ; cbn.
+    now econstructor.
 Qed.
 
 (* Corollary implem_conv_complete `{!ConvImplies de al} Γ A B :
@@ -344,7 +380,7 @@ Section TypingImplies.
 Import AlgorithmicTypingData.
 
 Context `{ta : tag} `{! ConvType ta}.
-Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
+Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de}.
 
 Context (conv : (context × term × term) ⇀ exn errors unit).
 
@@ -366,6 +402,7 @@ all: try solve [case c ; constructor].
 - eapply (ne_view1_dest _ (eIdElim _ _ _ _ _)).
 - eapply (ne_view1_dest _ (eProdRec _ _ _ _)).
 - eapply (ne_view1_dest _ (eListElim _ _ _ _ _ _ _)).
+- eapply ne_view1_pabsurd.
 Defined.
 
 Lemma can_ty_view1_small T (c : ¬ isCanonical T) :
@@ -408,6 +445,9 @@ Proof.
     econstructor.
     1: exact (g tt whnf_tSort).
     now econstructor.
+  (* Stage J: the sort of propositions and proof types *)
+  - repeat match goal with | |- orec_graph (typing conv) _ _ => patch_rec_ret ; econstructor ; try eauto ; cbn end.
+  - repeat match goal with | |- orec_graph (typing conv) _ _ => patch_rec_ret ; econstructor ; try eauto ; cbn end.
   (* Infer *)
   - repeat match goal with | |- orec_graph typing _ _ => econstructor ; try eauto ; cbn end.
     erewrite ctx_access_complete ; tea ; cbn.
@@ -543,6 +583,35 @@ Proof.
     cbn; econstructor.
     1: exact g.
     cbn; econstructor.
+  (* Stage J: proof types, quantifications, proofs and [tPAbsurd] *)
+  - econstructor.
+    1: exact g.
+    now econstructor.
+  - econstructor.
+    1: exact (g0 tt).
+    econstructor.
+    1: exact g.
+    now econstructor.
+  - econstructor.
+    1: exact (g0 tt).
+    econstructor.
+    1: exact (g tt ltac:(constructor)).
+    now econstructor.
+  - econstructor.
+    1: exact (g0 tt ltac:(constructor)).
+    cbn.
+    econstructor.
+    1: eapply wh_red_complete_whnf_tm ; [|eassumption|constructor] ;
+       eapply prf_ty_inv ; boundary.
+    cbn.
+    econstructor.
+    1: exact g.
+    now econstructor.
+  - econstructor.
+    1: exact (g0 tt).
+    econstructor.
+    1: exact g.
+    now econstructor.
   - econstructor.
     1: exact (g v).
     cbn.
