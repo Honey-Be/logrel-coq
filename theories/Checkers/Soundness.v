@@ -153,6 +153,15 @@ End ConversionSound.
 
 Section UntypedConversionSound.
 
+  (** Stage J: the view [prfheads2] only relates canonical proofs. *)
+  Lemma nf_view2_prfheads t u :
+    build_nf_view2 t u = prfheads2 t u -> isPrfHead t × isPrfHead u.
+  Proof.
+    intros H.
+    destruct t, u ; cbn in H ; try discriminate.
+    all: split ; constructor.
+  Qed.
+
   #[universes(polymorphic)]Definition uconv_sound_type
     (x : conv_state × term × term)
     (r : exn errors unit) : Type :=
@@ -188,6 +197,8 @@ Section UntypedConversionSound.
       | H : grade_eqb _ _ = true |- _ => apply grade_eqb_true in H; subst
       | H : (_,_) = (_,_) |- _ => injection H; clear H; intros; subst 
       end).
+    all: try solve [match goal with H : build_nf_view2 _ _ = prfheads2 _ _ |- _ =>
+      eapply nf_view2_prfheads in H as [] ; now eapply PrfHeadUAlg end].
     all: try solve [now econstructor].
     1-4: econstructor ; eauto.
     1-4: match goal with | H : whnf ?t |- whne ?t =>

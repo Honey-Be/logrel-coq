@@ -20,7 +20,7 @@ Section ConvSoundNeg.
   Import AlgorithmicTypedConvData.
 
   Context `{!TypingSubst de} `{!TypeConstructorsInj de}
-    `{!TermConstructorsInj de} `{!ConvNeutralConvPos de}.
+    `{!TermConstructorsInj de} `{!PropConstructorsInj de} `{!ConvNeutralConvPos de}.
 
   #[universes(polymorphic)]Definition conv_sound_type
       (x : conv_full_dom)
@@ -91,13 +91,43 @@ Section ConvSoundNeg.
 
     6: simp conv_ne_red ; cbn.
     5: simp conv_ne ; destruct (build_ne_view2 _ _) eqn:e ; cbn ; try easy.
-    4: simp conv_tm_red ; destruct (build_nf_view3 _ _ _) as [??? [] | | | | | | | | | | | ]  eqn:e ;
+    4: simp conv_tm_red ; destruct (build_nf_view3 _ _ _) as [??? [] | | | | | | | | | | | | | ]  eqn:e ;
       cbn ; try easy.
     3: simp conv_tm ; cbn.
     2: simp conv_ty_red ; cbn ; destruct (build_nf_ty_view2 _ _) eqn:e ; cbn.
     1: simp conv_ty ; cbn.
     all: try easy.
     all: grade_split.
+
+    (** Stage J: propositions, proofs and [tPAbsurd]. *)
+    all: try solve [ lazymatch goal with e : build_nf_ty_view2 _ _ = ty_prfs _ _ |- _ => idtac end ;
+      destruct pre as [_ _ [pre [[]]%typePrfCongAlg_prem0%dup]%dup] ;
+      split ; [easy|..] ;
+      intros [|] ? Hneg ; cbn in * ; [easy|..] ;
+      unshelve eintros ?%ty_conv_inj ; [constructor|constructor|] ; cbn in * ;
+      now apply Hneg ].
+    all: try solve [ lazymatch goal with e : build_nf_view3 _ _ _ = types _ (ty_prfs _ _) |- _ => idtac end ;
+      match goal with s : sort |- _ => destruct s end ;
+      destruct pre as [??? [pre [[]]%termPrfCongAlg_prem0%dup]%dup] ;
+      split ; [easy|..] ;
+      intros [|] ? Hneg ; cbn in * ; [easy|..] ;
+      unshelve eintros ?%univ_conv_inj ; [constructor|constructor|] ; cbn in * ;
+      now apply Hneg ].
+    all: try solve [ lazymatch goal with e : build_nf_view3 _ _ _ = palls _ _ _ _ |- _ => idtac end ;
+      destruct pre as [??? [pre [[]]%termPallCongAlg_prem0%dup]%dup] ;
+      split ; [easy|..] ;
+      intros [|] Hty ? ; cbn in * ;
+      [ | intros [? _]%(prop_conv_inj _ _ _ PallProp PallProp) ; now eauto ] ;
+      eapply implem_tconv_graph, algo_conv_sound in Hty ; tea ;
+      eapply dup in pre as [pre ?%termPallCongAlg_prem1] ; tea ;
+      split ; [easy|..] ;
+      intros [|] ? Hty' ; [easy|..] ;
+      intros [_ ?]%(prop_conv_inj _ _ _ PallProp PallProp) ; now eauto ].
+    all: try solve [ lazymatch goal with e : build_ne_view2 _ _ = ne_pabsurds _ _ _ _ |- _ => idtac end ;
+      destruct pre as [[wn wn'] [pre [[] ]%neuPAbsurdCongAlg_prem0%dup]%dup] ;
+      split ; [easy|..] ;
+      intros [|] ? Hneg ; cbn in * ; [easy|..] ;
+      intros [? (?&?&[[= <- <-] ? ? ? ?])%neuConvGen] ; now eauto ].
 
     - intros T' []%red_sound V' []%red_sound.
       eapply typeConvRed_prem2 in pre as [[] Hpost2]%dup ; tea.
@@ -287,7 +317,7 @@ Section ConvSoundNeg.
       + cbn ; reflexivity.
       + reflexivity.
       + eapply convtm_meta_conv.
-        1: do 2 econstructor.
+        1: eapply TermRefl ; econstructor.
         1: boundary.
         constructor.
         all: now bsimpl.
@@ -355,7 +385,7 @@ Section ConvSoundNeg.
     - destruct pre as [w ?? []].
       eapply type_isType in w.
       2: boundary.
-      unshelve eapply mismatch_hd_view in e as [(?&?&[->])|[(?&?&?&?&?&[->])|[(?&?&?&?&?&[->])|(?&?&?&[->])]]] ; tea.
+      unshelve eapply mismatch_hd_view in e as [(?&?&[->])|[(?&?&?&?&?&[->])|[(?&?&?&?&?&[->])|[(?&?&?&[->])|(?&?&[->])]]]] ; tea.
       + unshelve eintros ?%nat_conv_inj ; tea.
         now rewrite e in H.
 
@@ -366,6 +396,9 @@ Section ConvSoundNeg.
         now rewrite e in H.
 
       + unshelve eintros ?%list_conv_inj ; tea.
+        now rewrite e in H.
+
+      + unshelve eintros ?%prop_conv_inj ; tea.
         now rewrite e in H.
 
     - destruct (Nat.eqb_spec n n') ; cbn.
@@ -615,7 +648,7 @@ End ConvSoundNeg.
 Section TypingSoundNeg.
   Import AlgorithmicTypingData.
   Context `{ta : tag} `{! ConvType ta}.
-  Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
+  Context `{!TypingSubst de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de}.
 
   Context (conv : (context × term × term) ⇀ exn errors unit).
 
@@ -651,6 +684,92 @@ Section TypingSoundNeg.
   | (check_state;Γ;T;t) => [Γ |-[de] T]
   end.
 
+
+  (** Stage J: shape of the type inferred for a proof, and of the proposition of a
+      proof applied to an argument. *)
+  Lemma infer_prf Γ P f T : [Γ |-[de] f : tPrf P] -> [Γ |-[ta] f ▹h T] ->
+    ∑ P', (T = tPrf P') × [Γ |-[de] P' ≅ P : tProp].
+  Proof.
+    intros Hde [Hal Hal']%dup.
+    eapply algo_infer_unique in Hal ; tea.
+    2: boundary.
+    assert (isType T).
+    {
+      eapply type_isType.
+      1: boundary.
+      now inversion Hal'.
+    }
+    unshelve eapply ty_conv_inj in Hal ; tea.
+    1: constructor.
+    destruct H ; cbn in * ; try easy.
+  Qed.
+
+  (** Weak-head normal propositions are quantifications or neutrals. *)
+  Lemma Propterm_isProp Γ P :
+    [Γ |-[de] P : tProp] ->
+    whnf P ->
+    isProp P.
+  Proof.
+    intros Hty Hwh.
+    destruct Hwh.
+    all: try solve [now econstructor].
+    all: exfalso.
+    all: eapply termGen' in Hty ; cbn in *.
+    all: prod_hyp_splitter ; try easy.
+    all: subst.
+    all:
+      match goal with
+        H : [_ |-[de] _ ≅ tProp] |- _ => unshelve eapply ty_conv_inj in H as Hconv
+      end.
+    all: try now econstructor.
+    all: try now cbn in Hconv.
+  Qed.
+
+  Lemma papp_red_pall Γ f P P' A B :
+    [Γ |-[ta] f ▹h tPrf P] -> [Γ |-[de] f : tPrf (tPall A B)] -> [P ⤳* P'] -> whnf P' ->
+    ∑ A1 B1, P' = tPall A1 B1.
+  Proof.
+    intros Hal Hde Hred Hw.
+    eapply infer_prf in Hal as (P0&[= <-]&HP) ; tea.
+    assert (e : [Γ |-[de] P' ≅ tPall A B : tProp]).
+    {
+      eapply TermTrans ; [|exact HP].
+      eapply TermSym, RedConvTeC, subject_reduction ; [|exact Hred].
+      boundary.
+    }
+    assert (isProp P') as HP'.
+    { eapply Propterm_isProp ; tea. boundary. }
+    destruct HP' as [A1 B1|n wn].
+    - now do 2 eexists.
+    - exfalso.
+      now eapply (prop_conv_inj _ _ _ (NeProp wn) PallProp) in e.
+  Qed.
+
+  Lemma papp_dom_conv Γ f P A1 B1 A B :
+    [Γ |-[ta] f ▹h tPrf P] -> [Γ |-[de] f : tPrf (tPall A B)] -> [P ⤳* tPall A1 B1] ->
+    [Γ |-[de] A1 ≅ A].
+  Proof.
+    intros Hal Hde Hred.
+    eapply infer_prf in Hal as (P0&[= <-]&HP) ; tea.
+    assert (e : [Γ |-[de] tPall A1 B1 ≅ tPall A B : tProp]).
+    {
+      eapply TermTrans ; [|exact HP].
+      eapply TermSym, RedConvTeC, subject_reduction ; [|exact Hred].
+      boundary.
+    }
+    now eapply (prop_conv_inj _ _ _ PallProp PallProp) in e as [eA _].
+  Qed.
+
+  Lemma papp_dom_wf Γ f P A1 B1 :
+    [|-[de] Γ] -> [Γ |-[ta] f ▹h tPrf P] -> [P ⤳* tPall A1 B1] -> [Γ |-[de] A1].
+  Proof.
+    intros HΓ Hal Hred.
+    eapply algo_typing_sound_generic in Hal ; tea.
+    assert [Γ |-[de] P : tProp] as HP by (eapply prf_ty_inv ; boundary).
+    eapply subject_reduction, RedConvTeC in Hred ; tea.
+    assert [Γ |-[de] tPall A1 B1 : tProp] as (?&[]&?)%termGen' by boundary.
+    assumption.
+  Qed.
 
   Lemma _implem_typing_sound_neg :
     funrec (typing conv) typing_sound_neg_pre typing_sound_neg_type.
@@ -1035,6 +1154,61 @@ Section TypingSoundNeg.
       intros [|] ; cbn ; try easy.
       intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
 
+    (** Stage J *)
+    - intros ? (?&[]&?)%termGen'.
+
+    - split ; [now eapply wfTypeProp|..].
+      intros [|] ; cbn ; try easy.
+      intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+    - split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+      intros HA%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HA ; tea.
+      split ; [eapply wfTypeProp ; now econstructor|..].
+      intros [|] ; cbn ; try easy.
+      intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
+    - split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&(?&[])&?)%termGen' ; now eapply IH.
+      intros HA%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HA ; tea.
+      split ; [gen_typing|..].
+      intros [Tu|] ; cbn.
+      2: intros _ IH ? (?&(?&[])&?)%termGen' ; now eapply IH.
+      intros Hu%implem_typing_sound _ ; tea ; cbn in *.
+      destruct Tu ; cbn ; try easy.
+      all: intros ? (?&(?&[? ? ? Hu'])&?)%termGen'.
+      all: eapply infer_prf in Hu as (?&?&?) ; tea ; congruence.
+
+    - split ; tea.
+      intros [Tf|] ; cbn.
+      2: intros _ IH ? (?&(?&?&[])&?)%termGen' ; now eapply IH.
+      intros Hf%implem_typing_sound _ ; tea ; cbn in *.
+      destruct Tf ; cbn.
+      all: try solve [intros ? (?&(?&?&[? ? ? Hf' ?])&?)%termGen' ;
+        eapply infer_prf in Hf as (?&?&?) ; tea ; congruence].
+      intros rP [Hred Hw]%red_sound.
+      destruct rP ; cbn.
+      all: try solve [intros ? (?&(?&?&[? ? ? Hf' ?])&?)%termGen' ;
+        eapply papp_red_pall in Hred as (?&?&?) ; tea ; congruence].
+      split ; [eapply papp_dom_wf ; tea|..].
+      intros [|] ; cbn ; try easy.
+      intros _ IH ? (?&(?&?&[? ? ? Hf' Ha])&?)%termGen'.
+      eapply IH, wfTermConv ; [exact Ha|].
+      eapply TypeSym, papp_dom_conv ; tea.
+
+    - split ; tea.
+      intros [|] ; cbn.
+      2: intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+      intros HA%implem_typing_sound _ ; tea ; cbn in *.
+      eapply algo_typing_sound_generic in HA ; tea.
+      split ; [eapply DeclarativeTyping.wfTypePrf ; now eapply pFalse_wf|..].
+      intros [|] ; cbn ; try easy.
+      intros _ IH ? (?&[]&?)%termGen' ; now eapply IH.
+
     - intros ? (?&(?&[?? i])&?)%termGen' ; subst.
       eapply ctx_access_complete in i.
       congruence.
@@ -1099,19 +1273,23 @@ Section TypingSoundNeg.
       intros [|] ; cbn ; try easy.
       intros _ IH ?%list_ty_inv ; now eapply IH.
 
+    - split ; [now eapply wfTypeProp|..].
+      intros [|] ; cbn ; try easy.
+      intros _ IH ?%prf_ty_inv ; now eapply IH.
+
     - split ; tea.
       intros [|] ; cbn.
       + intros ?%implem_typing_sound _ ; tea ; cbn in *.
         destruct x ; cbn ; try easy.
         all: eintros ?%infer_U_ty ; tea ; congruence.
-      + destruct n as [|? []] ; cbn.
+      + destruct n as [| |? []] ; cbn.
         all: intros _ IH Hty.
         all: inversion Hty ; subst ; refold.
         all: now eapply IH.
 
     - intros Hty.
       inversion Hty ; subst ; refold.
-      1-8: now inversion He.
+      all: try solve [now inversion He].
       eapply build_ty_view1_anomaly in He as [n i].
       eapply n, Uterm_isType ; tea.
       now apply whnf_can_whne.

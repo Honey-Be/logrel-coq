@@ -64,9 +64,8 @@ Proof.
   intros ? _.
   funelim (wh_red_stack _).
   all: cbn ; try solve [constructor ; eauto].
+  all: try solve [econstructor ; eapply stack_ne ; now econstructor].
   - now eapply isType_whnf, isType_tm_view1.
-  - econstructor. eapply stack_ne.
-    now econstructor.
   - now eapply whnf_tm_view1_nat.
 Qed.
 
@@ -259,6 +258,14 @@ Section RedImplemComplete.
     all: simpl.
     all: try easy.
     all: try solve [ cbn in * ; eapply well_typed_zip in Hty as [? [Hty _]] ; cbn in *; termInvContradiction Hty].
+    (** Stage J: proof terms and quantified propositions under a destructor are ill-typed. *)
+    all: try solve [ lazymatch goal with
+      | _ : build_tm_view1 _ = tm_view1_pall _ _ |- _ => idtac
+      | _ : build_tm_view1 _ = tm_view1_plam _ _ |- _ => idtac
+      | _ : build_tm_view1 _ = tm_view1_papp _ _ |- _ => idtac
+      end ;
+      cbn in * ; eapply well_typed_zip in Hty as [? [Hty _]] ; cbn in * ;
+      match goal with d : dest_entry |- _ => destruct d end ; cbn in Hty ; termInvContradiction Hty].
     - cbn in * ; eapply well_typed_zip in Hty as [? [? _]] ; cbn in *.
       eapply zip1_notType ; tea.
       all: now eapply isType_tm_view1.

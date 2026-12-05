@@ -141,6 +141,10 @@ Section Views.
     | tm_view1_sigW g A B a b : tm_view1 (tPairW g A B a b)
     | tm_view1_nil A : tm_view1 (tNil A)
     | tm_view1_cons A hd tl : tm_view1 (tCons A hd tl)
+    | tm_view1_pall A B : tm_view1 (tPall A B)
+    | tm_view1_plam A t : tm_view1 (tPlam A t)
+    | tm_view1_papp f a : tm_view1 (tPapp f a)
+    | tm_view1_pabsurd A e : tm_view1 (tPAbsurd A e)
     | tm_view1_dest t (s : dest_entry) : tm_view1 (zip1 t s).
 
   Definition build_tm_view1 t : tm_view1 t :=
@@ -170,10 +174,17 @@ Section Views.
     | tNil A => tm_view1_nil A
     | tCons A hd tl => tm_view1_cons A hd tl
     | tListElim gp gq gr A P hn hc l => tm_view1_dest l (eListElim gp gq gr A P hn hc)
+    | tProp => tm_view1_type eProp
+    | tPrf P => tm_view1_type (ePrf P)
+    | tPall A B => tm_view1_pall A B
+    | tPlam A t => tm_view1_plam A t
+    | tPapp f a => tm_view1_papp f a
+    | tPAbsurd A e => tm_view1_pabsurd A e
     end.
 
   Variant ne_view1 : term -> Type :=
     | ne_view1_rel n : ne_view1 (tRel n)
+    | ne_view1_pabsurd A e : ne_view1 (tPAbsurd A e)
     | ne_view1_dest t s : ne_view1 (zip1 t s).
 
   Variant nf_view1 : term -> Type :=
@@ -185,6 +196,9 @@ Section Views.
     | nf_view1_sigW g A B a b : nf_view1 (tPairW g A B a b)
     | nf_view1_nil A : nf_view1 (tNil A)
     | nf_view1_cons A hd tl : nf_view1 (tCons A hd tl)
+    | nf_view1_pall A B : nf_view1 (tPall A B)
+    | nf_view1_plam A t : nf_view1 (tPlam A t)
+    | nf_view1_papp f a : nf_view1 (tPapp f a)
     | nf_view1_ne {t} : ne_view1 t -> nf_view1 t.
 
   Definition build_nf_view1 t : nf_view1 t :=
@@ -214,6 +228,12 @@ Section Views.
     | tNil A => nf_view1_nil A
     | tCons A hd tl => nf_view1_cons A hd tl
     | tListElim gp gq gr A P hn hc l => nf_view1_ne (ne_view1_dest l (eListElim gp gq gr A P hn hc))
+    | tProp => nf_view1_type eProp
+    | tPrf P => nf_view1_type (ePrf P)
+    | tPall A B => nf_view1_pall A B
+    | tPlam A t => nf_view1_plam A t
+    | tPapp f a => nf_view1_papp f a
+    | tPAbsurd A e => nf_view1_ne (ne_view1_pabsurd A e)
     end.
 
   Variant ty_view1 : term -> Type :=
@@ -231,7 +251,10 @@ Section Views.
     | nf_view1_id _ _
     | nf_view1_sigW _ _ _ _ _
     | nf_view1_nil _
-    | nf_view1_cons _ _ _ => ty_view1_anomaly
+    | nf_view1_cons _ _ _
+    | nf_view1_pall _ _
+    | nf_view1_plam _ _
+    | nf_view1_papp _ _ => ty_view1_anomaly
     end.
 
     (** Comparison of two types in weak-head normal forms, which either have the same
@@ -247,6 +270,8 @@ Section Views.
     | ty_ids A A' x x' y y' : nf_ty_view2 (tId A x y) (tId A' x' y')
     | ty_sigWs (g g' : grade) (A A' B B' : term) : nf_ty_view2 (tSigW g A B) (tSigW g' A' B')
     | ty_lists (A A' : term) : nf_ty_view2 (tList A) (tList A')
+    | ty_props : nf_ty_view2 tProp tProp
+    | ty_prfs (P P' : term) : nf_ty_view2 (tPrf P) (tPrf P')
     | ty_neutrals (n n' : term) : nf_ty_view2 n n'
     | ty_mismatch (t u : term) : nf_ty_view2 t u
     | ty_anomaly (t u : term) : nf_ty_view2 t u.
@@ -270,6 +295,10 @@ Section Views.
           ty_sigWs g g' A A' B B'
       | ty_view1_ty (eList A), ty_view1_ty (eList A') :=
           ty_lists A A'
+      | ty_view1_ty eProp, ty_view1_ty eProp :=
+          ty_props
+      | ty_view1_ty (ePrf P), ty_view1_ty (ePrf P') :=
+          ty_prfs P P'
       | ty_view1_small _, ty_view1_small _ :=
           ty_neutrals _ _ ;
       (** Mismatching sorts *)
@@ -301,6 +330,9 @@ Section Views.
       nf_view3 (tSigW g A B) (tPairW g' A' B' a b) (tPairW g'' A'' B'' a' b')
   | nils A A' A'' : nf_view3 (tList A) (tNil A') (tNil A'')
   | conss A A' hd tl A'' hd' tl' : nf_view3 (tList A) (tCons A' hd tl) (tCons A'' hd' tl')
+  | palls A B A' B' : nf_view3 tProp (tPall A B) (tPall A' B')
+  (** Definitional proof irrelevance: any two proofs of a proposition are convertible. *)
+  | proofs P t t' : nf_view3 (tPrf P) t t'
   | neutrals (A n n' : term) : nf_view3 A n n'
   | mismatch (A t u : term) : nf_view3 A t u
   | anomaly (A t u : term) : nf_view3 A t u.
@@ -373,6 +405,17 @@ Section Views.
         | nf_view1_cons _ _ _, nf_view1_ne _ := mismatch _ _ _ ;
         | _, _ := anomaly _ _ _ ;
       }
+    (** Propositions: quantifications or neutrals *)
+    | ty_view1_ty eProp with (build_nf_view1 t), (build_nf_view1 t') :=
+      {
+        | nf_view1_pall A B, nf_view1_pall A' B' := palls A B A' B' ;
+        | nf_view1_ne _, nf_view1_ne _ := neutrals _ _ _ ;
+        | nf_view1_ne _, nf_view1_pall _ _ := mismatch _ _ _ ;
+        | nf_view1_pall _ _, nf_view1_ne _ := mismatch _ _ _ ;
+        | _, _ := anomaly _ _ _ ;
+      }
+    (** Proofs *)
+    | ty_view1_ty (ePrf P) := proofs P _ _ ;
     (** Neutral type *)
     | ty_view1_small _ with (build_nf_view1 t), (build_nf_view1 t') :=
       {
@@ -397,6 +440,7 @@ Section Views.
     | ne_prodRecs r g C n u r' g' C' n' u' : ne_view2 (tProdRec r g C n u) (tProdRec r' g' C' n' u')
     | ne_listElims gp gq gr A P hn hc n gp' gq' gr' A' P' hn' hc' n' :
         ne_view2 (tListElim gp gq gr A P hn hc n) (tListElim gp' gq' gr' A' P' hn' hc' n')
+    | ne_pabsurds A e A' e' : ne_view2 (tPAbsurd A e) (tPAbsurd A' e')
     | ne_mismatch (t u : term) : ne_view2 t u
     | ne_anomaly (t u : term) : ne_view2 t u.
 
@@ -419,6 +463,7 @@ Section Views.
               ne_prodRecs r g C n u r' g' C' n' u' ;
           | ne_view1_dest n (eListElim gp gq gr A P hn hc), ne_view1_dest n' (eListElim gp' gq' gr' A' P' hn' hc') :=
               ne_listElims gp gq gr A P hn hc n gp' gq' gr' A' P' hn' hc' n' ;
+          | ne_view1_pabsurd A e, ne_view1_pabsurd A' e' := ne_pabsurds A e A' e' ;
           | _, _ := ne_mismatch _ _ ;
       }
       | _, _ := ne_anomaly _ _
@@ -452,6 +497,11 @@ Section Views.
     | lists2 (A A' : term) : nf_view2 (tList A) (tList A')
     | nils2 A A' : nf_view2 (tNil A) (tNil A')
     | conss2 A A' hd hd' tl tl' : nf_view2 (tCons A hd tl) (tCons A' hd' tl')
+    | props2 : nf_view2 tProp tProp
+    | prfs2 (P P' : term) : nf_view2 (tPrf P) (tPrf P')
+    | palls2 A A' B B' : nf_view2 (tPall A B) (tPall A' B')
+    (** Two canonical proofs (proof abstractions or applications) *)
+    | prfheads2 (t t' : term) : nf_view2 t t'
     | neutrals2 (n n' : term) : nf_view2 n n'
     | mismatch2 (t u : term) : nf_view2 t u
     | anomaly2 (t u : term) : nf_view2 t u.
@@ -512,6 +562,30 @@ Section Views.
       | nf_view1_nil _ := mismatch2 _ _ ;
       | nf_view1_ne _ := mismatch2 _ _ ;
       | _ := anomaly2 _ _ } ;
+    | nf_view1_type eProp with (build_nf_view1 t') := {
+      | nf_view1_type eProp := props2 ;
+      | nf_view1_type _ := mismatch2 _ _ ;
+      | nf_view1_ne _ := mismatch2 _ _ ;
+      | _ := anomaly2 _ _ } ;
+    | nf_view1_type (ePrf P) with (build_nf_view1 t') := {
+      | nf_view1_type (ePrf P') := prfs2 P P' ;
+      | nf_view1_type _ := mismatch2 _ _ ;
+      | nf_view1_ne _ := mismatch2 _ _ ;
+      | _ := anomaly2 _ _ } ;
+    | nf_view1_pall A B with (build_nf_view1 t') := {
+      | nf_view1_pall A' B' := palls2 A A' B B' ;
+      | nf_view1_ne _ := mismatch2 _ _ ;
+      | _ := anomaly2 _ _ } ;
+    | nf_view1_plam _ _ with (build_nf_view1 t') := {
+      | nf_view1_plam _ _ := prfheads2 _ _ ;
+      | nf_view1_papp _ _ := prfheads2 _ _ ;
+      | nf_view1_ne _ := mismatch2 _ _ ;
+      | _ := anomaly2 _ _ } ;
+    | nf_view1_papp _ _ with (build_nf_view1 t') := {
+      | nf_view1_plam _ _ := prfheads2 _ _ ;
+      | nf_view1_papp _ _ := prfheads2 _ _ ;
+      | nf_view1_ne _ := mismatch2 _ _ ;
+      | _ := anomaly2 _ _ } ;
     | nf_view1_fun g A t with (build_nf_view1 t') := {
       | nf_view1_fun g' A' t' := lams2 g g' A A' t t' ;
       | nf_view1_ne _ := lam_ne2 g A t _ ; 
@@ -543,6 +617,9 @@ Section Views.
       | nf_view1_sigW _ _ _ _ _ := mismatch2 _ _ ;
       | nf_view1_nil _ := mismatch2 _ _ ;
       | nf_view1_cons _ _ _ := mismatch2 _ _ ;
+      | nf_view1_pall _ _ := mismatch2 _ _ ;
+      | nf_view1_plam _ _ := mismatch2 _ _ ;
+      | nf_view1_papp _ _ := mismatch2 _ _ ;
       | nf_view1_ne _ := neutrals2 _ _ ;
     }
   }.
@@ -597,7 +674,14 @@ Equations wh_red_stack : ∇(_ : term × stack), [False]⇒ term :=
     rec (hc, cons (eApp gp hd) (cons (eApp gq tl) (cons (eApp gr (tListElim gp gq gr A0 P hn hc tl)) π))) ;
   wh_red_stack (_               ,cons _ _)                    (tm_view1_cons _ _ _) := undefined ;
   wh_red_stack (t               ,nil)                         (tm_view1_type _) := ret t ;
-  wh_red_stack (t               ,cons s _)                    (tm_view1_type _) := undefined.
+  wh_red_stack (t               ,cons s _)                    (tm_view1_type _) := undefined ;
+  wh_red_stack (?(tPAbsurd A e) ,π)                           (tm_view1_pabsurd A e) := ret (zip (tPAbsurd A e) π) ;
+  wh_red_stack (?(tPall A B)    ,nil)                         (tm_view1_pall A B) := ret (tPall A B) ;
+  wh_red_stack (_               ,cons _ _)                    (tm_view1_pall _ _) := undefined ;
+  wh_red_stack (?(tPlam A u)    ,nil)                         (tm_view1_plam A u) := ret (tPlam A u) ;
+  wh_red_stack (_               ,cons _ _)                    (tm_view1_plam _ _) := undefined ;
+  wh_red_stack (?(tPapp f a)    ,nil)                         (tm_view1_papp f a) := ret (tPapp f a) ;
+  wh_red_stack (_               ,cons _ _)                    (tm_view1_papp _ _) := undefined.
 
 
 #[export] Instance: PFun wh_red_stack := pfun_gen _ _ wh_red_stack.
@@ -696,6 +780,9 @@ Equations conv_ty_red : conv_stmt ty_red_state :=
         rec (ty_state;(Γ,,A);tt;B;B') } ;
     | ty_lists A A' :=
         rec (ty_state;Γ;tt;A;A') ;
+    | ty_props := ok ;
+    | ty_prfs P P' :=
+        rec (tm_state;Γ;tProp;P;P') ;
     | ty_mismatch _ _ := raise (head_mismatch) ;
     | ty_anomaly _ _ := undefined ;
   }.
@@ -734,6 +821,9 @@ Equations conv_tm_red : conv_stmt tm_red_state :=
         rec (tm_state;Γ,,A;tSort s;B;B') } ;
     | types s (ty_lists A A') :=
         rec (tm_state;Γ;tSort s;A;A') ;
+    | types _ ty_props := undefined ;
+    | types s (ty_prfs P P') :=
+        rec (tm_state;Γ;tProp;P;P') ;
     | types _ (ty_neutrals _ _) :=
         rec (ne_state;Γ;tt;t;u) ;; ok ;
     | types s (ty_mismatch _ _) := raise head_mismatch ;
@@ -756,6 +846,10 @@ Equations conv_tm_red : conv_stmt tm_red_state :=
     | conss A A' hd tl A'' hd' tl' :=
         rec (tm_state;Γ;A;hd;hd') ;;
         rec (tm_state;Γ;tList A;tl;tl') ;
+    | palls A B A' B' :=
+        rec (ty_state;Γ;tt;A;A') ;;
+        rec (tm_state;Γ,,A;tProp;B;B') ;
+    | proofs _ _ _ := ok ;
     | neutrals _ _ _ :=
       rec (ne_state;Γ;tt;t;u) ;; ok ;
     | mismatch _ _ _ := raise head_mismatch ;
@@ -859,6 +953,9 @@ Equations conv_ne : conv_stmt ne_state :=
           ret P[n..]
       | _ => undefined (** the whnf of the type of an eliminated neutral must be a list type *)
       end } ;
+    | ne_pabsurds A e A' e' =>
+      rec (ty_state;Γ;tt;A;A') ;;
+      ret A ;
     | ne_mismatch _ _ => raise destructor_mismatch ;
     | ne_anomaly _ _ => undefined
   }.
@@ -970,6 +1067,13 @@ Equations uconv_tm_red : (term × term) -> M unit :=
     | conss2 _ _ hd hd' tl tl' :=
         rec (tm_state,hd,hd') ;;
         rec (tm_state,tl,tl') ;
+    | props2 := ok ;
+    | prfs2 P P' :=
+        rec (tm_state,P,P') ;
+    | palls2 A A' B B' :=
+        rec (tm_state,A,A') ;;
+        rec (tm_state,B,B') ;
+    | prfheads2 _ _ := ok ;
     | neutrals2 _ _ :=
       rec (ne_state,t,t') ;
     | mismatch2 _ _ := raise head_mismatch ;
@@ -1030,6 +1134,9 @@ Equations uconv_ne : (term × term) -> M unit :=
       rec (tm_state,P,P') ;;
       rec (tm_state,hn,hn') ;;
       rec (tm_state,hc,hc') }
+
+  | ne_pabsurds A _ A' _ :=
+      rec (tm_state,A,A')
 
   | ne_mismatch _ _ => raise destructor_mismatch ;
   | ne_anomaly _ _ => undefined
@@ -1118,6 +1225,9 @@ Equations typing_wf_ty : typing_stmt wf_ty_state :=
         rec (wf_ty_state;Γ,,A;tt;B) ;
     | ty_view1_ty (eList A) :=
         rec (wf_ty_state;Γ;tt;A) ;
+    | ty_view1_ty eProp := ok ;
+    | ty_view1_ty (ePrf P) :=
+        rec (check_state;Γ;tProp;P) ;
     | ty_view1_small _ :=
         r ← rec (inf_red_state;Γ;tt;T) ;;[M]
         match r with
@@ -1286,6 +1396,38 @@ Equations typing_wf_ty : typing_stmt wf_ty_state :=
       rec (check_state;Γ;elimConsHypTy gp gq gr A P;hc) ;;
       rec (check_state;Γ;tList A;l) ;;
       ret P[l..] ;
+    | tProp := raise type_error ;
+    | tPrf P :=
+      rec (check_state;Γ;tProp;P) ;;
+      ret U ;
+    | tPall A B :=
+      rec (wf_ty_state;Γ;tt;A) ;;
+      rec (check_state;Γ,,A;tProp;B) ;;
+      ret tProp ;
+    | tPlam A u :=
+      rec (wf_ty_state;Γ;tt;A) ;;
+      ru ← rec (inf_red_state;Γ,,A;tt;u) ;;
+      match ru with
+      | tPrf B => ret (tPrf (tPall A B))
+      | _ => raise type_error
+      end ;
+    | tPapp f a :=
+      rf ← rec (inf_red_state;Γ;tt;f) ;;
+      match rf with
+      | tPrf P =>
+        rP ← ext_call (mkLeft wh_red (f2:=conv)) P ;;[M0]
+        match (rP : term) with
+        | tPall A B =>
+          rec (check_state;Γ;A;a) ;;[M]
+          ret (M:=M) (tPrf B[a..])
+        | _ => raise (M:=M) type_error
+        end
+      | _ => raise type_error
+      end ;
+    | tPAbsurd A e :=
+      rec (wf_ty_state;Γ;tt;A) ;;
+      rec (check_state;Γ;tPrf pFalse;e) ;;
+      ret A ;
   }.
 
   Equations typing_inf_red : typing_stmt inf_red_state :=
