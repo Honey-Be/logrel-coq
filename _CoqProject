@@ -156,3 +156,4 @@ theories/PropModel/TruthValid.v
 theories/PropModel/TruthRules.v
 theories/PropModel/TruthFund.v
 theories/PropModel/TruthConseq.v
+theories/PropLogic/Layers.v
