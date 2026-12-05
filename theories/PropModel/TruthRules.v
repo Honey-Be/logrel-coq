@@ -363,3 +363,157 @@ Proof.
     apply lam_info with (kb := esk B); [exact hg|exact hd|exact ea| |apply sb, hd].
     apply sb, DE_existT, dflt_SE.
 Qed.
+
+(** ** Dependent pairs *)
+
+Lemma dfst_dpair ka kb x y : projT1 x = ka -> DE x x -> DE (dfst (dpair ka kb x y)) x.
+Proof.
+  intros e hx; unfold dpair; destruct (andb (isN ka) (isN kb)) eqn:h.
+  - apply andb_prop in h as [h1 _]; apply isN_true in h1; rewrite h1 in e.
+    rewrite (D_eta _ x e); cbn; apply DE_existT; exact I.
+  - cbn [dfst fst]; apply DE_sym, DE_eta; assumption.
+Qed.
+
+Lemma dsnd_dpair ka kb x y : projT1 y = kb -> DE y y -> DE (dsnd (dpair ka kb x y)) y.
+Proof.
+  intros e hy; unfold dpair; destruct (andb (isN ka) (isN kb)) eqn:h.
+  - apply andb_prop in h as [_ h2]; apply isN_true in h2; rewrite h2 in e.
+    rewrite (D_eta _ y e); cbn; apply DE_existT; exact I.
+  - cbn [dsnd snd]; apply DE_sym, DE_eta; assumption.
+Qed.
+
+Lemma rd_fst g g' A B a b : rd (tFst g (tPair g' A B a b)) a.
+Proof. eapply rd_step; [exact (@fstPair g' g A B a b)|apply rd_refl]. Qed.
+
+Lemma rd_snd g g' A B a b : rd (tSnd g (tPair g' A B a b)) b.
+Proof. eapply rd_step; [exact (@sndPair g' g A B a b)|apply rd_refl]. Qed.
+
+Lemma TmR_fst Γ g A B p p' : SkTm Γ (tSig g A B) p -> SkTm Γ (tSig g A B) p' ->
+  TmR Γ (tSig g A B) p p' -> TmR Γ A (tFst g p) (tFst g p').
+Proof.
+  intros hp hp' H σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  exact (proj1 (proj1 (RD_Sig _ _ _ _ _ _ _ _ _ (sk_at _ _ _ _ _ hp hg sk) (sk_at _ _ _ _ _ hp' hg' sk'))
+    (H _ _ _ _ HE))).
+Qed.
+
+Lemma TmR_snd Γ g A B p p' : SkTm Γ (tSig g A B) p -> SkTm Γ (tSig g A B) p' ->
+  TmR Γ (tSig g A B) p p' -> TmR Γ B[(tFst g p)..] (tSnd g p) (tSnd g p').
+Proof.
+  intros hp hp' H σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (proj2 (proj1 (RD_Sig _ _ _ _ _ _ _ _ _ (sk_at _ _ _ _ _ hp hg sk) (sk_at _ _ _ _ _ hp' hg' sk'))
+    (H _ _ _ _ HE))) as h.
+  rewrite (esk_subst' B ((tFst g p)..)) by (apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  eapply RD_tr_inv; [apply RT_inst1; [reflexivity|exact hg]|exact (ev_proper _ _ _ hg)|
+    exact (ev_proper _ _ _ hg')|exact h].
+Qed.
+
+Lemma TmR_pair Γ g A A' A'' B B' B'' a a' b b' : VCtx Γ -> TyV Γ A -> TyV (Γ,, A) B ->
+  esk A' = esk A -> esk A'' = esk A -> esk B' = esk B -> esk B'' = esk B ->
+  SkTm Γ A a -> SkTm Γ A a' -> SkTm Γ B[a..] b -> SkTm Γ B[a..] b' ->
+  TmR Γ A a a' -> TmR Γ B[a..] b b' -> TmR Γ (tSig g A B) (tPair g A' B' a b) (tPair g A'' B'' a' b').
+Proof.
+  intros V VA VB eA' eA'' eB' eB'' ha ha' hb hb' Ha Hb σ ξ σ' ξ' HE.
+  destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  assert (eb : esk B[a..] = esk B) by (apply esk_subst'; apply sk_free_scons; [exact (proj1 ha)|exact sk_free_ids]).
+  assert (sb : forall σ0 ξ0, GoodEnv ξ0 -> SkEnv Γ ξ0 -> forall w, SkTm Γ B[a..] w -> projT1 (ev w σ0 ξ0) = esk B).
+  { intros σ0 ξ0 g0 s0 w hw; rewrite <- eb; exact (sk_at _ _ _ _ _ hw g0 s0). }
+  apply RD_Sig; [cbn [ev]; rewrite dpair_sk; congruence|cbn [ev]; rewrite dpair_sk; congruence|].
+  pose proof (ev_proper a σ ξ hg) as da; pose proof (ev_proper b σ ξ hg) as db.
+  pose proof (ev_proper a' σ' ξ' hg') as da'; pose proof (ev_proper b' σ' ξ' hg') as db'.
+  assert (fl : DE (dfst (ev (tPair g A' B' a b) σ ξ)) (ev a σ ξ)).
+  { cbn [ev]; apply dfst_dpair; [rewrite eA'; exact (sk_at _ _ _ _ _ ha hg sk)|exact da]. }
+  assert (fr : DE (dfst (ev (tPair g A'' B'' a' b') σ' ξ')) (ev a' σ' ξ')).
+  { cbn [ev]; apply dfst_dpair; [rewrite eA''; exact (sk_at _ _ _ _ _ ha' hg' sk')|exact da']. }
+  assert (sl : DE (dsnd (ev (tPair g A' B' a b) σ ξ)) (ev b σ ξ)).
+  { cbn [ev]; apply dsnd_dpair; [rewrite eB'; exact (sb _ _ hg sk _ hb)|exact db]. }
+  assert (sr : DE (dsnd (ev (tPair g A'' B'' a' b') σ' ξ')) (ev b' σ' ξ')).
+  { cbn [ev]; apply dsnd_dpair; [rewrite eB''; exact (sb _ _ hg' sk' _ hb')|exact db']. }
+  pose proof (TyV_per _ _ _ _ _ _ V VA HE) as PA.
+  assert (r1 : RD (esk A) A σ ξ (tFst g (tPair g A' B' a b)[σ]) (dfst (ev (tPair g A' B' a b) σ ξ))
+                 (tFst g (tPair g A'' B'' a' b')[σ']) (dfst (ev (tPair g A'' B'' a' b') σ' ξ'))).
+  { refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PA da (DE_l _ _ fr) (rd_fst _ _ _ _ _ _) (DE_sym _ _ fl) _).
+    exact (RD_exp_r _ _ _ _ _ _ _ _ _ _ PA da da' (rd_fst _ _ _ _ _ _) (DE_sym _ _ fr) (Ha _ _ _ _ HE)). }
+  split; [exact r1|].
+  (* the second components, at the first projection *)
+  assert (rA : RD (esk A) A σ ξ (tFst g (tPair g A' B' a b)[σ]) (dfst (ev (tPair g A' B' a b) σ ξ)) a[σ] (ev a σ ξ)).
+  { refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PA da da (rd_fst _ _ _ _ _ _) (DE_sym _ _ fl) _).
+    exact (TmR_refl_l _ _ _ _ V VA Ha _ _ _ _ HL). }
+  assert (HB : ER (Γ,, A) (tFst g (tPair g A' B' a b)[σ] .: σ) (dfst (ev (tPair g A' B' a b) σ ξ) .: ξ)
+                 (a[σ] .: σ) (ev a σ ξ .: ξ)).
+  { apply ER_cons; [exact HL|exact (DE_l _ _ fl)|exact da| |exact (sk_at _ _ _ _ _ ha hg sk)|exact rA].
+    rewrite (proj1 fl); exact (sk_at _ _ _ _ _ ha hg sk). }
+  destruct (VB _ _ _ _ HB) as (PB&_&SB).
+  pose proof (Hb _ _ _ _ HE) as rb; rewrite eb in rb.
+  eapply RD_tr_inv in rb; [|eapply SE_trans; [exact SB|apply SE_sym, RT_inst1; [exact (proj1 ha)|exact hg]]|exact db|exact db'].
+  refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PB db (DE_l _ _ sr) (rd_snd _ _ _ _ _ _) (DE_sym _ _ sl) _).
+  exact (RD_exp_r _ _ _ _ _ _ _ _ _ _ PB db db' (rd_snd _ _ _ _ _ _) (DE_sym _ _ sr) rb).
+Qed.
+
+Lemma TmR_fst_beta Γ g g' A B a b : VCtx Γ -> TyV Γ A -> SkTm Γ A a ->
+  TmR Γ A a a -> TmR Γ A (tFst g (tPair g' A B a b)) a.
+Proof.
+  intros V VA ha Ha σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  assert (fl : DE (dfst (ev (tPair g' A B a b) σ ξ)) (ev a σ ξ)).
+  { cbn [ev]; apply dfst_dpair; [exact (sk_at _ _ _ _ _ ha hg sk)|exact (ev_proper _ _ _ hg)]. }
+  exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ (TyV_per _ _ _ _ _ _ V VA HE) (ev_proper _ _ _ hg) (ev_proper _ _ _ hg')
+    (rd_fst _ _ _ _ _ _) (DE_sym _ _ fl) (Ha _ _ _ _ HE)).
+Qed.
+
+Lemma TmR_snd_beta Γ g g' A B a b : VCtx Γ -> TyV Γ A -> TyV (Γ,, A) B -> SkTm Γ A a -> SkTm Γ B[a..] b ->
+  TmR Γ A a a -> TmR Γ B[a..] b b ->
+  TmR Γ B[(tFst g (tPair g' A B a b))..] (tSnd g (tPair g' A B a b)) b.
+Proof.
+  intros V VA VB ha hb Ha Hb σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  assert (eb : esk B[a..] = esk B) by (apply esk_subst'; apply sk_free_scons; [exact (proj1 ha)|exact sk_free_ids]).
+  assert (ef : esk B[(tFst g (tPair g' A B a b))..] = esk B) by (apply esk_subst'; apply sk_free_scons; [reflexivity|exact sk_free_ids]).
+  rewrite ef.
+  pose proof (ev_proper a σ ξ hg) as da; pose proof (ev_proper b σ ξ hg) as db; pose proof (ev_proper b σ' ξ' hg') as db'.
+  assert (fl : DE (dfst (ev (tPair g' A B a b) σ ξ)) (ev a σ ξ)).
+  { cbn [ev]; apply dfst_dpair; [exact (sk_at _ _ _ _ _ ha hg sk)|exact da]. }
+  assert (sl : DE (dsnd (ev (tPair g' A B a b) σ ξ)) (ev b σ ξ)).
+  { cbn [ev]; apply dsnd_dpair; [rewrite <- eb; exact (sk_at _ _ _ _ _ hb hg sk)|exact db]. }
+  pose proof (TyV_per _ _ _ _ _ _ V VA HE) as PA.
+  assert (rA : RD (esk A) A σ ξ (tFst g (tPair g' A B a b)[σ]) (dfst (ev (tPair g' A B a b) σ ξ)) a[σ] (ev a σ ξ)).
+  { refine (RD_exp_l _ _ _ _ _ _ _ _ _ _ PA da da (rd_fst _ _ _ _ _ _) (DE_sym _ _ fl) _).
+    exact (Ha _ _ _ _ HL). }
+  assert (HB : ER (Γ,, A) (tFst g (tPair g' A B a b)[σ] .: σ) (dfst (ev (tPair g' A B a b) σ ξ) .: ξ)
+                 (a[σ] .: σ) (ev a σ ξ .: ξ)).
+  { apply ER_cons; [exact HL|exact (DE_l _ _ fl)|exact da| |exact (sk_at _ _ _ _ _ ha hg sk)|exact rA].
+    rewrite (proj1 fl); exact (sk_at _ _ _ _ _ ha hg sk). }
+  destruct (VB _ _ _ _ HB) as (PB&_&SB).
+  pose proof (Hb _ _ _ _ HE) as rb; rewrite eb in rb.
+  eapply RD_tr_inv in rb; [|eapply SE_trans; [exact SB|apply SE_sym, RT_inst1; [exact (proj1 ha)|exact hg]]|exact db|exact db'].
+  eapply RD_tr_inv; [apply RT_inst1; [reflexivity|exact hg]|exact (ev_proper _ _ _ hg)|exact db'|].
+  exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ PB db db' (rd_snd _ _ _ _ _ _) (DE_sym _ _ sl) rb).
+Qed.
+
+Lemma TmR_pair_eta Γ g A B p : VCtx Γ -> TyV Γ A -> TyV (Γ,, A) B -> SkTm Γ (tSig g A B) p ->
+  TmR Γ (tSig g A B) p p -> TmR Γ (tSig g A B) (tPair g A B (tFst g p) (tSnd g p)) p.
+Proof.
+  intros V VA VB hp H σ ξ σ' ξ' HE; destruct (ER_good _ _ _ _ _ HE) as [hg hg']; destruct (ER_sk _ _ _ _ _ HE) as [sk sk'].
+  pose proof (ER_refl_l _ _ _ _ _ V HE) as HL.
+  pose proof (sk_at _ _ _ σ ξ hp hg sk) as kp; pose proof (sk_at _ _ _ σ' ξ' hp hg' sk') as kp'.
+  destruct (proj1 (RD_Sig g A B σ ξ _ _ _ _ kp kp') (H _ _ _ _ HE)) as [h1 h2].
+  destruct (proj1 (RD_Sig g A B σ ξ _ _ _ _ kp kp) (H _ _ _ _ HL)) as [l1 _].
+  pose proof (ev_proper p σ ξ hg) as dp; pose proof (ev_proper p σ' ξ' hg') as dp'.
+  assert (fl : DE (dfst (ev (tPair g A B (tFst g p) (tSnd g p)) σ ξ)) (dfst (ev p σ ξ))).
+  { cbn [ev]; apply dfst_dpair; [exact (dfst_sk' _ _ _ kp)|exact (dfst_DE _ _ dp)]. }
+  assert (sl : DE (dsnd (ev (tPair g A B (tFst g p) (tSnd g p)) σ ξ)) (dsnd (ev p σ ξ))).
+  { cbn [ev]; apply dsnd_dpair; [exact (dsnd_sk' _ _ _ kp)|exact (dsnd_DE _ _ dp)]. }
+  apply RD_Sig; [cbn [ev]; apply dpair_sk|exact kp'|].
+  pose proof (TyV_per _ _ _ _ _ _ V VA HE) as PA.
+  split.
+  - exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ PA (dfst_DE _ _ dp) (dfst_DE _ _ dp') (rd_fst _ _ _ _ _ _) (DE_sym _ _ fl) h1).
+  - assert (rA : RD (esk A) A σ ξ (tFst g (tPair g A B (tFst g p) (tSnd g p))[σ])
+                   (dfst (ev (tPair g A B (tFst g p) (tSnd g p)) σ ξ)) (tFst g p[σ]) (dfst (ev p σ ξ))).
+    { exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ PA (dfst_DE _ _ dp) (dfst_DE _ _ dp) (rd_fst _ _ _ _ _ _) (DE_sym _ _ fl) l1). }
+    assert (HB : ER (Γ,, A) (tFst g (tPair g A B (tFst g p) (tSnd g p))[σ] .: σ)
+                   (dfst (ev (tPair g A B (tFst g p) (tSnd g p)) σ ξ) .: ξ) (tFst g p[σ] .: σ) (dfst (ev p σ ξ) .: ξ)).
+    { apply ER_cons; [exact HL|exact (DE_l _ _ fl)|exact (dfst_DE _ _ dp)| |exact (dfst_sk' _ _ _ kp)|exact rA].
+      rewrite (proj1 fl); exact (dfst_sk' _ _ _ kp). }
+    destruct (VB _ _ _ _ HB) as (PB&_&SB).
+    eapply RD_tr_inv in h2; [|exact SB|exact (dsnd_DE _ _ dp)|exact (dsnd_DE _ _ dp')].
+    exact (RD_exp_l _ _ _ _ _ _ _ _ _ _ PB (dsnd_DE _ _ dp) (dsnd_DE _ _ dp') (rd_snd _ _ _ _ _ _) (DE_sym _ _ sl) h2).
+Qed.
