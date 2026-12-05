@@ -145,3 +145,5 @@ theories/Graded/CountFund.v
 theories/Graded/CountInst.v
 theories/Graded/CountRT.v
 theories/Graded/CountExamples.v
+
+theories/PropModel/TruthModel.v
