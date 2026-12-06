@@ -225,4 +225,158 @@ Proof.
     + now eapply convtm_conv.
 Qed.
 
+(** ** A cast between two types reducing to the same sort ([U], [ℕ], [Empty], [Prop]) reduces to
+  its argument. *)
+Lemma castSameSort {Γ l A A' B B' S} (RA : [Γ ||-<l> A ≅ A']) (RB : [Γ ||-<l> B ≅ B'])
+  (RAB : [Γ ||-<l> A ≅ B]) :
+  isHeadType S ->
+  [Γ |- A :⤳*: S] -> [Γ |- A' :⤳*: S] -> [Γ |- B :⤳*: S] -> [Γ |- B' :⤳*: S] ->
+  [Γ |- A ≅ S] -> [Γ |- B ≅ S] ->
+  (forall e t, [Γ |- e : tPrf (tEqTy S S)] -> [Γ |- t : S] -> [Γ |- tCast S S e t ⤳* t : S]) ->
+  castRedStmt RA RB.
+Proof.
+  intros wS hA hA' hB hB' cA cB hred e e' t t' he he' Rt.
+  pose proof (escapeTm RA Rt) as (ht & ht0 & ctt).
+  pose proof (escapeEq RA) as cAA'.
+  pose proof (escapeEq RB) as cBB'.
+  assert (cA' : [Γ |- A' ≅ S]) by (etransitivity; [symmetry; exact cAA'|exact cA]).
+  assert (cB' : [Γ |- B' ≅ S]) by (etransitivity; [symmetry; exact cBB'|exact cB]).
+  assert (ht' : [Γ |- t' : A']) by (eapply ty_conv; [exact ht0|exact cAA']).
+  assert (rL : [Γ |- tCast A B e t ⤳* t : B]).
+  { etransitivity; [eapply redtm_cast_whnf; tea; now eapply isHeadType_isType|].
+    eapply (redtm_conv (A := S)); [|now symmetry].
+    eapply hred; [exact (ty_eqTy_whnf_head hA hB wS he)|now eapply ty_conv]. }
+  assert (rR : [Γ |- tCast A' B' e' t' ⤳* t' : B']).
+  { etransitivity; [eapply redtm_cast_whnf; tea; now eapply isHeadType_isType|].
+    eapply (redtm_conv (A := S)); [|now symmetry].
+    eapply hred; [exact (ty_eqTy_whnf_head hA' hB' wS he')|now eapply ty_conv]. }
+  eapply redSubstTmEq; [|exact rL|exact rR].
+  exact (irrLRConv RAB RA RB Rt).
+Qed.
+
+Lemma castU {Γ l A A' B B'} (hA : [Γ ||-U<l> A ≅ A']) (hB : [Γ ||-U<l> B ≅ B']) :
+  castRedStmt (LRU_ hA) (LRU_ hB).
+Proof.
+  assert (RAB : [Γ ||-<l> A ≅ B]).
+  { apply LRU_; destruct hA as [? lt rA _], hB as [? _ rB _]; econstructor; [exact lt|exact rA|exact rB]. }
+  pose proof (whredL_conv (LRU_ hA)) as cA; cbn in cA.
+  pose proof (whredL_conv (LRU_ hB)) as cB; cbn in cB.
+  eapply (castSameSort _ _ RAB); tea.
+  - constructor.
+  - exact (URedTy.redL hA).
+  - exact (URedTy.redR hA).
+  - exact (URedTy.redL hB).
+  - exact (URedTy.redR hB).
+  - intros; now eapply redtm_castUniv.
+Qed.
+
+Lemma castNat {Γ l A A' B B'} (hA : [Γ ||-Nat A ≅ A']) (hB : [Γ ||-Nat B ≅ B']) :
+  castRedStmt (LRNat_ l hA) (LRNat_ l hB).
+Proof.
+  assert (RAB : [Γ ||-<l> A ≅ B]).
+  { apply LRNat_; destruct hA as [rA _], hB as [rB _]; econstructor; [exact rA|exact rB]. }
+  pose proof (whredL_conv (LRNat_ l hA)) as cA; cbn in cA.
+  pose proof (whredL_conv (LRNat_ l hB)) as cB; cbn in cB.
+  eapply (castSameSort _ _ RAB); tea.
+  - constructor.
+  - exact (NatRedTy.redL hA).
+  - exact (NatRedTy.redR hA).
+  - exact (NatRedTy.redL hB).
+  - exact (NatRedTy.redR hB).
+  - intros; now eapply redtm_castNat.
+Qed.
+
+Lemma castEmpty {Γ l A A' B B'} (hA : [Γ ||-Empty A ≅ A']) (hB : [Γ ||-Empty B ≅ B']) :
+  castRedStmt (LREmpty_ l hA) (LREmpty_ l hB).
+Proof.
+  assert (RAB : [Γ ||-<l> A ≅ B]).
+  { apply LREmpty_; destruct hA as [rA _], hB as [rB _]; econstructor; [exact rA|exact rB]. }
+  pose proof (whredL_conv (LREmpty_ l hA)) as cA; cbn in cA.
+  pose proof (whredL_conv (LREmpty_ l hB)) as cB; cbn in cB.
+  eapply (castSameSort _ _ RAB); tea.
+  - constructor.
+  - exact (EmptyRedTy.redL hA).
+  - exact (EmptyRedTy.redR hA).
+  - exact (EmptyRedTy.redL hB).
+  - exact (EmptyRedTy.redR hB).
+  - intros; now eapply redtm_castEmpty.
+Qed.
+
+Lemma castPropSort {Γ l A A' B B'} (hA : [Γ ||-Prop A ≅ A']) (hB : [Γ ||-Prop B ≅ B']) :
+  castRedStmt (LRPropSort_ l hA) (LRPropSort_ l hB).
+Proof.
+  assert (RAB : [Γ ||-<l> A ≅ B]).
+  { apply LRPropSort_; destruct hA as [rA _], hB as [rB _]; econstructor; [exact rA|exact rB]. }
+  pose proof (whredL_conv (LRPropSort_ l hA)) as cA; cbn in cA.
+  pose proof (whredL_conv (LRPropSort_ l hB)) as cB; cbn in cB.
+  eapply (castSameSort _ _ RAB); tea.
+  - constructor.
+  - exact (PropRedTy.redL hA).
+  - exact (PropRedTy.redR hA).
+  - exact (PropRedTy.redL hB).
+  - exact (PropRedTy.redR hB).
+  - intros; now eapply redtm_castProp.
+Qed.
+
+(** ** A cast between proof types reduces to the proof transported along the first half of the
+  equivalence; any two such proofs are related. *)
+Lemma ty_castPrf_reduct {Γ P Q e t} :
+  [Γ |- P : tProp] -> [Γ |- Q : tProp] ->
+  [Γ |- e : tPrf (eqTyRed (tPrf P) (tPrf Q))] -> [Γ |- t : tPrf P] ->
+  [Γ |- tPapp (pFst (pImp P Q) (pImp Q P) e) t : tPrf Q].
+Proof.
+  intros hP hQ he ht.
+  change (eqTyRed (tPrf P) (tPrf Q)) with (pAnd (pImp P Q) (pImp Q P)) in he.
+  eapply (gobs_papp_imp hP hQ); [|exact ht].
+  exact (gobs_pFst (gobs_pImp hP hQ) (gobs_pImp hQ hP) he).
+Qed.
+
+Lemma redtm_castPrf_full {Γ A B P Q e t} :
+  [Γ |- A :⤳*: tPrf P] -> [Γ |- A ≅ tPrf P] -> [Γ |- B :⤳*: tPrf Q] -> [Γ |- B ≅ tPrf Q] ->
+  [Γ |- P : tProp] -> [Γ |- Q : tProp] ->
+  [Γ |- e : tPrf (tEqTy A B)] -> [Γ |- t : A] ->
+  [Γ |- tCast A B e t :⤳*: tPapp (pFst (pImp P Q) (pImp Q P) e) t : tPrf Q].
+Proof.
+  intros hA cA hB cB hP hQ he ht.
+  assert (ht' : [Γ |- t : tPrf P]) by now eapply ty_conv.
+  assert (he' : [Γ |- e : tPrf (tEqTy (tPrf P) (tPrf Q))]) by (eapply ty_eqTy_whnf_head; tea; constructor).
+  assert (hr : [Γ |- tPapp (pFst (pImp P Q) (pImp Q P) e) t : tPrf Q]).
+  { eapply ty_castPrf_reduct; tea; eapply ty_eqTy_red_head; tea; constructor. }
+  split; [exact hr|].
+  eapply redtm_conv; [|exact cB].
+  etransitivity; [eapply redtm_cast_whnf; tea; constructor|].
+  eapply redtm_conv; [|symmetry; exact cB].
+  now eapply redtm_castPrf.
+Qed.
+
+Lemma castPrf {Γ l A A' B B'} (hA : [Γ ||-Prf A ≅ A']) (hB : [Γ ||-Prf B ≅ B']) :
+  castRedStmt (LRPrf_ l hA) (LRPrf_ l hB).
+Proof.
+  intros e e' t t' he he' Rt.
+  pose proof (escapeTm (LRPrf_ l hA) Rt) as (ht & ht0 & ctt).
+  pose proof (escapeEq (LRPrf_ l hA)) as cAA'.
+  pose proof (escapeEq (LRPrf_ l hB)) as cBB'.
+  pose proof (whredL_conv (LRPrf_ l hA)) as cA; cbn in cA.
+  pose proof (whredL_conv (LRPrf_ l hB)) as cB; cbn in cB.
+  destruct hA as [PA PA' rA rA' wPA wPA' ePA], hB as [PB PB' rB rB' wPB wPB' ePB]; cbn in cA, cB.
+  assert (cPA : [Γ |- tPrf PA ≅ tPrf PA']) by (eapply convty_term, convtm_prf; exact ePA).
+  assert (cPB : [Γ |- tPrf PB ≅ tPrf PB']) by (eapply convty_term, convtm_prf; exact ePB).
+  assert (cA' : [Γ |- A' ≅ tPrf PA'])
+    by (etransitivity; [symmetry; exact cAA'|]; etransitivity; [exact cA|exact cPA]).
+  assert (cB' : [Γ |- B' ≅ tPrf PB'])
+    by (etransitivity; [symmetry; exact cBB'|]; etransitivity; [exact cB|exact cPB]).
+  assert (ht' : [Γ |- t' : A']) by (eapply ty_conv; [exact ht0|exact cAA']).
+  pose proof (redtm_castPrf_full rA cA rB cB wPA wPB he ht) as hL.
+  pose proof (redtm_castPrf_full rA' cA' rB' cB' wPA' wPB' he' ht') as hR.
+  exists (tPapp (pFst (pImp PA PB) (pImp PB PA) e) t) (tPapp (pFst (pImp PA' PB') (pImp PB' PA') e') t'); cbn.
+  - exact hL.
+  - destruct hR as [hR1 hR2]; split.
+    + eapply ty_conv; [exact hR1|now symmetry].
+    + eapply redtm_conv; [exact hR2|now symmetry].
+  - constructor.
+  - constructor.
+  - intros h; inversion h.
+  - intros h; inversion h.
+Qed.
+
 End CastHelpers.
