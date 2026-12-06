@@ -1818,3 +1818,183 @@ Proof. apply nfr_sound. Qed.
 
 Theorem nf_ty_fuel_sound {k Γ A v} : nf_ty_fuel k Γ A = Some v -> NfTy Γ A v.
 Proof. apply nfr_sound. Qed.
+
+(** *** Completeness of the normaliser *)
+
+Definition Fueled (P : nat -> Type) : Type := ∑ k, forall k', k <= k' -> P k'.
+
+Lemma fuel_and {P Q} : Fueled P -> Fueled Q -> Fueled (fun k => P k × Q k).
+Proof.
+  intros [kp hp] [kq hq]; exists (max kp kq); intros k' hk; split; [apply hp|apply hq]; lia.
+Qed.
+
+Lemma fuel_S {P R : nat -> Type} : Fueled P -> (forall k, P k -> R (S k)) -> Fueled R.
+Proof. intros [kp hp] h; exists (S kp); intros [|k'] hk; [lia|]; apply h, hp; lia. Qed.
+
+Lemma fuel_one {R : nat -> Type} : (forall k, R (S k)) -> Fueled R.
+Proof. intros h; exists 1; intros [|k'] hk; [lia|]; apply h. Qed.
+
+Ltac fuel_rw :=
+  repeat (first
+    [ match goal with h : ?x = Some _ |- context [?x] => rewrite h end
+    | match goal with h : ?x = true |- context [?x] => rewrite h end
+    | match goal with h : ?x = false |- context [?x] => rewrite h end
+    | match goal with |- context [grade_eq_dec ?g ?g] =>
+        destruct (grade_eq_dec g g); [|congruence] end
+    | progress cbv beta iota zeta ]).
+
+Ltac fuel_red :=
+  repeat match goal with
+  | r : [?A ⤳* ?A'], h : NfTyRed _ ?A' _ |- _ =>
+      assert (Fueled (fun k => whr k A = Some A')) by exact (whr_complete r (isType_whnf _ (nf_tyr_wh h)));
+      clear r
+  | r : [?A ⤳* ?A'], h : NfTmRed _ ?A' _ _ |- _ =>
+      assert (Fueled (fun k => whr k A = Some A'))
+        by exact (whr_complete r (isType_whnf _ (fst (nf_tmr_wh h))));
+      clear r
+  | r : [?t ⤳* ?t'], h : NfTmRed _ _ ?t' _ |- _ =>
+      assert (Fueled (fun k => whr k t = Some t')) by exact (whr_complete r (snd (nf_tmr_wh h)));
+      clear r
+  | r : [?t ⤳* ?t'], w : whnf ?t' |- _ =>
+      assert (Fueled (fun k => whr k t = Some t')) by exact (whr_complete r w); clear r
+  end.
+
+Ltac fuel_solve fn :=
+  fuel_red;
+  repeat match goal with h1 : Fueled ?P, h2 : Fueled ?Q |- _ =>
+    let h := fresh "hf" in pose proof (fuel_and h1 h2) as h; clear h1 h2 end;
+  first
+    [ match goal with h : Fueled _ |- _ =>
+        eapply (fuel_S h); clear h; intros ?k ?hk; prod_hyp_splitter end
+    | eapply fuel_one; intros ?k ];
+  cbn [fn]; fuel_rw; try reflexivity.
+
+Lemma nfr_complete : NfIndConcl
+  (fun Γ A v => Fueled (fun k => nfr_ty k Γ A = Some v))
+  (fun Γ A v => Fueled (fun k => nfr_tyr k Γ A = Some v))
+  (fun Γ T m v => Fueled (fun k => nfr_ne k Γ m = Some (T, v)))
+  (fun Γ T m v => Fueled (fun k => nfr_ner k Γ m = Some (T, v)))
+  (fun Γ A t v => Fueled (fun k => nfr_tm k Γ A t = Some v))
+  (fun Γ A t v => Fueled (fun k => nfr_tmr k Γ A t = Some v)).
+Proof.
+  apply NfInd.
+  (* NfTy *)
+  - intros; fuel_solve nfr_ty.
+  (* NfTyRed *)
+  - intros; fuel_solve nfr_tyr.
+  - intros; fuel_solve nfr_tyr.
+  - intros; fuel_solve nfr_tyr.
+  - intros; fuel_solve nfr_tyr.
+  - intros; fuel_solve nfr_tyr.
+  - intros; fuel_solve nfr_tyr.
+  - intros; fuel_solve nfr_tyr.
+  - intros; fuel_solve nfr_tyr.
+  - intros Γ M T v w h IH.
+    eapply (fuel_S IH); intros k hk; clear IH.
+    destruct w; cbn [nfr_tyr]; fuel_rw; reflexivity.
+  - intros; fuel_solve nfr_tyr.
+  - intros; fuel_solve nfr_tyr.
+  (* NfNe *)
+  - intros ? ? ? hin; eapply fuel_one; intros k; cbn [nfr_ne]; now rewrite (ctx_nth_complete hin).
+  - intros; fuel_solve nfr_ne.
+  - intros; fuel_solve nfr_ne.
+  - intros; fuel_solve nfr_ne.
+  - intros; fuel_solve nfr_ne.
+  - intros; fuel_solve nfr_ne.
+  - intros; fuel_solve nfr_ne.
+  - intros; fuel_solve nfr_ne.
+  - intros; fuel_solve nfr_ne.
+  - intros; fuel_solve nfr_ne.
+  (* NfNeRed *)
+  - intros; fuel_solve nfr_ner.
+  (* NfTm *)
+  - intros; fuel_solve nfr_tm.
+  (* NfTmRed *)
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - (* neutral at a positive type *)
+    intros Γ m T P v h IH pos.
+    pose proof (nf_ne_whne h) as wm.
+    eapply (fuel_S IH); intros k hk; clear IH.
+    destruct pos as [s| | | | | | |P wP].
+    1-7: destruct wm; cbn [nfr_tmr]; fuel_rw; try destruct s; reflexivity.
+    pose proof (whneb_complete wP) as bP.
+    destruct wP; destruct wm; cbn [nfr_tmr]; fuel_rw; reflexivity.
+  - intros; fuel_solve nfr_tmr.
+  - intros; fuel_solve nfr_tmr.
+  - (* proofs *)
+    intros Γ P t T v w h IH.
+    destruct (whneb t) eqn:E.
+    + destruct (IH (whneb_sound _ E)) as [k0 hk0].
+      eapply (fuel_S (P := fun k => nfr_ne k Γ t = Some (T, v)) (k0; hk0)); intros k hk.
+      cbn [nfr_tmr]; fuel_rw; reflexivity.
+    + eapply fuel_one; intros k; cbn [nfr_tmr]; fuel_rw; reflexivity.
+Qed.
+
+Theorem nf_fuel_complete {Γ A t v} : NfTm Γ A t v ->
+  ∑ k, forall k', k <= k' -> nf_fuel k' Γ A t = Some v.
+Proof. intros h; destruct nfr_complete as (_&_&_&_&H&_); exact (H _ _ _ _ h). Qed.
+
+Theorem nf_ty_fuel_complete {Γ A v} : NfTy Γ A v ->
+  ∑ k, forall k', k <= k' -> nf_ty_fuel k' Γ A = Some v.
+Proof. intros h; destruct nfr_complete as [H _]; exact (H _ _ _ h). Qed.
+
+(** *** The normaliser on well-typed input *)
+
+Section NfFuelTyped.
+  Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de}
+    `{!ConvImplies de bn}.
+
+  (** On every well-typed term (type) the normaliser succeeds once the fuel is large enough. *)
+  Theorem nf_fuel_total {Γ A t} : [Γ |-[de] t : A] ->
+    ∑ k v, forall k', k <= k' -> nf_fuel k' Γ A t = Some v.
+  Proof.
+    intros h; destruct (nf_tm_total h) as [v hv]; destruct (nf_fuel_complete hv) as [k hk].
+    now exists k, v.
+  Qed.
+
+  Theorem nf_ty_fuel_total {Γ A} : [Γ |-[de] A] ->
+    ∑ k v, forall k', k <= k' -> nf_ty_fuel k' Γ A = Some v.
+  Proof.
+    intros h; destruct (nf_ty_total h) as [v hv]; destruct (nf_ty_fuel_complete hv) as [k hk].
+    now exists k, v.
+  Qed.
+
+  (** Conversion of two well-typed terms is decided by comparing the normaliser's outputs. *)
+  Theorem nf_fuel_decides_conv {Γ A t u} : [Γ |-[de] t : A] -> [Γ |-[de] u : A] ->
+    ∑ k v w, [× nf_fuel k Γ A t = Some v, nf_fuel k Γ A u = Some w &
+      ([Γ |-[de] t ≅ u : A] -> v = w) × (v = w -> [Γ |-[de] t ≅ u : A])].
+  Proof.
+    intros ht hu.
+    destruct (nf_fuel_total ht) as (k1&v&h1); destruct (nf_fuel_total hu) as (k2&w&h2).
+    assert (e1 : nf_fuel (max k1 k2) Γ A t = Some v) by (apply h1; lia).
+    assert (e2 : nf_fuel (max k1 k2) Γ A u = Some w) by (apply h2; lia).
+    exists (max k1 k2), v, w; split; [exact e1|exact e2|].
+    eapply nf_tm_conv_iff; [exact ht|exact hu|exact (nf_fuel_sound e1)|exact (nf_fuel_sound e2)].
+  Qed.
+
+  Theorem nf_ty_fuel_decides_conv {Γ A B} : [Γ |-[de] A] -> [Γ |-[de] B] ->
+    ∑ k v w, [× nf_ty_fuel k Γ A = Some v, nf_ty_fuel k Γ B = Some w &
+      ([Γ |-[de] A ≅ B] -> v = w) × (v = w -> [Γ |-[de] A ≅ B])].
+  Proof.
+    intros hA hB.
+    destruct (nf_ty_fuel_total hA) as (k1&v&h1); destruct (nf_ty_fuel_total hB) as (k2&w&h2).
+    assert (e1 : nf_ty_fuel (max k1 k2) Γ A = Some v) by (apply h1; lia).
+    assert (e2 : nf_ty_fuel (max k1 k2) Γ B = Some w) by (apply h2; lia).
+    exists (max k1 k2), v, w; split; [exact e1|exact e2|].
+    eapply nf_ty_conv_iff; [exact hA|exact hB|exact (nf_ty_fuel_sound e1)|exact (nf_ty_fuel_sound e2)].
+  Qed.
+End NfFuelTyped.
