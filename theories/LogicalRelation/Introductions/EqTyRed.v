@@ -300,4 +300,226 @@ Proof.
   split; assumption.
 Qed.
 
+(** ** Same heads with type components *)
+Lemma eqTySamePi {Γ l B B'} (ΠB : [Γ ||-Π<l> B ≅ B'])
+  (ihd : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) C C' (RC : [Δ ||-<l> C ≅ C']),
+    eqTyPair Δ (ParamRedTy.domL ΠB)⟨ρ⟩ (ParamRedTy.domR ΠB)⟨ρ⟩ C C')
+  (ihc : forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ]) (ha : [PolyRed.shpRed ΠB ρ h | Δ ||- a ≅ b : _])
+    C C' (RC : [Δ ||-<l> C ≅ C']),
+    eqTyPair Δ (ParamRedTy.codL ΠB)[a .: ρ >> tRel] (ParamRedTy.codR ΠB)[b .: ρ >> tRel] C C')
+  {C C'} (RC : [Γ ||-<l> C ≅ C']) :
+  isHeadType (whredtyL RC).(tyred_whnf) ->
+  head_eqb (whredtyL (LRPi' ΠB)).(tyred_whnf) (whredtyL RC).(tyred_whnf) = true ->
+  eqTyWh (LRPi' ΠB) RC.
+Proof.
+  intros wC hh; unfold eqTyWh.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redL ΠB)) as hFB.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redR ΠB)) as hFB'.
+  pose proof (wfc_wft hFB) as hΓ.
+  remember (whredtyL RC).(tyred_whnf) as CL eqn:eCL.
+  destruct wC as [s|gr F G| | |gr F G|F x y|gr F G|F| |P]; cbn in hh; try discriminate hh.
+  apply Nat.eqb_eq in hh; subst gr.
+  destruct (invLR_whnfEq RC ProdType (eq_sym eCL)) as [ΠC [eRC eF eG eg]]; subst RC;
+    cbn in eF, eG, eg |- *.
+  subst F G; rewrite eg, Nat.eqb_refl.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redL ΠC)) as hFC.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redR ΠC)) as hFC'.
+  assert (ihd0 : forall C C' (RC : [Γ ||-<l> C ≅ C']),
+    eqTyPair Γ (ParamRedTy.domL ΠB) (ParamRedTy.domR ΠB) C C').
+  { intros C0 C0' RC0; pose proof (ihd Γ wk_id hΓ C0 C0' RC0) as h0.
+    rewrite !wk_id_ren_on in h0; exact h0. }
+  destruct (eqTyPolyIH ΠB ΠC hFB hFB' hFC hFC' ihd0 ihc) as [p1 p2 p3 p4].
+  split; [exact p1|exact p2].
+Qed.
+
+Lemma eqTySameSig {Γ l B B'} (ΠB : [Γ ||-Σ<l> B ≅ B'])
+  (ihd : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) C C' (RC : [Δ ||-<l> C ≅ C']),
+    eqTyPair Δ (ParamRedTy.domL ΠB)⟨ρ⟩ (ParamRedTy.domR ΠB)⟨ρ⟩ C C')
+  (ihc : forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ]) (ha : [PolyRed.shpRed ΠB ρ h | Δ ||- a ≅ b : _])
+    C C' (RC : [Δ ||-<l> C ≅ C']),
+    eqTyPair Δ (ParamRedTy.codL ΠB)[a .: ρ >> tRel] (ParamRedTy.codR ΠB)[b .: ρ >> tRel] C C')
+  {C C'} (RC : [Γ ||-<l> C ≅ C']) :
+  isHeadType (whredtyL RC).(tyred_whnf) ->
+  head_eqb (whredtyL (LRSig' ΠB)).(tyred_whnf) (whredtyL RC).(tyred_whnf) = true ->
+  eqTyWh (LRSig' ΠB) RC.
+Proof.
+  intros wC hh; unfold eqTyWh.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redL ΠB)) as hFB.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redR ΠB)) as hFB'.
+  pose proof (wfc_wft hFB) as hΓ.
+  remember (whredtyL RC).(tyred_whnf) as CL eqn:eCL.
+  destruct wC as [s|gr F G| | |gr F G|F x y|gr F G|F| |P]; cbn in hh; try discriminate hh.
+  apply Nat.eqb_eq in hh; subst gr.
+  destruct (invLR_whnfEq RC SigType (eq_sym eCL)) as [ΠC [eRC eF eG eg]]; subst RC;
+    cbn in eF, eG, eg |- *.
+  subst F G; rewrite eg, Nat.eqb_refl.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redL ΠC)) as hFC.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redR ΠC)) as hFC'.
+  assert (ihd0 : forall C C' (RC : [Γ ||-<l> C ≅ C']),
+    eqTyPair Γ (ParamRedTy.domL ΠB) (ParamRedTy.domR ΠB) C C').
+  { intros C0 C0' RC0; pose proof (ihd Γ wk_id hΓ C0 C0' RC0) as h0.
+    rewrite !wk_id_ren_on in h0; exact h0. }
+  destruct (eqTyPolyIH ΠB ΠC hFB hFB' hFC hFC' ihd0 ihc) as [p1 p2 p3 p4].
+  split; [exact p3|exact p4].
+Qed.
+
+Lemma eqTySameSigW {Γ l B B'} (ΠB : [Γ ||-Σw<l> B ≅ B'])
+  (ihd : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) C C' (RC : [Δ ||-<l> C ≅ C']),
+    eqTyPair Δ (ParamRedTy.domL ΠB)⟨ρ⟩ (ParamRedTy.domR ΠB)⟨ρ⟩ C C')
+  (ihc : forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ]) (ha : [PolyRed.shpRed ΠB ρ h | Δ ||- a ≅ b : _])
+    C C' (RC : [Δ ||-<l> C ≅ C']),
+    eqTyPair Δ (ParamRedTy.codL ΠB)[a .: ρ >> tRel] (ParamRedTy.codR ΠB)[b .: ρ >> tRel] C C')
+  {C C'} (RC : [Γ ||-<l> C ≅ C']) :
+  isHeadType (whredtyL RC).(tyred_whnf) ->
+  head_eqb (whredtyL (LRSigW' ΠB)).(tyred_whnf) (whredtyL RC).(tyred_whnf) = true ->
+  eqTyWh (LRSigW' ΠB) RC.
+Proof.
+  intros wC hh; unfold eqTyWh.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redL ΠB)) as hFB.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redR ΠB)) as hFB'.
+  pose proof (wfc_wft hFB) as hΓ.
+  remember (whredtyL RC).(tyred_whnf) as CL eqn:eCL.
+  destruct wC as [s|gr F G| | |gr F G|F x y|gr F G|F| |P]; cbn in hh; try discriminate hh.
+  apply Nat.eqb_eq in hh; subst gr.
+  destruct (invLR_whnfEq RC SigWType (eq_sym eCL)) as [ΠC [eRC eF eG eg]]; subst RC;
+    cbn in eF, eG, eg |- *.
+  subst F G; rewrite eg, Nat.eqb_refl.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redL ΠC)) as hFC.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redR ΠC)) as hFC'.
+  assert (ihd0 : forall C C' (RC : [Γ ||-<l> C ≅ C']),
+    eqTyPair Γ (ParamRedTy.domL ΠB) (ParamRedTy.domR ΠB) C C').
+  { intros C0 C0' RC0; pose proof (ihd Γ wk_id hΓ C0 C0' RC0) as h0.
+    rewrite !wk_id_ren_on in h0; exact h0. }
+  destruct (eqTyPolyIH ΠB ΠC hFB hFB' hFC hFC' ihd0 ihc) as [p1 p2 p3 p4].
+  split; [exact p3|exact p4].
+Qed.
+
+(** ** Identity types: the endpoints are compared after a cast, with [eqRedStmt] *)
+Lemma restRed1 {Γ D D' bL bR} :
+  [Γ |- D : tProp] -> [Γ |- D' : tProp] -> [Γ |- D ≅ D' : tProp] ->
+  (forall X, [Γ |- X] -> [Γ |- X ≅ tPrf D] ->
+    [Γ,, X |- bL : tProp] × [Γ,, X |- bR : tProp] × [Γ,, X |- bL ≅ bR : tProp]) ->
+  [Γ ||-Prop pAnd D (tPall (tPrf D) bL) ≅ pAnd D' (tPall (tPrf D') bR) :Prop].
+Proof.
+  intros tD tD' cD hb.
+  pose proof (gobs_wft_prf tD) as hXL; pose proof (gobs_wft_prf tD') as hXR.
+  pose proof (convty_term (convtm_prf cD)) as cX.
+  assert (cXL : [Γ |- tPrf D ≅ tPrf D]) by (now eapply lrefl).
+  assert (cXR : [Γ |- tPrf D' ≅ tPrf D]) by (now symmetry).
+  destruct (hb _ hXL cXL) as (tbL & _ & cb).
+  destruct (hb _ hXR cXR) as (_ & tbR & _).
+  apply propRed_pAnd; [exact tD|exact tD'| | |exact cD|].
+  - exact (ty_pall hXL tbL).
+  - exact (ty_pall hXR tbR).
+  - exact (convtm_pall hXL cX cb).
+Qed.
+
+Section IdRest.
+Context {l} (E : forall Γ A A' (RA : [Γ ||-<l> A ≅ A']), eqRedStmt RA).
+
+Lemma idBody {Γ AS AS' AT AT' xS xS' yS yS' xT xT' yT yT'}
+  (RS : [Γ ||-<l> AS ≅ AS']) (RT : [Γ ||-<l> AT ≅ AT'])
+  (RxS : [RS | Γ ||- xS ≅ xS' : _]) (RyS : [RS | Γ ||- yS ≅ yS' : _])
+  (RxT : [RT | Γ ||- xT ≅ xT' : _]) (RyT : [RT | Γ ||- yT ≅ yT' : _])
+  (cD : [Γ |- tEqTy AS AT ≅ tEqTy AS' AT' : tProp]) {X} :
+  [Γ |- X] -> [Γ |- X ≅ tPrf (tEqTy AS AT)] ->
+  [Γ,, X ||-Prop pAnd (tEq AT⟨↑⟩ (tCast AS⟨↑⟩ AT⟨↑⟩ (tRel 0) xS⟨↑⟩) xT⟨↑⟩)
+                       (tEq AT⟨↑⟩ (tCast AS⟨↑⟩ AT⟨↑⟩ (tRel 0) yS⟨↑⟩) yT⟨↑⟩)
+     ≅ pAnd (tEq AT'⟨↑⟩ (tCast AS'⟨↑⟩ AT'⟨↑⟩ (tRel 0) xS'⟨↑⟩) xT'⟨↑⟩)
+            (tEq AT'⟨↑⟩ (tCast AS'⟨↑⟩ AT'⟨↑⟩ (tRel 0) yS'⟨↑⟩) yT'⟨↑⟩) :Prop].
+Proof.
+  intros hX cX.
+  assert (hΓX : [|- Γ,, X]) by (apply wfc_cons; [exact (wfc_wft hX)|exact hX]).
+  pose (KS := wkLR _ _ _ RS); pose (KT := wkLR _ _ _ RT).
+  pose (RS1 := wkRed KS (@wk1 Γ X) hΓX); pose (RT1 := wkRed KT (@wk1 Γ X) hΓX).
+  assert (he : [Γ,, X |- tRel 0 : tPrf (tEqTy AS⟨@wk1 Γ X⟩ AT⟨@wk1 Γ X⟩)]).
+  { rewrite !wk1_ren_on; eapply ty_conv; [exact (ty_var0 hX)|exact (convty_wk1 hX cX)]. }
+  assert (he' : [Γ,, X |- tRel 0 : tPrf (tEqTy AS'⟨@wk1 Γ X⟩ AT'⟨@wk1 Γ X⟩)]).
+  { eapply ty_conv; [exact he|]; rewrite !wk1_ren_on.
+    exact (convty_wk1 (A := tPrf (tEqTy AS AT)) (B := tPrf (tEqTy AS' AT')) hX
+      (convty_term (convtm_prf cD))). }
+  pose proof (castRed RS1 RT1 _ _ _ _ he he' (wkRedTm KS (@wk1 Γ X) hΓX RxS)) as Rcx.
+  pose proof (castRed RS1 RT1 _ _ _ _ he he' (wkRedTm KS (@wk1 Γ X) hΓX RyS)) as Rcy.
+  pose proof (E _ _ _ RT1 _ _ _ _ Rcx (wkRedTm KT (@wk1 Γ X) hΓX RxT)) as Ex.
+  pose proof (E _ _ _ RT1 _ _ _ _ Rcy (wkRedTm KT (@wk1 Γ X) hΓX RyT)) as Ey.
+  rewrite !wk1_ren_on in Ex, Ey.
+  destruct (escapeProp Ex) as (t1 & t1' & c1); destruct (escapeProp Ey) as (t2 & t2' & c2).
+  exact (propRed_pAnd t1 t1' t2 t2' c1 c2).
+Qed.
+
+Lemma idRest {Γ AS AS' AT AT' xS xS' yS yS' xT xT' yT yT'}
+  (RS : [Γ ||-<l> AS ≅ AS']) (RT : [Γ ||-<l> AT ≅ AT'])
+  (RxS : [RS | Γ ||- xS ≅ xS' : _]) (RyS : [RS | Γ ||- yS ≅ yS' : _])
+  (RxT : [RT | Γ ||- xT ≅ xT' : _]) (RyT : [RT | Γ ||- yT ≅ yT' : _])
+  (dom : [Γ ||-Prop tEqTy AS AT ≅ tEqTy AS' AT' :Prop]) :
+  [Γ ||-Prop eqTyId AS xS yS AT xT yT ≅ eqTyId AS' xS' yS' AT' xT' yT' :Prop].
+Proof.
+  destruct (escapeProp dom) as (tD & tD' & cD).
+  unfold eqTyId, eqTyIdRest; apply restRed1; tea.
+  intros X hX cX; exact (escapeProp (idBody RS RT RxS RyS RxT RyT cD hX cX)).
+Qed.
+
+Lemma eqTySameId {Γ B B'} (IB : [Γ ||-Id<l> B ≅ B'])
+  (ih : forall C C' (RC : [Γ ||-<l> C ≅ C']), eqTyPair Γ (IdRedTy.tyL IB) (IdRedTy.tyR IB) C C')
+  {C C'} (RC : [Γ ||-<l> C ≅ C']) :
+  isHeadType (whredtyL RC).(tyred_whnf) ->
+  head_eqb (whredtyL (LRId' IB)).(tyred_whnf) (whredtyL RC).(tyred_whnf) = true ->
+  eqTyWh (LRId' IB) RC.
+Proof.
+  intros wC hh; unfold eqTyWh.
+  remember (whredtyL RC).(tyred_whnf) as CL eqn:eCL.
+  destruct wC as [s|gr F G| | |gr F G|F x y|gr F G|F| |P]; cbn in hh; try discriminate hh.
+  destruct (invLR_whnfEq RC IdType (eq_sym eCL)) as [IC [eRC eA ex ey]]; subst RC;
+    cbn in eA, ex, ey |- *.
+  subst F x y.
+  destruct (ih _ _ (IdRedTy.tyRed IC)) as [dBC dCB].
+  split.
+  - exact (idRest (IdRedTy.tyRed IB) (IdRedTy.tyRed IC) (IdRedTy.lhsRed IB) (IdRedTy.rhsRed IB)
+      (IdRedTy.lhsRed IC) (IdRedTy.rhsRed IC) dBC).
+  - exact (idRest (IdRedTy.tyRed IC) (IdRedTy.tyRed IB) (IdRedTy.lhsRed IC) (IdRedTy.rhsRed IC)
+      (IdRedTy.lhsRed IB) (IdRedTy.rhsRed IB) dCB).
+Qed.
+
+End IdRest.
+
+(** ** The main theorem, at a level where the equalities of terms are reducible *)
+Theorem eqTyRed_lvl {l} (E : forall Γ A A' (RA : [Γ ||-<l> A ≅ A']), eqRedStmt RA)
+  {Γ B B'} (RB : [Γ ||-<l> B ≅ B']) :
+  forall C C' (RC : [Γ ||-<l> C ≅ C']), eqTyPair Γ B B' C C'.
+Proof.
+  revert E; indLR RB.
+  - intros h E C C' RC; apply (eqTyDispatch (LRU_ h) RC); exact (eqTySameU h RC).
+  - intros neB E C C' RC; apply (eqTyDispatch (LRne_ l neB) RC); intros _ hh; exfalso.
+    destruct neB as [N rN N' rN' eqN]; cbn in hh.
+    rewrite head_eqb_sym, (whne_head_eqb (convneu_whne eqN)) in hh; discriminate hh.
+  - intros ΠB ihd ihc E C C' RC; apply (eqTyDispatch (LRPi' ΠB) RC).
+    exact (eqTySamePi ΠB (fun Δ ρ h => @ihd Δ ρ h E) (fun Δ a b ρ h ha => @ihc Δ a b ρ h ha E) RC).
+  - intros NB E C C' RC; apply (eqTyDispatch (LRNat_ l NB) RC); exact (eqTySameNat NB RC).
+  - intros NB E C C' RC; apply (eqTyDispatch (LREmpty_ l NB) RC); exact (eqTySameEmpty NB RC).
+  - intros ΣB ihd ihc E C C' RC; apply (eqTyDispatch (LRSig' ΣB) RC).
+    exact (eqTySameSig ΣB (fun Δ ρ h => @ihd Δ ρ h E) (fun Δ a b ρ h ha => @ihc Δ a b ρ h ha E) RC).
+  - intros IB ih E C C' RC; apply (eqTyDispatch (LRId' IB) RC); exact (eqTySameId E IB (ih E) RC).
+  - intros ΣB ihd ihc E C C' RC; apply (eqTyDispatch (LRSigW' ΣB) RC).
+    exact (eqTySameSigW ΣB (fun Δ ρ h => @ihd Δ ρ h E) (fun Δ a b ρ h ha => @ihc Δ a b ρ h ha E) RC).
+  - intros LB ih E C C' RC; apply (eqTyDispatch (LRList' LB) RC); exact (eqTySameList LB (ih E) RC).
+  - intros PB E C C' RC; apply (eqTyDispatch (LRPropSort_ l PB) RC); exact (eqTySamePropSort PB RC).
+  - intros PB E C C' RC; apply (eqTyDispatch (LRPrf_ l PB) RC); exact (eqTySamePrf PB RC).
+Qed.
+
+(** ** Level by level *)
+Corollary eqTyRedLR0 : eqTyRedStmt zero.
+Proof.
+  intros Γ B B' C C' RB RC.
+  exact (fst (eqTyRed_lvl (fun Γ0 A A' RA => eqRed0 RA) RB C C' RC)).
+Qed.
+
+Theorem eqRedLR {Γ l A A'} (RA : [Γ ||-<l> A ≅ A']) : eqRedStmt RA.
+Proof. apply eqRed_gen; intros l' h; destruct h; exact eqTyRedLR0. Qed.
+
+Theorem eqTyRedLR {l} : eqTyRedStmt l.
+Proof.
+  intros Γ B B' C C' RB RC.
+  exact (fst (eqTyRed_lvl (fun Γ0 A A' RA => eqRedLR RA) RB C C' RC)).
+Qed.
+
 End EqTyRed.
