@@ -627,3 +627,211 @@ Proof.
 Qed.
 
 End CastReflId.
+
+(** ** The class of a type, and the main theorem *)
+Section CastReflAll.
+Context `{GenericTypingProperties}.
+
+Definition castReflClass Γ l A : Type :=
+  forall S (RAS : [Γ ||-<l> A ≅ S]) T (RST : [Γ ||-<l> S ≅ T]), castReflStmt RST.
+
+Lemma castReflClass_trans {Γ l A A2} : castReflClass Γ l A -> [Γ ||-<l> A ≅ A2] -> castReflClass Γ l A2.
+Proof. intros c RAA2 S RAS; exact (c S (transLR RAA2 RAS).(transRed)). Qed.
+
+Lemma castReflClass_at {Γ l A S T} : castReflClass Γ l A -> [Γ ||-<l> A ≅ S] ->
+  forall (RST : [Γ ||-<l> S ≅ T]), castReflStmt RST.
+Proof. intros c RAS RST; exact (c S RAS T RST). Qed.
+
+Definition PolyReflClass Γ l F G : Type :=
+  (forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]), castReflClass Δ l F⟨ρ⟩) ×
+  (forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) a b F3 (RF : [Δ ||-<l> F⟨ρ⟩ ≅ F3]),
+     [RF | Δ ||- a ≅ b : _] -> castReflClass Δ l G[a .: ρ >> tRel]).
+
+Lemma polyReflClassOfIH {Γ l F F' G G'} (P : PolyRed Γ l F F' G G')
+  (ihd : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]), castReflClass Δ l F⟨ρ⟩)
+  (ihc : forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ]), [PolyRed.shpRed P ρ h | Δ ||- a ≅ b : _] ->
+     castReflClass Δ l G[a .: ρ >> tRel]) :
+  PolyReflClass Γ l F G.
+Proof.
+  split; [exact ihd|].
+  intros Δ ρ h a b F3 RF hab.
+  exact (ihc Δ a b ρ h (fst (irrLR RF (PolyRed.shpRed P ρ h) _ _) hab)).
+Qed.
+
+Lemma polyReflClassTransfer {Γ l F1 F2 G1 G2} (P : PolyRed Γ l F1 F2 G1 G2) :
+  PolyReflClass Γ l F1 G1 -> PolyReflClass Γ l F2 G2.
+Proof.
+  intros [cd cc]; split.
+  - intros Δ ρ h; exact (castReflClass_trans (cd Δ ρ h) (PolyRed.shpRed P ρ h)).
+  - intros Δ ρ h a b F3 RF hab.
+    assert (haa : [PolyRed.shpRed P ρ h | Δ ||- a ≅ a : _]).
+    { exact (irrLRConv (symmetry (PolyRed.shpRed P ρ h)) RF (PolyRed.shpRed P ρ h) (lreflRedTm hab)). }
+    exact (castReflClass_trans (cc Δ ρ h a a _ (PolyRed.shpRed P ρ h) haa) (PolyRed.posRed P ρ h haa)).
+Qed.
+
+Lemma polyReflClassDom0 {Γ l F G} (wfΓ : [|- Γ]) (c : PolyReflClass Γ l F G) : castReflClass Γ l F.
+Proof. pose proof (fst c Γ wk_id wfΓ) as h; rewrite wk_id_ren_on in h; exact h. Qed.
+
+Lemma polyReflClassCod0 {Γ l F G} (wfΓ : [|- Γ]) (c : PolyReflClass Γ l F G) a b F3
+  (RF : [Γ ||-<l> F ≅ F3]) : [RF | Γ ||- a ≅ b : _] -> castReflClass Γ l G[a..].
+Proof.
+  intros hab.
+  assert (RF' : [Γ ||-<l> F⟨@wk_id Γ⟩ ≅ F3]) by (rewrite wk_id_ren_on; exact RF).
+  assert (hab' : [RF' | Γ ||- a ≅ b : _]) by (eapply (irrLREq RF RF'); [now rewrite wk_id_ren_on|exact hab]).
+  pose proof (snd c Γ wk_id wfΓ a b F3 RF' hab') as h.
+  rewrite (eq_subst_scons (Γ := Γ) a G), wk_id_ren_on; exact h.
+Qed.
+
+(** *** Type formers, through the weak-head normal forms *)
+Lemma castReflPiCls {Γ l S T} (ΠST : [Γ ||-Π<l> S ≅ T])
+  (cls : PolyReflClass Γ l (ParamRedTy.domL ΠST) (ParamRedTy.codL ΠST)) : castReflStmt (LRPi' ΠST).
+Proof.
+  pose (RS0 := redFwd (LRPi' ΠST) : [Γ ||-<l> tProd (ParamRedTy.grd ΠST) (ParamRedTy.domL ΠST) (ParamRedTy.codL ΠST)
+                  ≅ tProd (ParamRedTy.grd ΠST) (ParamRedTy.domR ΠST) (ParamRedTy.codR ΠST)]).
+  eapply (castReflFwd (LRPi' ΠST) RS0).
+  - exact (ParamRedTyPack.red (ParamRedTy.redL ΠST)).
+  - exact (ParamRedTyPack.red (ParamRedTy.redR ΠST)).
+  - constructor.
+  - destruct cls as [cd cc].
+    eapply (castReflPiWh RS0).
+    + intros Δ ρ h R.
+      exact (cd Δ ρ h _ (PolyRed.shpRed (normRedΠ RS0) ρ h) _ R).
+    + intros Δ ρ h c a hca R.
+      exact (cc Δ ρ h c a _ (PolyRed.shpRed (normRedΠ RS0) ρ h) hca _ (lrefl R) _ R).
+Qed.
+
+Lemma castReflSigCls {Γ l S T} (ΣST : [Γ ||-Σ<l> S ≅ T])
+  (cls : PolyReflClass Γ l (ParamRedTy.domL ΣST) (ParamRedTy.codL ΣST)) : castReflStmt (LRSig' ΣST).
+Proof.
+  pose proof (wfc_wft (ParamRedTyPack.domTy (ParamRedTy.redL ΣST))) as wfΓ.
+  pose (RS0 := redFwd (LRSig' ΣST) : [Γ ||-<l> tSig (ParamRedTy.grd ΣST) (ParamRedTy.domL ΣST) (ParamRedTy.codL ΣST)
+                  ≅ tSig (ParamRedTy.grd ΣST) (ParamRedTy.domR ΣST) (ParamRedTy.codR ΣST)]).
+  eapply (castReflFwd (LRSig' ΣST) RS0).
+  - exact (ParamRedTyPack.red (ParamRedTy.redL ΣST)).
+  - exact (ParamRedTyPack.red (ParamRedTy.redR ΣST)).
+  - constructor.
+  - eapply (castReflSigWh RS0).
+    + intros R; exact (polyReflClassDom0 wfΓ cls _ (lrefl R) _ R).
+    + intros c a RF hca R; exact (polyReflClassCod0 wfΓ cls c a _ RF hca _ (lrefl R) _ R).
+Qed.
+
+Lemma castReflSigWCls {Γ l S T} (ΣST : [Γ ||-Σw<l> S ≅ T])
+  (cls : PolyReflClass Γ l (ParamRedTy.domL ΣST) (ParamRedTy.codL ΣST)) : castReflStmt (LRSigW' ΣST).
+Proof.
+  pose proof (wfc_wft (ParamRedTyPack.domTy (ParamRedTy.redL ΣST))) as wfΓ.
+  pose (RS0 := redFwd (LRSigW' ΣST) : [Γ ||-<l> tSigW (ParamRedTy.grd ΣST) (ParamRedTy.domL ΣST) (ParamRedTy.codL ΣST)
+                  ≅ tSigW (ParamRedTy.grd ΣST) (ParamRedTy.domR ΣST) (ParamRedTy.codR ΣST)]).
+  eapply (castReflFwd (LRSigW' ΣST) RS0).
+  - exact (ParamRedTyPack.red (ParamRedTy.redL ΣST)).
+  - exact (ParamRedTyPack.red (ParamRedTy.redR ΣST)).
+  - constructor.
+  - eapply (castReflSigWWh RS0).
+    + intros R; exact (polyReflClassDom0 wfΓ cls _ (lrefl R) _ R).
+    + intros c a RF hca R; exact (polyReflClassCod0 wfΓ cls c a _ RF hca _ (lrefl R) _ R).
+Qed.
+
+Lemma castReflListCls {Γ l S T} (LST : [Γ ||-List<l> S ≅ T])
+  (cls : castReflClass Γ l (ListRedTy.parL LST)) : castReflStmt (LRList' LST).
+Proof.
+  pose (RS0 := redFwd (LRList' LST) : [Γ ||-<l> tList (ListRedTy.parL LST) ≅ tList (ListRedTy.parR LST)]).
+  eapply (castReflFwd (LRList' LST) RS0).
+  - exact (ListRedTy.redL LST).
+  - exact (ListRedTy.redR LST).
+  - constructor.
+  - eapply (castReflListWh RS0).
+    intros R; exact (cls _ (lrefl R) _ R).
+Qed.
+
+Lemma castReflIdCls {Γ l S T} (IST : [Γ ||-Id<l> S ≅ T]) : castReflStmt (LRId' IST).
+Proof.
+  pose (RS0 := redFwd (LRId' IST) : [Γ ||-<l> tId (IdRedTy.tyL IST) (IdRedTy.lhsL IST) (IdRedTy.rhsL IST)
+                  ≅ tId (IdRedTy.tyR IST) (IdRedTy.lhsR IST) (IdRedTy.rhsR IST)]).
+  eapply (castReflFwd (LRId' IST) RS0).
+  - exact (IdRedTy.redL IST).
+  - exact (IdRedTy.redR IST).
+  - constructor.
+  - exact (castReflIdWh RS0).
+Qed.
+
+Theorem castReflClassAll {Γ l A A'} (RA : [Γ ||-<l> A ≅ A']) : castReflClass Γ l A.
+Proof.
+  indLR RA.
+  - intros h S RAS T RST.
+    destruct (invLREqL RAS (redtywf_red (URedTy.redL h)) UnivType) as [hAS _].
+    destruct (invLREqL RST (redtywf_red (URedTy.redR hAS)) UnivType) as [hST eRST]; subst RST.
+    pose proof (whredL_conv (LRU_ hST)) as cS; cbn in cS.
+    refine (castReflSort _ _ (URedTy.redL hST) (URedTy.redR hST) cS _); [constructor|].
+    intros; now eapply redtm_castUniv.
+  - intros neA S RAS T RST.
+    destruct neA as [N rA N' rA' eqN].
+    assert (wN : whne N) by now eapply convneu_whne.
+    destruct (invLREqL RAS (redtywf_red rA) (NeType wN)) as [neAS [_ eN]].
+    assert (wS : whne (neRedTy.tyR neAS)).
+    { destruct neAS as [M rM M' rM' eqM]; cbn in *; eapply convneu_whne; now symmetry. }
+    destruct (invLREqL RST (redtywf_red (neRedTy.redR neAS)) (NeType wS)) as [neST [eRST _]]; subst RST.
+    exact (castReflNe neST).
+  - intros ΠA ihd ihc S RAS T RST.
+    pose proof (polyReflClassOfIH ΠA ihd ihc) as clsA.
+    destruct (invLREqL RAS (redtywf_red (ParamRedTyPack.red (ParamRedTy.redL ΠA))) ProdType)
+      as [ΠAS [_ eF eG _]]; cbn in eF, eG.
+    destruct (invLREqL RST (redtywf_red (ParamRedTyPack.red (ParamRedTy.redR ΠAS))) ProdType)
+      as [ΠST [eRST eF' eG' _]]; subst RST; cbn in eF', eG'.
+    apply castReflPiCls.
+    rewrite eF', eG'; apply (polyReflClassTransfer ΠAS); rewrite eF, eG; exact clsA.
+  - intros h S RAS T RST.
+    destruct (invLREqL RAS (redtywf_red (NatRedTy.redL h)) NatType) as [hAS _].
+    destruct (invLREqL RST (redtywf_red (NatRedTy.redR hAS)) NatType) as [hST eRST]; subst RST.
+    pose proof (whredL_conv (LRNat_ l hST)) as cS; cbn in cS.
+    refine (castReflSort _ _ (NatRedTy.redL hST) (NatRedTy.redR hST) cS _); [constructor|].
+    intros; now eapply redtm_castNat.
+  - intros h S RAS T RST.
+    destruct (invLREqL RAS (redtywf_red (EmptyRedTy.redL h)) EmptyType) as [hAS _].
+    destruct (invLREqL RST (redtywf_red (EmptyRedTy.redR hAS)) EmptyType) as [hST eRST]; subst RST.
+    pose proof (whredL_conv (LREmpty_ l hST)) as cS; cbn in cS.
+    refine (castReflSort _ _ (EmptyRedTy.redL hST) (EmptyRedTy.redR hST) cS _); [constructor|].
+    intros; now eapply redtm_castEmpty.
+  - intros ΣA ihd ihc S RAS T RST.
+    pose proof (polyReflClassOfIH ΣA ihd ihc) as clsA.
+    destruct (invLREqL RAS (redtywf_red (ParamRedTyPack.red (ParamRedTy.redL ΣA))) SigType)
+      as [ΣAS [_ eF eG _]]; cbn in eF, eG.
+    destruct (invLREqL RST (redtywf_red (ParamRedTyPack.red (ParamRedTy.redR ΣAS))) SigType)
+      as [ΣST [eRST eF' eG' _]]; subst RST; cbn in eF', eG'.
+    apply castReflSigCls.
+    rewrite eF', eG'; apply (polyReflClassTransfer ΣAS); rewrite eF, eG; exact clsA.
+  - intros IA _ S RAS T RST.
+    destruct (invLREqL RAS (redtywf_red (IdRedTy.redL IA)) IdType) as [IAS _].
+    destruct (invLREqL RST (redtywf_red (IdRedTy.redR IAS)) IdType) as [IST [eRST _ _ _]]; subst RST.
+    exact (castReflIdCls IST).
+  - intros ΣA ihd ihc S RAS T RST.
+    pose proof (polyReflClassOfIH ΣA ihd ihc) as clsA.
+    destruct (invLREqL RAS (redtywf_red (ParamRedTyPack.red (ParamRedTy.redL ΣA))) SigWType)
+      as [ΣAS [_ eF eG _]]; cbn in eF, eG.
+    destruct (invLREqL RST (redtywf_red (ParamRedTyPack.red (ParamRedTy.redR ΣAS))) SigWType)
+      as [ΣST [eRST eF' eG' _]]; subst RST; cbn in eF', eG'.
+    apply castReflSigWCls.
+    rewrite eF', eG'; apply (polyReflClassTransfer ΣAS); rewrite eF, eG; exact clsA.
+  - intros LA ihp S RAS T RST.
+    destruct (invLREqL RAS (redtywf_red (ListRedTy.redL LA)) ListType) as [LAS [_ eP]]; cbn in eP.
+    destruct (invLREqL RST (redtywf_red (ListRedTy.redR LAS)) ListType) as [LST [eRST eP']];
+      subst RST; cbn in eP'.
+    apply castReflListCls.
+    rewrite eP'; apply (castReflClass_trans (A := ListRedTy.parL LAS)).
+    + rewrite eP; exact ihp.
+    + exact (ListRedTy.parRed LAS).
+  - intros h S RAS T RST.
+    destruct (invLREqL RAS (redtywf_red (PropRedTy.redL h)) PropSortType) as [hAS _].
+    destruct (invLREqL RST (redtywf_red (PropRedTy.redR hAS)) PropSortType) as [hST eRST]; subst RST.
+    pose proof (whredL_conv (LRPropSort_ l hST)) as cS; cbn in cS.
+    refine (castReflSort _ _ (PropRedTy.redL hST) (PropRedTy.redR hST) cS _); [constructor|].
+    intros; now eapply redtm_castProp.
+  - intros h S RAS T RST.
+    destruct (invLREqL RAS (redtywf_red (PrfRedTy.redL h)) PrfType) as [hAS _].
+    destruct (invLREqL RST (redtywf_red (PrfRedTy.redR hAS)) PrfType) as [hST [eRST _]]; subst RST.
+    exact (castReflPrf hST).
+Qed.
+
+(** The rule Cast-Refl in the logical relation. *)
+Theorem castRefl {Γ l S T} (RST : [Γ ||-<l> S ≅ T]) : castReflStmt RST.
+Proof. exact (castReflClassAll RST S (lrefl RST) T RST). Qed.
+
+End CastReflAll.
