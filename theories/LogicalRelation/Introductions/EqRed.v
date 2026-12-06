@@ -376,4 +376,82 @@ Qed.
 
 End EqSig.
 
+Ltac wkid h := repeat (first [rewrite <- eq_subst_scons in h | rewrite wk_id_ren_on in h]).
+
+(** ** Weak Σ types: the equality follows the two terms to pairs *)
+Section EqSigW.
+Context {Γ l A A'} (ΣA : [Γ ||-Σw<l> A ≅ A'])
+  (ihdom : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]), eqRedStmt (PolyRed.shpRed ΣA ρ h))
+  (ihcod : forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ])
+    (ha : [PolyRed.shpRed ΣA ρ h | Δ ||- a ≅ b : _]), eqRedStmt (PolyRed.posRed ΣA ρ h ha)).
+
+Notation F := (ParamRedTy.domL ΣA).
+Notation G := (ParamRedTy.codL ΣA).
+Notation F' := (ParamRedTy.domR ΣA).
+Notation G' := (ParamRedTy.codR ΣA).
+Notation g := (ParamRedTy.grd ΣA).
+
+Lemma eqRedSigW : eqRedStmt (LRSigW' ΣA).
+Proof.
+  intros u u' v v' Ru Rv.
+  apply (eqRed_wh (LRSigW' ΣA) Ru Rv); cbn.
+  intros rA rA' cA cA' cAA hu hv hu' hv' cu cv.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redL ΣA)) as hF.
+  pose proof (ParamRedTyPack.codTy (ParamRedTy.redL ΣA)) as hG.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redR ΣA)) as hF'.
+  pose proof (ParamRedTyPack.codTy (ParamRedTy.redR ΣA)) as hG'.
+  pose proof (ParamRedTy.eq ΣA) as cS; cbn in cS.
+  pose proof (wfc_wft hF) as hΓ.
+  destruct Ru as [nu nu' ru ru' eu pu]; destruct Rv as [nv nv' rv rv' ev pv]; cbn in *.
+  assert (ru'' : [Γ |- u' ⤳* nu' : tSigW g F' G']) by (eapply redtm_conv; [exact (tmr_wf_red ru')|exact cS]).
+  assert (rv'' : [Γ |- v' ⤳* nv' : tSigW g F' G']) by (eapply redtm_conv; [exact (tmr_wf_red rv')|exact cS]).
+  pose proof (tmr_wf_r ru) as hnu; pose proof (tmr_wf_r rv) as hnv.
+  assert (hnu' : [Γ |- nu' : tSigW g F' G']) by (eapply ty_conv; [exact (tmr_wf_r ru')|exact cS]).
+  assert (hnv' : [Γ |- nv' : tSigW g F' G']) by (eapply ty_conv; [exact (tmr_wf_r rv')|exact cS]).
+  eapply propRed_red; [eapply redtm_eqSigWL; [exact hF|exact hG|exact (tmr_wf_red ru)|exact hv]
+    |eapply redtm_eqSigWL; [exact hF'|exact hG'|exact ru''|exact hv']|].
+  destruct pu as [A1 A1' B1 B1' a1 a1' a2 a2' hA1 hB1 ha1 ha2 hA1' hB1' ha1' ha2' cT1 cT1' rfst rsnd
+    |n n' [hn hn' cn]]; cbn in *.
+  - eapply propRed_red; [eapply redtm_eqSigWR; [exact hF|exact hG|exact hnu|exact (tmr_wf_red rv)]
+      |eapply redtm_eqSigWR; [exact hF'|exact hG'|exact hnu'|exact rv'']|].
+    destruct pv as [A2 A2' B2 B2' b1 b1' b2 b2' hA2 hB2 hb1 hb2 hA2' hB2' hb1' hb2' cT2 cT2' rfst2 rsnd2
+      |n n' [hn hn' cn]]; cbn in *.
+    + (* two pairs: the equality of the components *)
+      pose proof (escapeTm _ (rfst Γ wk_id hΓ)) as (ha1F & ha1F' & _).
+      pose proof (escapeTm _ (rfst2 Γ wk_id hΓ)) as (hb1F & hb1F' & _).
+      pose proof (escapeTm _ (rsnd Γ wk_id hΓ)) as (ha2G & ha2G' & _).
+      pose proof (escapeTm _ (rsnd2 Γ wk_id hΓ)) as (hb2G & hb2G' & _).
+      pose proof (escapeEq (PolyRed.shpRed ΣA wk_id hΓ)) as cF0.
+      pose proof (escapeEq (PolyRed.posRed ΣA wk_id hΓ (rfst Γ wk_id hΓ))) as cGa.
+      pose proof (escapeEq (PolyRed.posRed ΣA wk_id hΓ (rfst2 Γ wk_id hΓ))) as cGb.
+      wkid ha1F; wkid ha1F'; wkid hb1F; wkid hb1F'; wkid ha2G; wkid ha2G'; wkid hb2G; wkid hb2G';
+      wkid cF0; wkid cGa; wkid cGb.
+      assert (cT1'' : [Γ |- tSigW g F' G' ≅ tSigW g A1' B1'])
+        by (etransitivity; [symmetry; exact cS|exact cT1']).
+      assert (cT2'' : [Γ |- tSigW g F' G' ≅ tSigW g A2' B2'])
+        by (etransitivity; [symmetry; exact cS|exact cT2']).
+      assert (ha1'F : [Γ |- a1' : F']) by (eapply ty_conv; [exact ha1F'|exact cF0]).
+      assert (ha2'G : [Γ |- a2' : G'[a1'..]]) by (eapply ty_conv; [exact ha2G'|exact cGa]).
+      assert (hb1'F : [Γ |- b1' : F']) by (eapply ty_conv; [exact hb1F'|exact cF0]).
+      assert (hb2'G : [Γ |- b2' : G'[b1'..]]) by (eapply ty_conv; [exact hb2G'|exact cGb]).
+      eapply propRed_red;
+        [exact (redtm_eqSigWPair hF hG hA1 hB1 hA2 hB2 cT1 cT2 ha1F ha2G ha1 ha2 hb1F hb2G hb1 hb2)
+        |exact (redtm_eqSigWPair hF' hG' hA1' hB1' hA2' hB2' cT1'' cT2'' ha1'F ha2'G ha1' ha2'
+            hb1'F hb2'G hb1' hb2')|].
+      exact (sigLikeRed ΣA hF hG hF' hG' ihdom ihcod (fun Δ ρ h => rfst Δ ρ h) (fun Δ ρ h => rsnd Δ ρ h)
+        (fun Δ ρ h => rfst2 Δ ρ h) (fun Δ ρ h => rsnd2 Δ ρ h)).
+    + (* a pair and a neutral *)
+      apply propRed_ne.
+      * apply ty_eq; [now apply wft_sigW|exact hnu|exact hn].
+      * apply ty_eq; [now apply wft_sigW|exact hnu'|eapply ty_conv; [exact hn'|exact cS]].
+      * apply convneu_eqSigWR; tea.
+  - (* a neutral *)
+    apply propRed_ne.
+    + apply ty_eq; [now apply wft_sigW|exact hn|exact hv].
+    + apply ty_eq; [now apply wft_sigW|eapply ty_conv; [exact hn'|exact cS]|exact hv'].
+    + apply convneu_eqSigWL; tea.
+Qed.
+
+End EqSigW.
+
 End EqRed.
