@@ -1069,3 +1069,64 @@ Section TermTypeConv.
   Qed.
 
 End TermTypeConv.
+(** ** Left reflexivity *)
+
+(** Stage OB: if two terms are algorithmically convertible, the left one is convertible to
+  itself (with the same inferred type, for neutrals).  The algorithm is syntax-directed and does
+  not look at typing, so this is a plain induction; it lets the two-sided transitivity of
+  [TypedConvPER] give the usual one. *)
+Section AlgoConvLRefl.
+  Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
+
+  Let PTyEq (Γ : context) (A B : term) := [Γ |-[al] A ≅ A].
+  Let PTyRedEq (Γ : context) (A B : term) := [Γ |-[al] A ≅h A].
+  Let PNeEq (Γ : context) (A t u : term) := [Γ |-[al] t ~ t ▹ A].
+  Let PNeRedEq (Γ : context) (A t u : term) := [Γ |-[al] t ~h t ▹ A].
+  Let PTmEq (Γ : context) (A t u : term) := [Γ |-[al] t ≅ t : A].
+  Let PTmRedEq (Γ : context) (A t u : term) := [Γ |-[al] t ≅h t : A].
+
+  #[local] Ltac lrefl_step :=
+    first
+    [ solve [eassumption]
+    | solve [eapply neuCastReflLAlg; [eassumption|eassumption|eapply neuCastReflRAlg; eassumption]]
+    | solve [eapply typeConvRed; eauto] | solve [eapply typePiCongAlg; eauto]
+    | solve [eapply typeUnivConvAlg; eauto] | solve [eapply typeNatConvAlg; eauto]
+    | solve [eapply typeEmptyConvAlg; eauto] | solve [eapply typeSigCongAlg; eauto]
+    | solve [eapply typeIdCongAlg; eauto] | solve [eapply typeSigWCongAlg; eauto]
+    | solve [eapply typeListCongAlg; eauto] | solve [eapply typeNeuConvAlg; eauto]
+    | solve [eapply typePropConvAlg; eauto] | solve [eapply typePrfCongAlg; eauto]
+    | solve [eapply neuVarConvAlg; eauto] | solve [eapply neuAppCongAlg; eauto]
+    | solve [eapply neuNatElimCong; eauto] | solve [eapply neuEmptyElimCong; eauto]
+    | solve [eapply neuFstCongAlg; eauto] | solve [eapply neuSndCongAlg; eauto]
+    | solve [eapply neuIdElimCong; eauto] | solve [eapply neuProdRecCong; eauto]
+    | solve [eapply neuListElimCong; eauto] | solve [eapply neuPAbsurdCongAlg; eauto]
+    | solve [eapply neuEqCongAlg; eauto] | solve [eapply neuEqNatLAlg; eauto]
+    | solve [eapply neuEqNatZeroRAlg; eauto] | solve [eapply neuEqNatSuccRAlg; eauto]
+    | solve [eapply neuEqListLAlg; eauto] | solve [eapply neuEqListNilRAlg; eauto]
+    | solve [eapply neuEqListConsRAlg; eauto] | solve [eapply neuEqSigWLAlg; eauto]
+    | solve [eapply neuEqSigWRAlg; eauto] | solve [eapply neuEqTyLAlg; eauto]
+    | solve [eapply neuEqTyRAlg; eauto] | solve [eapply neuCastLAlg; eauto]
+    | solve [eapply neuCastRAlg; eauto] | solve [eapply neuCastHeadAlg; eauto]
+    | solve [eapply neuCastSigWAlg; eauto] | solve [eapply neuCastListAlg; eauto]
+    | solve [eapply neuCastIdAlg; eauto]
+    | solve [eapply neuConvRed; eauto] | solve [eapply termConvRed; eauto]
+    | solve [eapply termPiCongAlg; eauto] | solve [eapply termNatReflAlg; eauto]
+    | solve [eapply termZeroReflAlg; eauto] | solve [eapply termSuccCongAlg; eauto]
+    | solve [eapply termEmptyReflAlg; eauto] | solve [eapply termFunConvAlg; eauto]
+    | solve [eapply termSigCongAlg; eauto] | solve [eapply termPairConvAlg; eauto]
+    | solve [eapply termIdCongAlg; eauto] | solve [eapply termIdReflCong; eauto]
+    | solve [eapply termSigWCongAlg; eauto] | solve [eapply termPairWCongAlg; eauto]
+    | solve [eapply termListCongAlg; eauto] | solve [eapply termNilCongAlg; eauto]
+    | solve [eapply termConsCongAlg; eauto] | solve [eapply termNeuConvAlg; eauto]
+    | solve [eapply termPrfCongAlg; eauto] | solve [eapply termPallCongAlg; eauto]
+    | solve [eapply termPrfIrrAlg; eauto] ].
+
+  Theorem algo_conv_lrefl :
+    AlgoConvInductionConcl PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
+  Proof.
+    subst PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
+    apply AlgoConvInduction.
+    all: intros; lrefl_step.
+  Qed.
+
+End AlgoConvLRefl.
