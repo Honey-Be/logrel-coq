@@ -148,5 +148,132 @@ Definition pSnd (P Q e : term) : term :=
   tPapp (tPapp e Q) (tPlam (tPrf P) (tPlam (tPrf Q⟨↑⟩) (tRel 0))).
 Definition pIff (P Q : term) : term := pAnd (pImp P Q) (pImp Q P).
 
+(** Stage OB: proofs of equalities built from [tEqTransp], used inside reducts. *)
+Definition eqSym (A a b e : term) : term :=
+  tEqTransp A a (tEq A⟨↑⟩ (tRel 0) a⟨↑⟩) b e (tEqRefl A a).
+Definition eqTrans (A a b c e1 e2 : term) : term :=
+  tEqTransp A b (tEq A⟨↑⟩ a⟨↑⟩ (tRel 0)) c e2 e1.
+(** [f] has one free variable, of type [A]; its values have type [B], which does not depend on it. *)
+Definition eqAp (A B a b f e : term) : term :=
+  tEqTransp A a (tEq B⟨↑⟩ f[a..]⟨↑⟩ f) b e (tEqRefl B f[a..]).
+(** [B] has one free variable, of type [A]. *)
+Definition eqTyAp (A a b B e : term) : term :=
+  tEqTransp A a (tEqTy B[a..]⟨↑⟩ B) b e (tEqTyRefl B[a..]).
+
+(** Stage OB: reducts of [tEqTy] between two type formers with the same head.  Under the
+    binders [q : Prf (EqTy _ _)] and [x], the cast of [x] along [q] is [tCast _ _ (tRel 1) (tRel 0)].
+    At Π the domains are compared contravariantly, so that no symmetry is needed. *)
+Definition eqTyPiRest (A B A' B' : term) : term :=
+  tPall (tPrf (tEqTy A' A)) (tPall A'⟨↑⟩
+    (tEqTy B[(tCast A'⟨↑⟩⟨↑⟩ A⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0)) .: (↑ >> (↑ >> tRel))]
+           B'⟨upRen_term_term ↑⟩)).
+Definition eqTyPi (A B A' B' : term) : term := pAnd (tEqTy A' A) (eqTyPiRest A B A' B').
+Definition eqTySigRest (A B A' B' : term) : term :=
+  tPall (tPrf (tEqTy A A')) (tPall A⟨↑⟩
+    (tEqTy B⟨upRen_term_term ↑⟩
+           B'[(tCast A⟨↑⟩⟨↑⟩ A'⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0)) .: (↑ >> (↑ >> tRel))])).
+Definition eqTySig (A B A' B' : term) : term := pAnd (tEqTy A A') (eqTySigRest A B A' B').
+Definition eqTyIdRest (A x y A' x' y' : term) : term :=
+  tPall (tPrf (tEqTy A A'))
+    (pAnd (tEq A'⟨↑⟩ (tCast A⟨↑⟩ A'⟨↑⟩ (tRel 0) x⟨↑⟩) x'⟨↑⟩)
+          (tEq A'⟨↑⟩ (tCast A⟨↑⟩ A'⟨↑⟩ (tRel 0) y⟨↑⟩) y'⟨↑⟩)).
+Definition eqTyId (A x y A' x' y' : term) : term := pAnd (tEqTy A A') (eqTyIdRest A x y A' x' y').
+
+Definition eqTyRed (A B : term) : term :=
+  match A, B with
+  | tSort _, tSort _ => pTrue
+  | tNat, tNat => pTrue
+  | tEmpty, tEmpty => pTrue
+  | tProp, tProp => pTrue
+  | tPrf P, tPrf Q => pIff P Q
+  | tProd g A1 B1, tProd g' A2 B2 => if Nat.eqb g g' then eqTyPi A1 B1 A2 B2 else pFalse
+  | tSig g A1 B1, tSig g' A2 B2 => if Nat.eqb g g' then eqTySig A1 B1 A2 B2 else pFalse
+  | tSigW g A1 B1, tSigW g' A2 B2 => if Nat.eqb g g' then eqTySig A1 B1 A2 B2 else pFalse
+  | tList A1, tList A2 => tEqTy A1 A2
+  | tId A1 x1 y1, tId A2 x2 y2 => eqTyId A1 x1 y1 A2 x2 y2
+  | _, _ => pFalse
+  end.
+
+(** Stage OB: reducts of [tEq].  Functions are compared pointwise (funext); pairs by their first
+    components, then their second components after a cast along the first equality. *)
+Definition eqPi (gr : grade) (A B f g : term) : term :=
+  tPall A (tEq B (tApp gr f⟨↑⟩ (tRel 0)) (tApp gr g⟨↑⟩ (tRel 0))).
+Definition eqSigLike (A B a b a' b' : term) : term :=
+  pAnd (tEq A a a')
+    (tPall (tPrf (tEq A a a'))
+      (tEq B[a'..]⟨↑⟩
+        (tCast B[a..]⟨↑⟩ B[a'..]⟨↑⟩ (eqTyAp A⟨↑⟩ a⟨↑⟩ a'⟨↑⟩ B⟨upRen_term_term ↑⟩ (tRel 0)) b⟨↑⟩)
+        b'⟨↑⟩)).
+
+(** Stage OB: reducts of [tCast].  At Π and Σ the cast always computes (η); the proofs of the
+    component equalities are projected out of [e]. *)
+Definition castPiDom (A B A' B' e : term) : term := pFst (tEqTy A' A) (eqTyPiRest A B A' B') e.
+Definition castPi (gr : grade) (A B A' B' e f : term) : term :=
+  let a := tCast A'⟨↑⟩ A⟨↑⟩ (castPiDom A B A' B' e)⟨↑⟩ (tRel 0) in
+  let e2 := tPapp (tPapp (pSnd (tEqTy A' A) (eqTyPiRest A B A' B') e)⟨↑⟩
+                         (castPiDom A B A' B' e)⟨↑⟩) (tRel 0) in
+  tLambda gr A' (tCast B[a .: (↑ >> tRel)] B' e2 (tApp gr f⟨↑⟩ a)).
+Definition castSigDom (A B A' B' e : term) : term := pFst (tEqTy A A') (eqTySigRest A B A' B') e.
+Definition castSigFst (A B A' B' e a : term) : term := tCast A A' (castSigDom A B A' B' e) a.
+Definition castSigSnd (A B A' B' e a b : term) : term :=
+  tCast B[a..] B'[(castSigFst A B A' B' e a)..]
+    (tPapp (tPapp (pSnd (tEqTy A A') (eqTySigRest A B A' B') e) (castSigDom A B A' B' e)) a) b.
+Definition castSig (gr : grade) (A B A' B' e t : term) : term :=
+  tPair gr A' B' (castSigFst A B A' B' e (tFst gr t)) (castSigSnd A B A' B' e (tFst gr t) (tSnd gr t)).
+Definition castSigW (gr : grade) (A B A' B' e a b : term) : term :=
+  tPairW gr A' B' (castSigFst A B A' B' e a) (castSigSnd A B A' B' e a b).
+Definition castIdProof (A x y A' x' y' e p : term) : term :=
+  let q := pFst (tEqTy A A') (eqTyIdRest A x y A' x' y') e in
+  let h := tPapp (pSnd (tEqTy A A') (eqTyIdRest A x y A' x' y') e) q in
+  let cx := tCast A A' q x in
+  let cy := tCast A A' q y in
+  let hx := pFst (tEq A' cx x') (tEq A' cy y') h in
+  let hy := pSnd (tEq A' cx x') (tEq A' cy y') h in
+  eqTrans A' x' cx y' (eqSym A' cx x' hx)
+    (eqTrans A' cx cy y' (eqAp A A' x y (tCast A⟨↑⟩ A'⟨↑⟩ q⟨↑⟩ (tRel 0)) p) hy).
+
+(** Stage OB: J on a (Forded) reflexivity proof casts the refl case to the motive at that proof.
+    [M z := ∀ q : Eq A x z. EqTy P[refl, x] P[tRefl A x z q, z]] is transported along [p]. *)
+Definition reflAt (A x : term) : term := tRefl A x x (tEqRefl A x).
+Definition idElimMotiveEq (A x P : term) : term :=
+  tPall (tPrf (tEq A⟨↑⟩ x⟨↑⟩ (tRel 0)))
+    (tEqTy P[(reflAt A x) .: x..]⟨↑⟩⟨↑⟩
+           P[scons (tRefl A⟨↑⟩⟨↑⟩ x⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0)) (scons (tRel 1) (↑ >> (↑ >> tRel)))]).
+Definition idElimProof (A x P y p : term) : term :=
+  tPapp (tEqTransp A x (idElimMotiveEq A x P) y p
+           (tPlam (tPrf (tEq A x x)) (tEqTyRefl P[(reflAt A x) .: x..]⟨↑⟩))) p.
+Definition idElimFord (A x P hr y A' x' y' p : term) : term :=
+  tCast P[(reflAt A x) .: x..] P[(tRefl A' x' y' p) .: y..] (idElimProof A x P y p) hr.
+
+#[global] Arguments pTrue : simpl never.
+#[global] Arguments pAnd : simpl never.
+#[global] Arguments pFst : simpl never.
+#[global] Arguments pSnd : simpl never.
+#[global] Arguments pIff : simpl never.
+#[global] Arguments eqSym : simpl never.
+#[global] Arguments eqTrans : simpl never.
+#[global] Arguments eqAp : simpl never.
+#[global] Arguments eqTyAp : simpl never.
+#[global] Arguments eqTyPiRest : simpl never.
+#[global] Arguments eqTyPi : simpl never.
+#[global] Arguments eqTySigRest : simpl never.
+#[global] Arguments eqTySig : simpl never.
+#[global] Arguments eqTyIdRest : simpl never.
+#[global] Arguments eqTyId : simpl never.
+#[global] Arguments eqPi : simpl never.
+#[global] Arguments eqSigLike : simpl never.
+#[global] Arguments castPiDom : simpl never.
+#[global] Arguments castPi : simpl never.
+#[global] Arguments castSigDom : simpl never.
+#[global] Arguments castSigFst : simpl never.
+#[global] Arguments castSigSnd : simpl never.
+#[global] Arguments castSig : simpl never.
+#[global] Arguments castSigW : simpl never.
+#[global] Arguments castIdProof : simpl never.
+#[global] Arguments reflAt : simpl never.
+#[global] Arguments idElimMotiveEq : simpl never.
+#[global] Arguments idElimProof : simpl never.
+#[global] Arguments idElimFord : simpl never.
+
 Equations Derive NoConfusion EqDec for sort.
 Equations Derive NoConfusion Subterm EqDec for term.

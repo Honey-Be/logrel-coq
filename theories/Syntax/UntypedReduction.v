@@ -33,8 +33,8 @@ Inductive OneRedAlg : term -> term -> Type :=
     [ tSnd gr p ⤳ tSnd gr p']
 | sndPair {gr gr' A B a b} :
     [ tSnd gr' (tPair gr A B a b) ⤳ b ]
-| idElimRefl {A x P hr y A' z} :
-  [ tIdElim A x P hr y (tRefl A' z) ⤳ hr ]
+| idElimRefl {A x P hr y A' x' y' p} :
+  [ tIdElim A x P hr y (tRefl A' x' y' p) ⤳ idElimFord A x P hr y A' x' y' p ]
 | idElimSubst {A x P hr y e e'} :
   [e ⤳ e'] ->
   [ tIdElim A x P hr y e ⤳ tIdElim A x P hr y e' ]
@@ -51,6 +51,118 @@ Inductive OneRedAlg : term -> term -> Type :=
 | listElimCons {gp gq gr A P hn hc A' x xs} :
   [ tListElim gp gq gr A P hn hc (tCons A' x xs) ⤳
     tApp gr (tApp gq (tApp gp hc x) xs) (tListElim gp gq gr A P hn hc xs) ]
+(** Stage OB: observational equality of terms. *)
+| eqSubst {A A' a b} :
+  [ A ⤳ A' ] ->
+  [ tEq A a b ⤳ tEq A' a b ]
+| eqUniv {s a b} :
+  [ tEq (tSort s) a b ⤳ tEqTy a b ]
+| eqProp {a b} :
+  [ tEq tProp a b ⤳ pIff a b ]
+| eqPrf {P a b} :
+  [ tEq (tPrf P) a b ⤳ pTrue ]
+| eqEmpty {a b} :
+  [ tEq tEmpty a b ⤳ pTrue ]
+| eqIdTy {A x y a b} :
+  [ tEq (tId A x y) a b ⤳ pTrue ]
+| eqPiRed {gr A B f g} :
+  [ tEq (tProd gr A B) f g ⤳ eqPi gr A B f g ]
+| eqSigRed {gr A B u v} :
+  [ tEq (tSig gr A B) u v ⤳ eqSigLike A B (tFst gr u) (tSnd gr u) (tFst gr v) (tSnd gr v) ]
+| eqNatSubstL {a a' b} :
+  [ a ⤳ a' ] ->
+  [ tEq tNat a b ⤳ tEq tNat a' b ]
+| eqNatZeroSubstR {b b'} :
+  [ b ⤳ b' ] ->
+  [ tEq tNat tZero b ⤳ tEq tNat tZero b' ]
+| eqNatSuccSubstR {m b b'} :
+  [ b ⤳ b' ] ->
+  [ tEq tNat (tSucc m) b ⤳ tEq tNat (tSucc m) b' ]
+| eqNatZZ :
+  [ tEq tNat tZero tZero ⤳ pTrue ]
+| eqNatZS {n} :
+  [ tEq tNat tZero (tSucc n) ⤳ pFalse ]
+| eqNatSZ {m} :
+  [ tEq tNat (tSucc m) tZero ⤳ pFalse ]
+| eqNatSS {m n} :
+  [ tEq tNat (tSucc m) (tSucc n) ⤳ tEq tNat m n ]
+| eqListSubstL {A a a' b} :
+  [ a ⤳ a' ] ->
+  [ tEq (tList A) a b ⤳ tEq (tList A) a' b ]
+| eqListNilSubstR {A A' b b'} :
+  [ b ⤳ b' ] ->
+  [ tEq (tList A) (tNil A') b ⤳ tEq (tList A) (tNil A') b' ]
+| eqListConsSubstR {A A' h t b b'} :
+  [ b ⤳ b' ] ->
+  [ tEq (tList A) (tCons A' h t) b ⤳ tEq (tList A) (tCons A' h t) b' ]
+| eqListNN {A A1 A2} :
+  [ tEq (tList A) (tNil A1) (tNil A2) ⤳ pTrue ]
+| eqListNC {A A1 A2 h t} :
+  [ tEq (tList A) (tNil A1) (tCons A2 h t) ⤳ pFalse ]
+| eqListCN {A A1 A2 h t} :
+  [ tEq (tList A) (tCons A1 h t) (tNil A2) ⤳ pFalse ]
+| eqListCC {A A1 A2 h t h' t'} :
+  [ tEq (tList A) (tCons A1 h t) (tCons A2 h' t') ⤳ pAnd (tEq A h h') (tEq (tList A) t t') ]
+| eqSigWSubstL {gr A B a a' b} :
+  [ a ⤳ a' ] ->
+  [ tEq (tSigW gr A B) a b ⤳ tEq (tSigW gr A B) a' b ]
+| eqSigWSubstR {gr A B gr' A' B' a1 a2 b b'} :
+  [ b ⤳ b' ] ->
+  [ tEq (tSigW gr A B) (tPairW gr' A' B' a1 a2) b ⤳ tEq (tSigW gr A B) (tPairW gr' A' B' a1 a2) b' ]
+| eqSigWPair {gr A B g1 A1 B1 a1 a2 g2 A2 B2 b1 b2} :
+  [ tEq (tSigW gr A B) (tPairW g1 A1 B1 a1 a2) (tPairW g2 A2 B2 b1 b2) ⤳ eqSigLike A B a1 a2 b1 b2 ]
+(** Stage OB: observational equality of types. *)
+| eqTySubstL {A A' B} :
+  [ A ⤳ A' ] ->
+  [ tEqTy A B ⤳ tEqTy A' B ]
+| eqTySubstR {A B B'} :
+  isHeadType A ->
+  [ B ⤳ B' ] ->
+  [ tEqTy A B ⤳ tEqTy A B' ]
+| eqTyHead {A B} :
+  isHeadType A -> isHeadType B ->
+  [ tEqTy A B ⤳ eqTyRed A B ]
+(** Stage OB: casts. *)
+| castSubstL {A A' B e t} :
+  [ A ⤳ A' ] ->
+  [ tCast A B e t ⤳ tCast A' B e t ]
+| castSubstR {A B B' e t} :
+  isHeadType A ->
+  [ B ⤳ B' ] ->
+  [ tCast A B e t ⤳ tCast A B' e t ]
+| castUniv {s s' e t} :
+  [ tCast (tSort s) (tSort s') e t ⤳ t ]
+| castNat {e t} :
+  [ tCast tNat tNat e t ⤳ t ]
+| castEmpty {e t} :
+  [ tCast tEmpty tEmpty e t ⤳ t ]
+| castProp {e t} :
+  [ tCast tProp tProp e t ⤳ t ]
+| castPrf {P Q e t} :
+  [ tCast (tPrf P) (tPrf Q) e t ⤳ tPapp (pFst (pImp P Q) (pImp Q P) e) t ]
+| castPiRed {gr A B A' B' e f} :
+  [ tCast (tProd gr A B) (tProd gr A' B') e f ⤳ castPi gr A B A' B' e f ]
+| castSigRed {gr A B A' B' e t} :
+  [ tCast (tSig gr A B) (tSig gr A' B') e t ⤳ castSig gr A B A' B' e t ]
+| castSigWSubst {gr A B A' B' e t t'} :
+  [ t ⤳ t' ] ->
+  [ tCast (tSigW gr A B) (tSigW gr A' B') e t ⤳ tCast (tSigW gr A B) (tSigW gr A' B') e t' ]
+| castSigWPair {gr A B A' B' e g0 A0 B0 a b} :
+  [ tCast (tSigW gr A B) (tSigW gr A' B') e (tPairW g0 A0 B0 a b) ⤳ castSigW gr A B A' B' e a b ]
+| castListSubst {A A' e t t'} :
+  [ t ⤳ t' ] ->
+  [ tCast (tList A) (tList A') e t ⤳ tCast (tList A) (tList A') e t' ]
+| castListNil {A A' e A0} :
+  [ tCast (tList A) (tList A') e (tNil A0) ⤳ tNil A' ]
+| castListCons {A A' e A0 h tl} :
+  [ tCast (tList A) (tList A') e (tCons A0 h tl) ⤳
+    tCons A' (tCast A A' e h) (tCast (tList A) (tList A') e tl) ]
+| castIdSubst {A x y A' x' y' e t t'} :
+  [ t ⤳ t' ] ->
+  [ tCast (tId A x y) (tId A' x' y') e t ⤳ tCast (tId A x y) (tId A' x' y') e t' ]
+| castIdRefl {A x y A' x' y' e A0 x0 y0 p} :
+  [ tCast (tId A x y) (tId A' x' y') e (tRefl A0 x0 y0 p) ⤳
+    tRefl A' x' y' (castIdProof A x y A' x' y' e p) ]
 
 where "[ t ⤳ t' ]" := (OneRedAlg t t') : typing_scope.
 
@@ -90,23 +202,33 @@ Record cored t t' : Prop := { _ : [t' ⤳ t] }.
 Ltac inv_whne :=
   match goal with [ H : whne _ |- _ ] => inversion H end.
 
+Lemma can_whnf {t} : isCanonical t -> whnf t.
+Proof. intros []; now constructor. Qed.
+
+Lemma isHeadType_nored {A B} : isHeadType A -> [A ⤳ B] -> False.
+Proof. intros []; inversion 1. Qed.
+
 Lemma whne_nored n u :
   whne n -> [n ⤳ u] -> False.
 Proof.
   intros ne red.
   induction red in ne |- *.
   all: inversion ne ; subst ; clear ne.
-  2: auto.
-  all: now inv_whne.
+  all: try solve [eauto].
+  all: try solve [inv_whne].
+  all: try solve [match goal with H : [_ ⤳ _] |- _ => inversion H end].
+  all: try solve [exfalso; eauto using isHeadType_nored].
+  all: try solve [exfalso; eauto using isHeadType_whne].
+  all: try solve [cbn in *; rewrite ?PeanoNat.Nat.eqb_refl in *; discriminate].
 Qed.
 
 Lemma whnf_nored n u :
   whnf n -> [n ⤳ u] -> False.
 Proof.
   intros nf red.
-  induction red in nf |- *.
-  2,3,6,7,9,12,13,15: inversion nf; subst; inv_whne; subst; apply IHred; now constructor.
-  all: inversion nf; subst; inv_whne; subst; try now inv_whne.
+  destruct (whnf_can_whne n) as [fwd _]; destruct (fwd nf) as [c|ne].
+  - inversion red; subst; inversion c.
+  - now eapply whne_nored.
 Qed.
 
 (** *** Determinism of reduction *)
@@ -117,55 +239,13 @@ Lemma ored_det {t u v} :
 Proof.
   intros red red'.
   induction red in v, red' |- *.
-  - inversion red' ; subst ; clear red'.
-    + reflexivity.
-    + exfalso.
-      eapply whnf_nored.
-      2: eassumption.
-      now econstructor.
-  - inversion red' ; subst ; clear red'.
-    + exfalso.
-      eapply whnf_nored.
-      2: eassumption.
-      now econstructor.
-    + f_equal.
-      eauto.
-  - inversion red'; subst.
-    2,3: exfalso; eapply whnf_nored; tea; constructor.
-    f_equal; eauto.
-  - inversion red'; try reflexivity; subst.
-    exfalso; eapply whnf_nored; tea; constructor.
-  - inversion red'; try reflexivity; subst.
-    exfalso; eapply whnf_nored; tea; constructor.
-  - inversion red'; subst.
-    f_equal; eauto.
-  - inversion red'; subst; clear red'.
-    1: f_equal; now eapply IHred.
-    exfalso; eapply whnf_nored; tea; constructor.
-  - inversion red'; subst; try reflexivity.
-    exfalso; eapply whnf_nored; tea; constructor.
-  - inversion red'; subst; clear red'.
-    1: f_equal; now eapply IHred.
-    exfalso; eapply whnf_nored; tea; constructor.
-  - inversion red'; subst; try reflexivity.
-    exfalso; eapply whnf_nored; tea; constructor.
-  - inversion red'; subst; try reflexivity.
-    exfalso; eapply whnf_nored;tea; constructor.
-  - inversion red'; subst.
-    2: f_equal; eauto.
-    exfalso; eapply whnf_nored;tea; constructor.
-  - inversion red'; subst.
-    1: f_equal; eauto.
-    exfalso; eapply whnf_nored;tea; constructor.
-  - inversion red'; subst; try reflexivity.
-    exfalso; eapply whnf_nored;tea; constructor.
-  - inversion red'; subst.
-    1: f_equal; eauto.
-    all: exfalso; eapply whnf_nored;tea; constructor.
-  - inversion red'; subst; try reflexivity.
-    exfalso; eapply whnf_nored;tea; constructor.
-  - inversion red'; subst; try reflexivity.
-    exfalso; eapply whnf_nored;tea; constructor.
+  all: inversion red' ; subst ; clear red'.
+  all: try reflexivity.
+  all: try solve [f_equal; eauto].
+  all: try solve [exfalso; eauto using isHeadType_nored].
+  all: exfalso.
+  all: match goal with H : [?n ⤳ _] |- _ =>
+         solve [eapply (whnf_nored n); [apply can_whnf; constructor | exact H]] end.
 Qed.
 
 Lemma red_whne t u : [t ⤳* u] -> whne t -> t = u.
@@ -209,6 +289,198 @@ Proof.
   now eapply whred_red_det.
 Qed.
 
+(** *** Renaming of the reducts of observational equality *)
+
+(** Congruence through the term constructors and the (opaque) connectives, down to leaves that
+    [asimpl] closes.  Never goes through [ren_term]/[subst_term] themselves. *)
+Ltac obs_congr :=
+  repeat (match goal with
+  | |- tPall _ _ = tPall _ _ => f_equal
+  | |- tPlam _ _ = tPlam _ _ => f_equal
+  | |- tPapp _ _ = tPapp _ _ => f_equal
+  | |- tPrf _ = tPrf _ => f_equal
+  | |- tEqTy _ _ = tEqTy _ _ => f_equal
+  | |- tEq _ _ _ = tEq _ _ _ => f_equal
+  | |- tCast _ _ _ _ = tCast _ _ _ _ => f_equal
+  | |- tEqTransp _ _ _ _ _ _ = tEqTransp _ _ _ _ _ _ => f_equal
+  | |- tEqRefl _ _ = tEqRefl _ _ => f_equal
+  | |- tEqTyRefl _ = tEqTyRefl _ => f_equal
+  | |- tLambda _ _ _ = tLambda _ _ _ => f_equal
+  | |- tApp _ _ _ = tApp _ _ _ => f_equal
+  | |- tPair _ _ _ _ _ = tPair _ _ _ _ _ => f_equal
+  | |- tPairW _ _ _ _ _ = tPairW _ _ _ _ _ => f_equal
+  | |- tFst _ _ = tFst _ _ => f_equal
+  | |- tSnd _ _ = tSnd _ _ => f_equal
+  | |- tRefl _ _ _ _ = tRefl _ _ _ _ => f_equal
+  | |- pAnd _ _ = pAnd _ _ => f_equal
+  | |- pFst _ _ _ = pFst _ _ _ => f_equal
+  | |- pSnd _ _ _ = pSnd _ _ _ => f_equal
+  | |- pImp _ _ = pImp _ _ => f_equal
+  end).
+
+Ltac obs_leaf := first [reflexivity | (asimpl; reflexivity) | (asimpl; unfold funcomp; cbn; asimpl; reflexivity)
+  | (asimpl; repeat progress (cbn; autorewrite with obs_ren); asimpl; reflexivity)
+  | (asimpl; repeat progress (cbn; autorewrite with obs_ren); asimpl; unfold funcomp; cbn; asimpl; reflexivity)].
+
+Create HintDb obs_ren.
+#[global] Hint Rewrite pAnd_ren pFst_ren pSnd_ren pImp_ren pIff_ren : obs_ren.
+
+Ltac obs_ren_tac := repeat progress (cbn; autorewrite with obs_ren); obs_congr; obs_leaf.
+
+Lemma eqSym_ren ρ A a b e : (eqSym A a b e)⟨ρ⟩ = eqSym A⟨ρ⟩ a⟨ρ⟩ b⟨ρ⟩ e⟨ρ⟩.
+Proof. unfold eqSym; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqSym_ren : obs_ren.
+
+Lemma eqTrans_ren ρ A a b c e1 e2 :
+  (eqTrans A a b c e1 e2)⟨ρ⟩ = eqTrans A⟨ρ⟩ a⟨ρ⟩ b⟨ρ⟩ c⟨ρ⟩ e1⟨ρ⟩ e2⟨ρ⟩.
+Proof. unfold eqTrans; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqTrans_ren : obs_ren.
+
+Lemma eqAp_ren ρ A B a b f e :
+  (eqAp A B a b f e)⟨ρ⟩ = eqAp A⟨ρ⟩ B⟨ρ⟩ a⟨ρ⟩ b⟨ρ⟩ f⟨upRen_term_term ρ⟩ e⟨ρ⟩.
+Proof. unfold eqAp; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqAp_ren : obs_ren.
+
+Lemma eqTyAp_ren ρ A a b B e :
+  (eqTyAp A a b B e)⟨ρ⟩ = eqTyAp A⟨ρ⟩ a⟨ρ⟩ b⟨ρ⟩ B⟨upRen_term_term ρ⟩ e⟨ρ⟩.
+Proof. unfold eqTyAp; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqTyAp_ren : obs_ren.
+
+Lemma eqTyPiRest_ren ρ A B A' B' :
+  (eqTyPiRest A B A' B')⟨ρ⟩ =
+  eqTyPiRest A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩.
+Proof. unfold eqTyPiRest; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqTyPiRest_ren : obs_ren.
+
+Lemma eqTyPi_ren ρ A B A' B' :
+  (eqTyPi A B A' B')⟨ρ⟩ = eqTyPi A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩.
+Proof. unfold eqTyPi; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqTyPi_ren : obs_ren.
+
+Lemma eqTySigRest_ren ρ A B A' B' :
+  (eqTySigRest A B A' B')⟨ρ⟩ =
+  eqTySigRest A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩.
+Proof. unfold eqTySigRest; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqTySigRest_ren : obs_ren.
+
+Lemma eqTySig_ren ρ A B A' B' :
+  (eqTySig A B A' B')⟨ρ⟩ = eqTySig A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩.
+Proof. unfold eqTySig; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqTySig_ren : obs_ren.
+
+Lemma eqTyIdRest_ren ρ A x y A' x' y' :
+  (eqTyIdRest A x y A' x' y')⟨ρ⟩ = eqTyIdRest A⟨ρ⟩ x⟨ρ⟩ y⟨ρ⟩ A'⟨ρ⟩ x'⟨ρ⟩ y'⟨ρ⟩.
+Proof. unfold eqTyIdRest; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqTyIdRest_ren : obs_ren.
+
+Lemma eqTyId_ren ρ A x y A' x' y' :
+  (eqTyId A x y A' x' y')⟨ρ⟩ = eqTyId A⟨ρ⟩ x⟨ρ⟩ y⟨ρ⟩ A'⟨ρ⟩ x'⟨ρ⟩ y'⟨ρ⟩.
+Proof. unfold eqTyId; obs_ren_tac. Qed.
+#[global] Hint Rewrite eqTyId_ren : obs_ren.
+
+Lemma eqTyRed_ren ρ A B : (eqTyRed A B)⟨ρ⟩ = eqTyRed A⟨ρ⟩ B⟨ρ⟩.
+Proof.
+  destruct A; try solve [destruct B; reflexivity].
+  all: destruct B; try reflexivity; cbn.
+  all: try (destruct (PeanoNat.Nat.eqb _ _); [|reflexivity]).
+  all: lazymatch goal with
+    | |- (pIff _ _)⟨_⟩ = _ => rewrite pIff_ren; reflexivity
+    | |- (eqTyPi _ _ _ _)⟨_⟩ = _ => rewrite eqTyPi_ren; reflexivity
+    | |- (eqTySig _ _ _ _)⟨_⟩ = _ => rewrite eqTySig_ren; reflexivity
+    | |- (eqTyId _ _ _ _ _ _)⟨_⟩ = _ => rewrite eqTyId_ren; reflexivity
+    | |- _ => reflexivity
+    end.
+Qed.
+
+Lemma eqPi_ren ρ gr A B f g :
+  (eqPi gr A B f g)⟨ρ⟩ = eqPi gr A⟨ρ⟩ B⟨upRen_term_term ρ⟩ f⟨ρ⟩ g⟨ρ⟩.
+Proof. unfold eqPi; obs_ren_tac. Qed.
+
+Lemma eqSigLike_ren ρ A B a b a' b' :
+  (eqSigLike A B a b a' b')⟨ρ⟩ = eqSigLike A⟨ρ⟩ B⟨upRen_term_term ρ⟩ a⟨ρ⟩ b⟨ρ⟩ a'⟨ρ⟩ b'⟨ρ⟩.
+Proof. unfold eqSigLike; obs_ren_tac. Qed.
+
+Lemma castPiDom_ren ρ A B A' B' e :
+  (castPiDom A B A' B' e)⟨ρ⟩ =
+  castPiDom A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ e⟨ρ⟩.
+Proof. unfold castPiDom; obs_ren_tac. Qed.
+#[global] Hint Rewrite castPiDom_ren : obs_ren.
+
+Lemma castPi_ren ρ gr A B A' B' e f :
+  (castPi gr A B A' B' e f)⟨ρ⟩ =
+  castPi gr A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ e⟨ρ⟩ f⟨ρ⟩.
+Proof. unfold castPi; obs_ren_tac. Qed.
+
+Lemma castSigDom_ren ρ A B A' B' e :
+  (castSigDom A B A' B' e)⟨ρ⟩ =
+  castSigDom A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ e⟨ρ⟩.
+Proof. unfold castSigDom; obs_ren_tac. Qed.
+#[global] Hint Rewrite castSigDom_ren : obs_ren.
+
+Lemma castSigFst_ren ρ A B A' B' e a :
+  (castSigFst A B A' B' e a)⟨ρ⟩ =
+  castSigFst A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ e⟨ρ⟩ a⟨ρ⟩.
+Proof. unfold castSigFst; obs_ren_tac. Qed.
+#[global] Hint Rewrite castSigFst_ren : obs_ren.
+
+Lemma castSigSnd_ren ρ A B A' B' e a b :
+  (castSigSnd A B A' B' e a b)⟨ρ⟩ =
+  castSigSnd A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ e⟨ρ⟩ a⟨ρ⟩ b⟨ρ⟩.
+Proof. unfold castSigSnd; obs_ren_tac. Qed.
+#[global] Hint Rewrite castSigSnd_ren : obs_ren.
+
+Lemma castSig_ren ρ gr A B A' B' e t :
+  (castSig gr A B A' B' e t)⟨ρ⟩ =
+  castSig gr A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ e⟨ρ⟩ t⟨ρ⟩.
+Proof. unfold castSig; obs_ren_tac. Qed.
+
+Lemma castSigW_ren ρ gr A B A' B' e a b :
+  (castSigW gr A B A' B' e a b)⟨ρ⟩ =
+  castSigW gr A⟨ρ⟩ B⟨upRen_term_term ρ⟩ A'⟨ρ⟩ B'⟨upRen_term_term ρ⟩ e⟨ρ⟩ a⟨ρ⟩ b⟨ρ⟩.
+Proof. unfold castSigW; obs_ren_tac. Qed.
+
+Lemma castIdProof_ren ρ A x y A' x' y' e p :
+  (castIdProof A x y A' x' y' e p)⟨ρ⟩ =
+  castIdProof A⟨ρ⟩ x⟨ρ⟩ y⟨ρ⟩ A'⟨ρ⟩ x'⟨ρ⟩ y'⟨ρ⟩ e⟨ρ⟩ p⟨ρ⟩.
+Proof. unfold castIdProof; obs_ren_tac. Qed.
+
+Lemma reflAt_ren ρ A x : (reflAt A x)⟨ρ⟩ = reflAt A⟨ρ⟩ x⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma idElimMotiveEq_ren ρ A x P :
+  (idElimMotiveEq A x P)⟨upRen_term_term ρ⟩ =
+  idElimMotiveEq A⟨ρ⟩ x⟨ρ⟩ P⟨upRen_term_term (upRen_term_term ρ)⟩.
+Proof. unfold idElimMotiveEq, reflAt; obs_ren_tac. Qed.
+#[global] Hint Rewrite idElimMotiveEq_ren : obs_ren.
+
+Lemma idElimProof_ren ρ A x P y p :
+  (idElimProof A x P y p)⟨ρ⟩ =
+  idElimProof A⟨ρ⟩ x⟨ρ⟩ P⟨upRen_term_term (upRen_term_term ρ)⟩ y⟨ρ⟩ p⟨ρ⟩.
+Proof. unfold idElimProof, reflAt; obs_ren_tac. Qed.
+#[global] Hint Rewrite idElimProof_ren : obs_ren.
+
+Lemma idElimFord_ren ρ A x P hr y A' x' y' p :
+  (idElimFord A x P hr y A' x' y' p)⟨ρ⟩ =
+  idElimFord A⟨ρ⟩ x⟨ρ⟩ P⟨upRen_term_term (upRen_term_term ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩ A'⟨ρ⟩ x'⟨ρ⟩ y'⟨ρ⟩ p⟨ρ⟩.
+Proof. unfold idElimFord, reflAt; obs_ren_tac. Qed.
+
+Lemma castPrf_ren ρ P Q e t :
+  (tPapp (pFst (pImp P Q) (pImp Q P) e) t)⟨ρ⟩ =
+  tPapp (pFst (pImp P⟨ρ⟩ Q⟨ρ⟩) (pImp Q⟨ρ⟩ P⟨ρ⟩) e⟨ρ⟩) t⟨ρ⟩.
+Proof. obs_ren_tac. Qed.
+
+Lemma pTrue_ren ρ : pTrue⟨ρ⟩ = pTrue.
+Proof. reflexivity. Qed.
+
+Lemma isHeadType_ren_fwd (ρ : nat -> nat) A : isHeadType A -> isHeadType A⟨ρ⟩.
+Proof. intros []; constructor. Qed.
+
+Lemma isHeadType_ren_bwd (ρ : nat -> nat) A : isHeadType A⟨ρ⟩ -> isHeadType A.
+Proof. destruct A; cbn; inversion 1; constructor. Qed.
+
+#[global] Hint Rewrite eqTyRed_ren eqPi_ren eqSigLike_ren castPi_ren castSig_ren castSigW_ren
+  castIdProof_ren idElimFord_ren pTrue_ren : obs_ren.
+
 (** *** Stability by weakening *)
 
 Lemma oredalg_wk (ρ : nat -> nat) (t u : term) :
@@ -217,7 +489,9 @@ Lemma oredalg_wk (ρ : nat -> nat) (t u : term) :
 Proof.
   intros Hred.
   induction Hred in ρ |- *.
-  2-13,15-17: cbn; asimpl; now econstructor.
+  2-10,12-13,15-17: cbn; asimpl; now econstructor.
+  all: try solve [cbn; autorewrite with obs_ren; econstructor; eauto;
+                  now apply isHeadType_ren_fwd].
   - cbn ; asimpl.
     evar (t' : term).
     replace (subst_term _ t) with t'.
@@ -230,7 +504,7 @@ Proof.
     apply prodRecPairW.
 Qed.
 
-Lemma oredalg_str (Γ Δ : context) (ρ : Δ ≤ Γ) (t u : term) :
+Lemma oredalg_str_ren (ρ : nat -> nat) (t u : term) :
   [t⟨ρ⟩ ⤳ u] ->
   ∑ u', u = u'⟨ρ⟩ × [t ⤳ u'].
 Proof.
@@ -242,9 +516,16 @@ Proof.
         destruct t ; cbn in * ; try solve [congruence] ;
         inversion eq ; subst ; clear eq
   end.
+  all: repeat match goal with H : isHeadType (_⟨_⟩) |- _ => apply isHeadType_ren_bwd in H end.
   all: try (edestruct IHHred as [? [->]]; [reflexivity|..]).
-  all: eexists ; split ; cycle -1 ; [now econstructor | now bsimpl].
+  all: eexists ; split ; cycle -1 ; [now econstructor | ].
+  all: first [reflexivity | (cbn; autorewrite with obs_ren; reflexivity) | now bsimpl].
 Qed.
+
+Lemma oredalg_str (Γ Δ : context) (ρ : Δ ≤ Γ) (t u : term) :
+  [t⟨ρ⟩ ⤳ u] ->
+  ∑ u', u = u'⟨ρ⟩ × [t ⤳ u'].
+Proof. exact (oredalg_str_ren (wk_to_ren ρ.(wk)) t u). Qed.
 
 Lemma credalg_wk (ρ : nat -> nat) (t u : term) :
 [t ⤳* u] ->
