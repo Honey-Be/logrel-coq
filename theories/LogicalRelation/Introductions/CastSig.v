@@ -1,0 +1,301 @@
+(** * LogRel.LogicalRelation.Introductions.CastSig: reducibility of casts between Σ types (stage OB).
+
+  A cast between Σ types computes to a pair ([castSig]): its first component casts the first
+  projection along the domain, its second one casts the second projection along the codomain.
+  The lemma is stated for reducible Σ types in weak-head normal form; [castRedFwd] carries a
+  cast lemma from the normal forms back to the types that reduce to them. *)
+From LogRel Require Import Utils Syntax.All GenericTyping GenericObsTyping LogicalRelation.
+From LogRel.LogicalRelation Require Import Properties.
+From LogRel.LogicalRelation.Introductions Require Import Cast CastPi Sigma.
+From Stdlib Require Import PeanoNat.
+
+Set Universe Polymorphism.
+Set Printing Primitive Projection Parameters.
+
+Ltac obs_leaf' := asimpl; rewrite ?rinstInst'_term;
+  first [reflexivity
+        | (eapply ext_term; intros [|[|n]]; reflexivity)
+        | (etransitivity; [|apply instId'_term]; eapply ext_term; intros [|[|n]]; reflexivity)].
+
+(** ** From the weak-head normal forms back to the types *)
+Section CastFwd.
+Context `{GenericTypingProperties}.
+
+Lemma castRedFwd {Γ l A A' B B' AL AR BL BR}
+  (RA : [Γ ||-<l> A ≅ A']) (RB : [Γ ||-<l> B ≅ B'])
+  (RA0 : [Γ ||-<l> AL ≅ AR]) (RB0 : [Γ ||-<l> BL ≅ BR]) :
+  [Γ |- A :⤳*: AL] -> [Γ |- A' :⤳*: AR] -> [Γ |- B :⤳*: BL] -> [Γ |- B' :⤳*: BR] ->
+  isHeadType AL -> isHeadType AR ->
+  castRedStmt RA0 RB0 -> castRedStmt RA RB.
+Proof.
+  intros hA hA' hB hB' wA wA' c e e' t t' he he' Rt.
+  pose proof (redwfSubst (lrefl RA0) hA) as RAL.
+  pose proof (redwfSubst (urefl RA0) hA') as RAR.
+  pose proof (redwfSubst (lrefl RB0) hB) as RBL.
+  pose proof (escapeTm _ Rt) as (ht & ht0 & _).
+  assert (ht' : [Γ |- t' : A']) by (eapply ty_conv; [exact ht0|exact (escapeEq RA)]).
+  pose proof (irrLRConv RAL RA RA0 Rt) as Rt0.
+  pose proof (ty_eqTy_whnf_head hA hB wA he) as he0.
+  pose proof (ty_eqTy_whnf_head hA' hB' wA' he') as he0'.
+  pose proof (c e e' t t' he0 he0' Rt0) as r.
+  eapply redSubstTmEq; [exact (irrLRConv (symmetry RBL) RB0 RB r)| |].
+  - eapply redtm_cast_whnf; [exact hA|exact (escapeEq RAL)|exact hB|now apply isHeadType_isType|exact he|exact ht].
+  - eapply redtm_cast_whnf; [exact hA'|exact (escapeEq RAR)|exact hB'|now apply isHeadType_isType|exact he'|exact ht'].
+Qed.
+
+End CastFwd.
+
+(** ** Typing of the proof pieces of [castSig] *)
+Section EqTySigTyping.
+Context `{GenericTypingProperties}.
+
+(** [hG]: the instances of the target codomain at a cast of the variable are types; it comes from
+  reducibility, since the generic typing interface has no substitution. *)
+Context {Γ : context} {FS GS FT GT : term}
+  (hFS : [Γ |- FS]) (hGS : [Γ,, FS |- GS]) (hFT : [Γ |- FT])
+  (hG : forall Δ (ρ : Δ ≤ Γ) q, [|- Δ] ->
+     [Δ,, FS⟨ρ⟩ |- q : tPrf (tEqTy FS⟨ρ⟩⟨↑⟩ FT⟨ρ⟩⟨↑⟩)] ->
+     [Δ,, FS⟨ρ⟩ |- GT[(tCast FS⟨ρ⟩⟨↑⟩ FT⟨ρ⟩⟨↑⟩ q (tRel 0)) .: (ρ >> (↑ >> tRel))]]).
+
+Definition eqTySigInner : term :=
+  tPall FS⟨↑⟩ (tEqTy GS⟨upRen_term_term ↑⟩
+    GT[(tCast FS⟨↑⟩⟨↑⟩ FT⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0)) .: (↑ >> (↑ >> tRel))]).
+
+Lemma eqTySigRest_unfold : eqTySigRest FS GS FT GT = tPall (tPrf (tEqTy FS FT)) eqTySigInner.
+Proof. reflexivity. Qed.
+
+Lemma ty_eqTySigInner : [Γ,, tPrf (tEqTy FS FT) |- eqTySigInner : tProp].
+Proof using All.
+  pose proof (gobs_wft_prf (ty_eqty hFS hFT)) as hP.
+  assert (hΓP : [|- Γ,, tPrf (tEqTy FS FT)]) by (apply wfc_cons; [exact (wfc_wft hFS)|exact hP]).
+  assert (hFS1 : [Γ,, tPrf (tEqTy FS FT) |- FS⟨↑⟩])
+    by (rewrite <- (wk1_ren_on Γ (tPrf (tEqTy FS FT)) FS); now apply wft_wk).
+  assert (hΞ : [|- Γ,, tPrf (tEqTy FS FT),, FS⟨↑⟩]) by (apply wfc_cons; tea).
+  eapply ty_pall; [exact hFS1|].
+  eapply ty_eqty; [exact (gobs_wft_up1 hP hFS hGS)|].
+  pose proof (hG (Γ,, tPrf (tEqTy FS FT)) (wk1 (tPrf (tEqTy FS FT))) (tRel 1)) as h.
+  rewrite !wk1_ren_on in h.
+  assert (h1 : [Γ,, tPrf (tEqTy FS FT),, FS⟨↑⟩ |- tRel 1 : tPrf (tEqTy FS⟨↑⟩⟨↑⟩ FT⟨↑⟩⟨↑⟩)]).
+  { eapply ty_var; [exact hΞ|].
+    change (tPrf (tEqTy FS⟨↑⟩⟨↑⟩ FT⟨↑⟩⟨↑⟩)) with ((tPrf (tEqTy FS FT))⟨↑⟩⟨↑⟩).
+    do 2 constructor. }
+  specialize (h hΓP h1).
+  replace (GT[(tCast FS⟨↑⟩⟨↑⟩ FT⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0)) .: (↑ >> (↑ >> tRel))])
+    with (GT[(tCast FS⟨↑⟩⟨↑⟩ FT⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0)) .: (@wk1 Γ (tPrf (tEqTy FS FT)) >> (↑ >> tRel))]);
+    [exact h|].
+  now bsimpl.
+Qed.
+
+Lemma ty_eqTySigRest : [Γ |- eqTySigRest FS GS FT GT : tProp].
+Proof using All.
+  rewrite eqTySigRest_unfold.
+  exact (ty_pall (gobs_wft_prf (ty_eqty hFS hFT)) ty_eqTySigInner).
+Qed.
+
+Lemma ty_castSigDom {e} : [Γ |- e : tPrf (eqTySig FS GS FT GT)] ->
+  [Γ |- castSigDom FS GS FT GT e : tPrf (tEqTy FS FT)].
+Proof using All. intros he; exact (gobs_pFst (ty_eqty hFS hFT) ty_eqTySigRest he). Qed.
+
+Lemma ty_castSigRestPf {e} : [Γ |- e : tPrf (eqTySig FS GS FT GT)] ->
+  [Γ |- pSnd (tEqTy FS FT) (eqTySigRest FS GS FT GT) e : tPrf (eqTySigRest FS GS FT GT)].
+Proof using All. intros he; exact (gobs_pSnd (ty_eqty hFS hFT) ty_eqTySigRest he). Qed.
+
+Lemma eqTySigInner_inst d :
+  eqTySigInner[d..] = tPall FS (tEqTy GS GT[(tCast FS⟨↑⟩ FT⟨↑⟩ d⟨↑⟩ (tRel 0)) .: (↑ >> tRel)]).
+Proof. unfold eqTySigInner; cbn; f_equal; [|f_equal]; obs_leaf'. Qed.
+
+Lemma eqTySigInner_inst2 d x :
+  (tEqTy GS GT[(tCast FS⟨↑⟩ FT⟨↑⟩ d⟨↑⟩ (tRel 0)) .: (↑ >> tRel)])[x..]
+  = tEqTy GS[x..] GT[(tCast FS FT d x)..].
+Proof. cbn; f_equal; obs_leaf'. Qed.
+
+Lemma ty_castSigE2 {s d x} :
+  [Γ |- s : tPrf (eqTySigRest FS GS FT GT)] -> [Γ |- d : tPrf (tEqTy FS FT)] -> [Γ |- x : FS] ->
+  [Γ |- tPapp (tPapp s d) x : tPrf (tEqTy GS[x..] GT[(tCast FS FT d x)..])].
+Proof using All.
+  intros hs hd hx.
+  pose proof (gobs_wft_prf (ty_eqty hFS hFT)) as hP.
+  rewrite eqTySigRest_unfold in hs.
+  pose proof (ty_papp hP ty_eqTySigInner hs hd) as h1.
+  rewrite eqTySigInner_inst in h1.
+  assert (hq : [Γ,, FS |- d⟨↑⟩ : tPrf (tEqTy FS⟨↑⟩ FT⟨↑⟩)]) by exact (gobs_wk1 hFS hd).
+  assert (hGc : [Γ,, FS |- GT[(tCast FS⟨↑⟩ FT⟨↑⟩ d⟨↑⟩ (tRel 0)) .: (↑ >> tRel)]]).
+  { pose proof (hG Γ wk_id d⟨↑⟩ (wfc_wft hFS)) as h.
+    rewrite !wk_id_ren_on in h; specialize (h hq).
+    replace (GT[(tCast FS⟨↑⟩ FT⟨↑⟩ d⟨↑⟩ (tRel 0)) .: (↑ >> tRel)])
+      with (GT[(tCast FS⟨↑⟩ FT⟨↑⟩ d⟨↑⟩ (tRel 0)) .: (@wk_id Γ >> (↑ >> tRel))]); [exact h|].
+    now bsimpl. }
+  pose proof (ty_papp hFS (ty_eqty hGS hGc) h1 hx) as h2.
+  exact (eq_rect _ (fun T => [Γ |- tPapp (tPapp s d) x : tPrf T]) h2 _ (eqTySigInner_inst2 d x)).
+Qed.
+
+End EqTySigTyping.
+
+(** ** Reducibility *)
+Section CastSigLR.
+Context `{GenericTypingProperties}.
+
+Lemma ty_eqTySig_red {Γ e A B FA GA FB GB g} :
+  [Γ |- A :⤳*: tSig g FA GA] -> [Γ |- B :⤳*: tSig g FB GB] ->
+  [Γ |- e : tPrf (tEqTy A B)] -> [Γ |- e : tPrf (eqTySig FA GA FB GB)].
+Proof.
+  intros hA hB he.
+  pose proof (ty_eqTy_red_head hA hB HeadSig HeadSig he) as h.
+  change (eqTyRed (tSig g FA GA) (tSig g FB GB))
+    with (if Nat.eqb g g then eqTySig FA GA FB GB else pFalse) in h.
+  now rewrite Nat.eqb_refl in h.
+Qed.
+
+Section Sig.
+Context {Γ : context} {l : TypeLevel} {g : grade} {FS GS FS' GS' FT GT FT' GT' : term}
+  (RS : [Γ ||-<l> tSig g FS GS ≅ tSig g FS' GS']) (RT : [Γ ||-<l> tSig g FT GT ≅ tSig g FT' GT']).
+
+Notation ΣS := (normRedΣ RS).
+Notation ΣT := (normRedΣ RT).
+
+Context (hdom : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) Z Z2 Y Y2
+    (RZ : [Δ ||-<l> Z ≅ Z2]) (RY : [Δ ||-<l> Y ≅ Y2]),
+    [Δ ||-<l> FS⟨ρ⟩ ≅ Z] -> [Δ ||-<l> FT⟨ρ⟩ ≅ Y] -> castRedStmt RZ RY).
+Context (hcod : forall a b a' b' FS2 FT2 (RF : [Γ ||-<l> FS ≅ FS2]) (RF' : [Γ ||-<l> FT ≅ FT2])
+    (hab : [RF | Γ ||- a ≅ b : FS]) (hab' : [RF' | Γ ||- a' ≅ b' : FT]) Z Z2 Y Y2
+    (RZ : [Γ ||-<l> Z ≅ Z2]) (RY : [Γ ||-<l> Y ≅ Y2]),
+    [Γ ||-<l> GS[a..] ≅ Z] -> [Γ ||-<l> GT[a'..] ≅ Y] -> castRedStmt RZ RY).
+
+Lemma hFS : [Γ |- FS]. Proof. exact (ParamRedTyPack.domTy (ParamRedTy.redL ΣS)). Qed.
+Lemma hGS : [Γ,, FS |- GS]. Proof. exact (ParamRedTyPack.codTy (ParamRedTy.redL ΣS)). Qed.
+Lemma hFS' : [Γ |- FS']. Proof. exact (ParamRedTyPack.domTy (ParamRedTy.redR ΣS)). Qed.
+Lemma hGS' : [Γ,, FS' |- GS']. Proof. exact (ParamRedTyPack.codTy (ParamRedTy.redR ΣS)). Qed.
+Lemma hFT : [Γ |- FT]. Proof. exact (ParamRedTyPack.domTy (ParamRedTy.redL ΣT)). Qed.
+Lemma hGT : [Γ,, FT |- GT]. Proof. exact (ParamRedTyPack.codTy (ParamRedTy.redL ΣT)). Qed.
+Lemma hFT' : [Γ |- FT']. Proof. exact (ParamRedTyPack.domTy (ParamRedTy.redR ΣT)). Qed.
+Lemma hGT' : [Γ,, FT' |- GT']. Proof. exact (ParamRedTyPack.codTy (ParamRedTy.redR ΣT)). Qed.
+Lemma wfΓ : [|- Γ]. Proof. exact (wfc_wft hFS). Qed.
+
+Lemma hdom0 Z Z2 Y Y2 (RZ : [Γ ||-<l> Z ≅ Z2]) (RY : [Γ ||-<l> Y ≅ Y2]) :
+  [Γ ||-<l> FS ≅ Z] -> [Γ ||-<l> FT ≅ Y] -> castRedStmt RZ RY.
+Proof.
+  intros h1 h2; eapply (hdom Γ wk_id wfΓ); rewrite wk_id_ren_on; eassumption.
+Qed.
+
+(** *** Casts of the domain *)
+Lemma domCastLL {Δ} (ρ : Δ ≤ Γ) (h : [|- Δ]) {q x y} :
+  [Δ |- q : tPrf (tEqTy FS⟨ρ⟩ FT⟨ρ⟩)] ->
+  [PolyRed.shpRed ΣS ρ h | Δ ||- x ≅ y : _] ->
+  [PolyRed.shpRed ΣT ρ h | Δ ||- tCast FS⟨ρ⟩ FT⟨ρ⟩ q x ≅ tCast FS⟨ρ⟩ FT⟨ρ⟩ q y : _].
+Proof.
+  intros hq hxy.
+  pose (RZ := lrefl (PolyRed.shpRed ΣS ρ h)).
+  pose (RY := lrefl (PolyRed.shpRed ΣT ρ h)).
+  pose proof (hdom Δ ρ h _ _ _ _ RZ RY RZ RY q q x y hq hq (fst (irrLR _ RZ _ _) hxy)) as hc.
+  exact (fst (irrLR RY _ _ _) hc).
+Qed.
+
+Lemma domCastRR {Δ} (ρ : Δ ≤ Γ) (h : [|- Δ]) {q x y} :
+  [Δ |- q : tPrf (tEqTy FS'⟨ρ⟩ FT'⟨ρ⟩)] ->
+  [PolyRed.shpRed ΣS ρ h | Δ ||- x ≅ y : _] ->
+  [PolyRed.shpRed ΣT ρ h | Δ ||- tCast FS'⟨ρ⟩ FT'⟨ρ⟩ q x ≅ tCast FS'⟨ρ⟩ FT'⟨ρ⟩ q y : _].
+Proof.
+  intros hq hxy.
+  pose (RZ := urefl (PolyRed.shpRed ΣS ρ h)).
+  pose (RY := urefl (PolyRed.shpRed ΣT ρ h)).
+  pose proof (hdom Δ ρ h _ _ _ _ RZ RY (PolyRed.shpRed ΣS ρ h) (PolyRed.shpRed ΣT ρ h) q q x y hq hq
+    (irrLRConv (PolyRed.shpRed ΣS ρ h) _ RZ hxy)) as hc.
+  exact (irrLRConv (symmetry (PolyRed.shpRed ΣT ρ h)) RY _ hc).
+Qed.
+
+(** *** The target codomains at a cast of the variable are types *)
+Lemma hGL : forall Δ (ρ : Δ ≤ Γ) q, [|- Δ] ->
+  [Δ,, FS⟨ρ⟩ |- q : tPrf (tEqTy FS⟨ρ⟩⟨↑⟩ FT⟨ρ⟩⟨↑⟩)] ->
+  [Δ,, FS⟨ρ⟩ |- GT[(tCast FS⟨ρ⟩⟨↑⟩ FT⟨ρ⟩⟨↑⟩ q (tRel 0)) .: (ρ >> (↑ >> tRel))]].
+Proof.
+  intros Δ ρ q h hq.
+  pose proof (wft_wk ρ h hFS) as hFSρ.
+  assert (hΔ' : [|- Δ,, FS⟨ρ⟩]) by (apply wfc_cons; tea).
+  pose (ρ' := wk_step FS⟨ρ⟩ ρ).
+  assert (hvar : [PolyRed.shpRed ΣS ρ' hΔ' | Δ,, FS⟨ρ⟩ ||- tRel 0 ≅ tRel 0 : _]).
+  { eapply var0; [unfold ρ'; now rewrite wk_step_ren_on|exact hFSρ]. }
+  assert (hq' : [Δ,, FS⟨ρ⟩ |- q : tPrf (tEqTy FS⟨ρ'⟩ FT⟨ρ'⟩)]) by (unfold ρ'; now rewrite !wk_step_ren_on).
+  pose proof (escape (PolyRed.posRed ΣT ρ' hΔ' (domCastLL ρ' hΔ' hq' hvar))) as hw.
+  unfold ρ' in hw; rewrite !wk_step_ren_on in hw.
+  replace (GT[(tCast FS⟨ρ⟩⟨↑⟩ FT⟨ρ⟩⟨↑⟩ q (tRel 0)) .: (ρ >> (↑ >> tRel))])
+    with (GT[(tCast FS⟨ρ⟩⟨↑⟩ FT⟨ρ⟩⟨↑⟩ q (tRel 0)) .: (wk_step FS⟨ρ⟩ ρ >> tRel)]); [exact hw|].
+  now bsimpl.
+Qed.
+
+Lemma hGR : forall Δ (ρ : Δ ≤ Γ) q, [|- Δ] ->
+  [Δ,, FS'⟨ρ⟩ |- q : tPrf (tEqTy FS'⟨ρ⟩⟨↑⟩ FT'⟨ρ⟩⟨↑⟩)] ->
+  [Δ,, FS'⟨ρ⟩ |- GT'[(tCast FS'⟨ρ⟩⟨↑⟩ FT'⟨ρ⟩⟨↑⟩ q (tRel 0)) .: (ρ >> (↑ >> tRel))]].
+Proof.
+  intros Δ ρ q h hq.
+  pose proof (wft_wk ρ h hFS') as hFSρ.
+  assert (hΔ' : [|- Δ,, FS'⟨ρ⟩]) by (apply wfc_cons; tea).
+  pose (ρ' := wk_step FS'⟨ρ⟩ ρ).
+  assert (hvar : [PolyRed.shpRed ΣS ρ' hΔ' | Δ,, FS'⟨ρ⟩ ||- tRel 0 ≅ tRel 0 : _]).
+  { eapply var0conv; [|exact hFSρ].
+    pose proof (escapeEq (PolyRed.shpRed ΣS ρ' hΔ')) as c.
+    unfold ρ' in c |- *; symmetry.
+    rewrite <- (wk_step_ren_on ρ FS'⟨ρ⟩ FS'); exact c. }
+  assert (hq' : [Δ,, FS'⟨ρ⟩ |- q : tPrf (tEqTy FS'⟨ρ'⟩ FT'⟨ρ'⟩)]) by (unfold ρ'; now rewrite !wk_step_ren_on).
+  pose proof (escape (symmetry (PolyRed.posRed ΣT ρ' hΔ' (domCastRR ρ' hΔ' hq' hvar)))) as hw.
+  unfold ρ' in hw; rewrite !wk_step_ren_on in hw.
+  replace (GT'[(tCast FS'⟨ρ⟩⟨↑⟩ FT'⟨ρ⟩⟨↑⟩ q (tRel 0)) .: (ρ >> (↑ >> tRel))])
+    with (GT'[(tCast FS'⟨ρ⟩⟨↑⟩ FT'⟨ρ⟩⟨↑⟩ q (tRel 0)) .: (wk_step FS'⟨ρ⟩ ρ >> tRel)]); [exact hw|].
+  now bsimpl.
+Qed.
+
+Section Terms.
+Context {e e' t t' : term}
+  (he : [Γ |- e : tPrf (tEqTy (tSig g FS GS) (tSig g FT GT))])
+  (he' : [Γ |- e' : tPrf (tEqTy (tSig g FS' GS') (tSig g FT' GT'))])
+  (Rt : [RS | Γ ||- t ≅ t' : tSig g FS GS]).
+
+Lemma heL : [Γ |- e : tPrf (eqTySig FS GS FT GT)].
+Proof. exact (ty_eqTySig_red (redtywf_refl (escape RS)) (redtywf_refl (escape RT)) he). Qed.
+Lemma heR : [Γ |- e' : tPrf (eqTySig FS' GS' FT' GT')].
+Proof. exact (ty_eqTySig_red (redtywf_refl (escape (urefl RS))) (redtywf_refl (escape (urefl RT))) he'). Qed.
+Lemma hdL : [Γ |- castSigDom FS GS FT GT e : tPrf (tEqTy FS FT)].
+Proof. exact (ty_castSigDom hFS hGS hFT hGL heL). Qed.
+Lemma hdR : [Γ |- castSigDom FS' GS' FT' GT' e' : tPrf (tEqTy FS' FT')].
+Proof. exact (ty_castSigDom hFS' hGS' hFT' hGR heR). Qed.
+Lemma hsL : [Γ |- pSnd (tEqTy FS FT) (eqTySigRest FS GS FT GT) e : tPrf (eqTySigRest FS GS FT GT)].
+Proof. exact (ty_castSigRestPf hFS hGS hFT hGL heL). Qed.
+Lemma hsR : [Γ |- pSnd (tEqTy FS' FT') (eqTySigRest FS' GS' FT' GT') e' : tPrf (eqTySigRest FS' GS' FT' GT')].
+Proof. exact (ty_castSigRestPf hFS' hGS' hFT' hGR heR). Qed.
+
+Lemma castSig_pair :
+  [LRSig' ΣT | Γ ||- castSig g FS GS FT GT e t ≅ castSig g FS' GS' FT' GT' e' t' : tSig g FT GT].
+Proof.
+  pose proof (fst (irrLR RS (LRSig' ΣS) _ _) Rt) as Rtn.
+  pose (RdS := redΣdom RS); pose (RdT := redΣdom RT).
+  pose proof (fstRed RS RdS Rtn) as hfst.
+  pose proof (escapeTm _ hfst) as (hf & hf0 & _).
+  assert (hf' : [Γ |- tFst g t' : FS']) by (eapply ty_conv; [exact hf0|exact (escapeEq RdS)]).
+  pose proof (hdom0 _ _ _ _ RdS RdT (lrefl RdS) (lrefl RdT) _ _ _ _ hdL hdR hfst) as crossFst.
+  change [RdT | Γ ||- castSigFst FS GS FT GT e (tFst g t) ≅ castSigFst FS' GS' FT' GT' e' (tFst g t') : FT]
+    in crossFst.
+  pose (RGS := redΣcodfst RS hfst); pose (RGT := redΣcodfst RT crossFst).
+  pose proof (sndRed RS Rtn RGS) as hsnd.
+  pose proof (ty_castSigE2 hFS hGS hFT hGL hsL hdL hf) as e2L.
+  pose proof (ty_castSigE2 hFS' hGS' hFT' hGR hsR hdR hf') as e2R.
+  pose proof (hcod _ _ _ _ _ _ RdS RdT hfst crossFst _ _ _ _ RGS RGT (lrefl RGS) (lrefl RGT)
+    _ _ _ _ e2L e2R hsnd) as crossSnd.
+  exact (pairCongRed RT RdT RGT crossFst crossSnd).
+Qed.
+
+Lemma castSigRedTm :
+  [RT | Γ ||- tCast (tSig g FS GS) (tSig g FT GT) e t ≅ tCast (tSig g FS' GS') (tSig g FT' GT') e' t' : tSig g FT GT].
+Proof.
+  pose proof (escapeTm _ Rt) as (ht & ht0 & _).
+  assert (ht' : [Γ |- t' : tSig g FS' GS']) by (eapply ty_conv; [exact ht0|exact (escapeEq RS)]).
+  eapply redSubstTmEq; [exact (fst (irrLR (LRSig' ΣT) RT _ _) castSig_pair)| |].
+  - exact (redtm_castSig hFS hGS hFT hGT he ht).
+  - exact (redtm_castSig hFS' hGS' hFT' hGT' he' ht').
+Qed.
+
+End Terms.
+
+Lemma castSigWh : castRedStmt RS RT.
+Proof. intros e e' t t' he he' Rt; exact (castSigRedTm he he' Rt). Qed.
+
+End Sig.
+End CastSigLR.
