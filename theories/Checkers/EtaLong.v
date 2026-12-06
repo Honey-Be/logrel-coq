@@ -823,3 +823,500 @@ Section NfStab.
   Qed.
 
 End NfStab.
+
+(** ** Terms with the same normal form are convertible *)
+
+(** By induction on a bundled algorithmic self-conversion of [t]: any well-typed [u] (at the
+    same type, in the same context) with the normal form of [t] is algorithmically convertible
+    to [t].  The normal form of [u] is inverted with the lemmas of [NfInv]; the typing of the
+    subterms of [u] comes from the [_prem] lemmas of the bundled induction, and the normal
+    forms of the subterms of [u] are moved to the context and types of [t] by [NfStab]. *)
+Section ConvNf.
+  Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de}
+    `{!ConvImplies de bn}.
+
+  Lemma al_sound_ty {Γ A B} : [Γ |-[al] A ≅ B] -> [Γ |-[de] A] -> [Γ |-[de] B] -> [Γ |-[de] A ≅ B].
+  Proof. intros h hA hB; now eapply algo_conv_sound_ty. Qed.
+
+  Lemma al_sound_tm {Γ A t u} : [Γ |-[al] t ≅ u : A] -> [Γ |-[de] t : A] -> [Γ |-[de] u : A] ->
+    [Γ |-[de] t ≅ u : A].
+  Proof. intros h ht hu; destruct algo_conv_sound as (_&_&_&_&H&_); exact (H _ _ _ _ h ht hu). Qed.
+
+  Lemma al_sound_ne {Γ T m n} : [Γ |-[al] m ~ n ▹ T] -> well_typed (ta := de) Γ m ->
+    well_typed (ta := de) Γ n -> [Γ |-[de] m ~ n : T].
+  Proof. intros h hm hn; destruct algo_conv_sound as (_&_&H&_); exact (H _ _ _ _ h hm hn). Qed.
+
+  Lemma al_sound_ner {Γ T m n} : [Γ |-[al] m ~h n ▹ T] -> well_typed (ta := de) Γ m ->
+    well_typed (ta := de) Γ n -> [Γ |-[de] m ~ n : T].
+  Proof. intros h hm hn; destruct algo_conv_sound as (_&_&_&H&_); exact (H _ _ _ _ h hm hn). Qed.
+
+  Lemma nf_ner_typed {Γ T n v} : well_typed (ta := de) Γ n -> NfNeRed Γ T n v -> [Γ |-[de] n : T].
+  Proof.
+    intros w h; destruct nf_self as (_&_&_&H&_).
+    eapply boundary_neu_conv_l, (al_sound_ner (H _ _ _ _ h) w w).
+  Qed.
+
+  Lemma al_ne_ty {Γ T T' m n} : [Γ |-[de] m ~ n : T] -> [Γ |-[de] n : T'] -> [Γ |-[de] T ≅ T'].
+  Proof. intros h hn; destruct (conv_neu_typing_unique _ _ _ _ h) as [_ _ H]; now apply H. Qed.
+
+  Tactic Notation "pin" constr(h) uconstr(c) :=
+    first
+    [ pose proof (nf_ty_det h c) as ->
+    | pose proof (nf_tyr_det h c) as ->
+    | pose proof (nf_tm_det h c) as ->
+    | pose proof (nf_tmr_det h c) as ->
+    | destruct (nf_ne_det h c) as [_ ->]
+    | destruct (nf_ner_det h c) as [_ ->] ].
+
+  Let PTyEq (Γ : context) (A A' : term) := forall B v, [Γ |-[de] B] ->
+    NfTy Γ A v -> NfTy Γ B v -> [Γ |-[al] A ≅ B].
+  Let PTyRedEq (Γ : context) (A A' : term) := forall B v, [Γ |-[de] B] ->
+    NfTyRed Γ A v -> NfTyRed Γ B v -> [Γ |-[al] A ≅h B].
+  Let PNeEq (Γ : context) (T m m' : term) := forall n T' v, well_typed (ta := de) Γ n ->
+    NfNe Γ T m v -> NfNe Γ T' n v -> [Γ |-[al] m ~ n ▹ T].
+  Let PNeRedEq (Γ : context) (T m m' : term) := forall n T' v, well_typed (ta := de) Γ n ->
+    NfNeRed Γ T m v -> NfNeRed Γ T' n v -> [Γ |-[al] m ~h n ▹ T].
+  Let PTmEq (Γ : context) (A t t' : term) := forall u v, [Γ |-[de] u : A] ->
+    NfTm Γ A t v -> NfTm Γ A u v -> [Γ |-[al] t ≅ u : A].
+  Let PTmRedEq (Γ : context) (A t t' : term) := forall u v, [Γ |-[de] u : A] ->
+    NfTmRed Γ A t v -> NfTmRed Γ A u v -> [Γ |-[al] t ≅h u : A].
+
+  Theorem bundled_nf_conv :
+    BundledConvInductionConcl PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
+  Proof.
+    subst PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
+    apply BundledConvInduction ; cbn in *.
+    (* types *)
+    - intros * rA rB cal [IH _] [hA hB] o v ho h1 h2.
+      destruct (algo_nf_tyr cal) as [w hw].
+      pin h1 (nfTy rA hw).
+      destruct (nfTy_inv h2) as [o' [ro ho']].
+      destruct (typeConvRed_prem2 _ _ _ _ _ rA ro (hA, ho)) as [hA' ho'w].
+      econstructor; [exact rA|exact ro|].
+      eapply IH; tea.
+    - intros * cA [IHA _] cB [IHB _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_ty cA) as [a ha]; destruct (algo_nf_ty cB) as [b hb].
+      pin h1 (nfTyPi ha hb).
+      destruct (tyr_pi_inv h2) as (A2&B2&[-> hA2 hB2]).
+      destruct (typePiCongAlg_prem0 _ _ _ _ _ (hl, ho)) as [hA0 hA2w].
+      pose proof (IHA _ _ hA2w ha hA2) as eAal.
+      pose proof (al_sound_ty eAal hA0 hA2w) as eA.
+      destruct (typePiCongAlg_prem1 _ _ _ _ _ eA (hl, ho)) as [_ hB2w].
+      assert [|-[de] Γ] by boundary.
+      econstructor; [exact eAal|].
+      eapply IHB; [exact hB2w|exact hb|].
+      eapply nf_ty_ctx; [exact hB2w| |exact hB2].
+      eapply conv_ccons; [now eapply ctx_refl|exact eA].
+    - intros * _ o v ho h1 h2.
+      pin h1 (@nfTyU Γ); rewrite (tyr_U_inv h2); constructor.
+    - intros * _ o v ho h1 h2.
+      pin h1 (@nfTyNat Γ); rewrite (tyr_nat_inv h2); constructor.
+    - intros * _ o v ho h1 h2.
+      pin h1 (@nfTyEmpty Γ); rewrite (tyr_empty_inv h2); constructor.
+    - intros * cA [IHA _] cB [IHB _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_ty cA) as [a ha]; destruct (algo_nf_ty cB) as [b hb].
+      pin h1 (nfTySig ha hb).
+      destruct (tyr_sig_inv h2) as (A2&B2&[-> hA2 hB2]).
+      destruct (typeSigCongAlg_prem0 _ _ _ _ _ (hl, ho)) as [hA0 hA2w].
+      pose proof (IHA _ _ hA2w ha hA2) as eAal.
+      pose proof (al_sound_ty eAal hA0 hA2w) as eA.
+      destruct (typeSigCongAlg_prem1 _ _ _ _ _ eA (hl, ho)) as [_ hB2w].
+      assert [|-[de] Γ] by boundary.
+      econstructor; [exact eAal|].
+      eapply IHB; [exact hB2w|exact hb|].
+      eapply nf_ty_ctx; [exact hB2w| |exact hB2].
+      eapply conv_ccons; [now eapply ctx_refl|exact eA].
+    - intros * cA [IHA _] cx [IHx _] cy [IHy _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_ty cA) as [a ha]; destruct (algo_nf_tm cx) as [vx hvx];
+        destruct (algo_nf_tm cy) as [vy hvy].
+      pin h1 (nfTyId ha hvx hvy).
+      destruct (tyr_id_inv h2) as (A2&x2&y2&[-> hA2 hx2 hy2]).
+      destruct (typeIdCongAlg_prem0 _ _ _ _ _ _ _ (hl, ho)) as [hA0 hA2w].
+      pose proof (IHA _ _ hA2w ha hA2) as eAal.
+      pose proof (al_sound_ty eAal hA0 hA2w) as eA.
+      destruct (typeIdCongAlg_prem1 _ _ _ _ _ _ _ eA (hl, ho)) as [hx0 hx2w].
+      assert (NfTm Γ A x2 vx) as hx2'
+        by (eapply nf_tm_ty; [exact hx2w|now eapply TypeSym|exact hx2]).
+      pose proof (IHx _ _ hx2w hvx hx2') as exal.
+      pose proof (al_sound_tm exal hx0 hx2w) as ex.
+      destruct (typeIdCongAlg_prem2 _ _ _ _ _ _ _ eA ex (hl, ho)) as [hy0 hy2w].
+      assert (NfTm Γ A y2 vy) as hy2'
+        by (eapply nf_tm_ty; [exact hy2w|now eapply TypeSym|exact hy2]).
+      econstructor; [exact eAal|exact exal|].
+      eapply IHy; tea.
+    - intros * cA [IHA _] cB [IHB _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_ty cA) as [a ha]; destruct (algo_nf_ty cB) as [b hb].
+      pin h1 (nfTySigW ha hb).
+      destruct (tyr_sigW_inv h2) as (A2&B2&[-> hA2 hB2]).
+      destruct (typeSigWCongAlg_prem0 _ _ _ _ _ (hl, ho)) as [hA0 hA2w].
+      pose proof (IHA _ _ hA2w ha hA2) as eAal.
+      pose proof (al_sound_ty eAal hA0 hA2w) as eA.
+      destruct (typeSigWCongAlg_prem1 _ _ _ _ _ eA (hl, ho)) as [_ hB2w].
+      assert [|-[de] Γ] by boundary.
+      econstructor; [exact eAal|].
+      eapply IHB; [exact hB2w|exact hb|].
+      eapply nf_ty_ctx; [exact hB2w| |exact hB2].
+      eapply conv_ccons; [now eapply ctx_refl|exact eA].
+    - intros * cA [IHA _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_ty cA) as [a ha].
+      pin h1 (nfTyList ha).
+      destruct (tyr_list_inv h2) as (A2&[-> hA2]).
+      destruct (typeListCongAlg_prem0 _ _ _ (hl, ho)) as [_ hA2w].
+      econstructor; eapply IHA; tea.
+    - intros * wM wN cMN [IH _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_ne cMN) as [w hw].
+      pin h1 (nfTyNeu wM hw).
+      destruct (tyr_ne_inv (nf_ne_out hw) h2) as [wo [To hTo]].
+      destruct (typeNeuConvAlg_prem2 _ _ _ wM wo (hl, ho)) as [_ wto].
+      econstructor; [exact wM|exact wo|].
+      eapply IH; tea.
+    - intros * _ o v ho h1 h2.
+      pin h1 (@nfTyProp Γ); rewrite (tyr_prop_inv h2); constructor.
+    - intros * cP [IHP _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm cP) as [p hp].
+      pin h1 (nfTyPrf hp).
+      destruct (tyr_prf_inv h2) as (Q&[-> hQ]).
+      destruct (typePrfCongAlg_prem0 _ _ _ (hl, ho)) as [_ hQw].
+      econstructor; eapply IHP; tea.
+    (* neutrals *)
+    - intros * hin [wl wr] o To v wo h1 h2.
+      pin h1 (nfNeVar hin).
+      destruct (ne_rel_inv h2) as [-> _].
+      now constructor.
+    - intros * cmn [IHm _] ctu [IHt _] [wl wr] o To v wo h1 h2.
+      destruct (algo_nf_ner cmn) as [vm hvm]; destruct (algo_nf_tm ctu) as [vt hvt].
+      pin h1 (nfNeApp hvm hvt).
+      destruct (ne_app_inv h2) as (m2&t2&A2&B2&[-> -> hm2 ht2]).
+      destruct (neuAppCongAlg_prem0 _ _ _ _ _ (wl, wo)) as [wm wm2].
+      pose proof (IHm _ _ _ wm2 hvm hm2) as emal.
+      pose proof (al_sound_ner emal wm wm2) as em.
+      destruct (neuAppCongAlg_prem1 _ _ _ _ _ _ _ em (wl, wo)) as [ht0 ht2w].
+      pose proof (al_ne_ty em (nf_ner_typed wm2 hm2)) as [eA _]%prod_ty_inj.
+      econstructor; [exact emal|].
+      eapply IHt; [exact ht2w|exact hvt|].
+      eapply nf_tm_ty; [exact ht2w|exact eA|exact ht2].
+    - intros * cn [IHn _] cP [IHP _] cz [IHz _] cs [IHs _] [wl wr] o To v wo h1 h2.
+      destruct (algo_nf_ner cn) as [vn hvn]; destruct (algo_nf_ty cP) as [vP hvP];
+        destruct (algo_nf_tm cz) as [vz hvz]; destruct (algo_nf_tm cs) as [vs hvs].
+      pin h1 (nfNeNatElim hvn hvP hvz hvs).
+      destruct (ne_natElim_inv h2) as (P2&hz2&hs2&n2&[-> -> hn2 hP2 hz2' hs2']).
+      destruct (neuNatElimCong_prem0 _ _ _ _ _ _ _ _ _ (wl, wo)) as [wn wn2].
+      pose proof (IHn _ _ _ wn2 hvn hn2) as enal.
+      pose proof (al_sound_ner enal wn wn2) as en.
+      destruct (neuNatElimCong_prem1 _ _ _ _ _ _ _ _ _ en (wl, wo)) as [hP0 hP2w].
+      pose proof (IHP _ _ hP2w hvP hP2) as ePal.
+      pose proof (al_sound_ty ePal hP0 hP2w) as eP.
+      destruct (neuNatElimCong_prem2 _ _ _ _ _ _ _ _ _ en eP (wl, wo)) as [hz0 hz2w].
+      assert [|-[de] Γ] by boundary.
+      assert (NfTm Γ P[tZero..] hz2 vz) as hz2''.
+      { eapply nf_tm_ty; [exact hz2w| |exact hz2'].
+        eapply typing_subst1; [eapply TermRefl; now econstructor|now eapply TypeSym]. }
+      pose proof (IHz _ _ hz2w hvz hz2'') as ezal.
+      pose proof (al_sound_tm ezal hz0 hz2w) as ez.
+      destruct (neuNatElimCong_prem3 _ _ _ _ _ _ _ _ _ en eP ez (wl, wo)) as [hs0 hs2w].
+      assert (NfTm Γ (elimSuccHypTy gp gq P) hs2 vs) as hs2''.
+      { eapply nf_tm_ty; [exact hs2w| |exact hs2'].
+        eapply elimSuccHypTy_conv; [assumption|exact hP2w|now eapply TypeSym]. }
+      econstructor; [exact enal|exact ePal|exact ezal|].
+      eapply IHs; tea.
+    - intros * ce [IHe _] cP [IHP _] [wl wr] o To v wo h1 h2.
+      destruct (algo_nf_ner ce) as [ve hve]; destruct (algo_nf_ty cP) as [vP hvP].
+      pin h1 (nfNeEmptyElim hve hvP).
+      destruct (ne_emptyElim_inv h2) as (P2&e2&[-> -> he2 hP2]).
+      destruct (neuEmptyElimCong_prem0 _ _ _ _ _ (wl, wo)) as [we we2].
+      pose proof (IHe _ _ _ we2 hve he2) as eeal.
+      pose proof (al_sound_ner eeal we we2) as ee.
+      destruct (neuEmptyElimCong_prem1 _ _ _ _ _ ee (wl, wo)) as [hP0 hP2w].
+      econstructor; [exact eeal|].
+      eapply IHP; tea.
+    - intros * cmn [IHm _] [wl wr] o To v wo h1 h2.
+      destruct (algo_nf_ner cmn) as [vm hvm].
+      pin h1 (nfNeFst hvm).
+      destruct (ne_fst_inv h2) as (m2&A2&B2&[-> -> hm2]).
+      destruct (neuFstCongAlg_prem0 _ _ _ (wl, wo)) as [wm wm2].
+      econstructor; eapply IHm; tea.
+    - intros * cmn [IHm _] [wl wr] o To v wo h1 h2.
+      destruct (algo_nf_ner cmn) as [vm hvm].
+      pin h1 (nfNeSnd hvm).
+      destruct (ne_snd_inv h2) as (m2&A2&B2&[-> -> hm2]).
+      destruct (neuSndCongAlg_prem0 _ _ _ (wl, wo)) as [wm wm2].
+      econstructor; eapply IHm; tea.
+    - intros * ce [IHe _] cP [IHP _] cr [IHr _] [wl wr] o To v wo h1 h2.
+      destruct (algo_nf_ner ce) as [ve hve]; destruct (algo_nf_ty cP) as [vP hvP];
+        destruct (algo_nf_tm cr) as [vr hvr].
+      pin h1 (nfNeIdElim hve hvP hvr).
+      destruct (ne_idElim_inv h2) as (A2&x2&P2&hr2&y2&e2&A3&x3&y3&[-> -> he2 hP2 hr2']).
+      destruct (neuIdElimCong_prem0 _ _ _ _ _ _ _ _ _ _ _ _ _ (wl, wo)) as [we we2].
+      pose proof (IHe _ _ _ we2 hve he2) as eeal.
+      pose proof (al_sound_ner eeal we we2) as ee.
+      destruct (neuIdElimCong_prem1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ee (wl, wo)) as [hP0 hP2w].
+      pose proof (conv_neu_typing_unique _ _ _ _ ee) as [_ hte hte'].
+      assert [Γ |-[de] tId A'' x'' y''] as hT by boundary.
+      destruct (idElimConv (T := tId A'' x'' y'') (A'' := A'') (x'' := x'') (y'' := y'') wl wo hte hte') as
+        (AT&xT&yT&[eqT eA eAT eA'' ex exT ex'' ey eyT ey'']).
+      1: now eapply TypeRefl.
+      1: constructor.
+      assert [|-[de] Γ] by boundary.
+      assert [|-[de] Γ,, A,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) ≅
+        Γ,, A2,, tId A2⟨@wk1 Γ A2⟩ x2⟨@wk1 Γ A2⟩ (tRel 0)] as HΓP.
+      { eapply idElimMotiveCtxConv; [now eapply ctx_refl|now eapply TypeSym|].
+        eapply TermConv; [now eapply TermSym|exact eA]. }
+      pose proof (IHP _ _ hP2w hvP (nf_ty_ctx hP2w HΓP hP2)) as ePal.
+      pose proof (al_sound_ty ePal hP0 hP2w) as eP.
+      destruct (neuIdElimCong_prem2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ee eP (wl, wo)) as [hr0 hr2w].
+      assert (NfTm Γ P[tRefl A x .: x..] hr2 vr) as hr2''.
+      { eapply nf_tm_ty; [exact hr2w| |exact hr2'].
+        eapply TypeSym, typing_subst2; tea.
+        match goal with |- [_ |-[de] _ ≅ _ : ?T] => replace T with (tId A x x) by (now bsimpl) end.
+        now eapply TermReflCong. }
+      econstructor; [exact eeal|exact ePal|].
+      eapply IHr; tea.
+    - intros * cn [IHn _] cC [IHC _] cu [IHu _] [wl wr] o To v wo h1 h2.
+      destruct (algo_nf_ner cn) as [vn hvn]; destruct (algo_nf_ty cC) as [vC hvC];
+        destruct (algo_nf_tm cu) as [vu hvu].
+      pin h1 (nfNeProdRec hvn hvC hvu).
+      destruct (ne_prodRec_inv h2) as (C2&n2&u2&A2&B2&[-> -> hn2 hC2 hu2]).
+      destruct (neuProdRecCong_prem0 _ _ _ _ _ _ _ (wl, wo)) as [wn wn2].
+      pose proof (IHn _ _ _ wn2 hvn hn2) as enal.
+      pose proof (al_sound_ner enal wn wn2) as en.
+      destruct (neuProdRecCong_prem1 _ _ _ _ _ _ _ _ _ en (wl, wo)) as [hC0 hC2w].
+      pose proof (al_ne_ty en (nf_ner_typed wn2 hn2)) as eS.
+      assert [|-[de] Γ] by boundary.
+      assert [|-[de] Γ,, tSigW gr A B ≅ Γ,, tSigW gr A2 B2] as HΓC
+        by (eapply conv_ccons; [now eapply ctx_refl|exact eS]).
+      pose proof (IHC _ _ hC2w hvC (nf_ty_ctx hC2w HΓC hC2)) as eCal.
+      pose proof (al_sound_ty eCal hC0 hC2w) as eC.
+      destruct (neuProdRecCong_prem2 _ _ _ _ _ _ _ _ _ en eC (wl, wo)) as [hu0 hu2w].
+      pose proof eS as [eA eB]%sigW_ty_inj.
+      assert [Γ |-[de] tSigW gr A B] as [hA hB]%sigW_ty_inv by boundary.
+      assert [Γ |-[de] tSigW gr A2 B2] as [hA2 hB2]%sigW_ty_inv by boundary.
+      assert [|-[de] Γ,, A,, B ≅ Γ,, A2,, B2] as HΓu
+        by (eapply conv_ccons; [eapply conv_ccons; [now eapply ctx_refl|exact eA]|exact eB]).
+      assert [Γ,, A,, B |-[de] prodRecMotive gr A2 B2 C2 ≅ prodRecMotive gr A B C] as hmot.
+      { eapply TypeSym, prodRecMotive_conv_annot; tea. }
+      econstructor; [exact enal|exact eCal|].
+      eapply IHu; [exact hu2w|exact hvu|].
+      eapply nf_tm_ctx; [exact hu2w|exact HΓu|exact hmot|exact hu2].
+    - intros * cn [IHn _] cP [IHP _] chn [IHhn _] chc [IHhc _] [wl wr] o To v wo h1 h2.
+      destruct (algo_nf_ner cn) as [vn hvn]; destruct (algo_nf_ty cP) as [vP hvP];
+        destruct (algo_nf_tm chn) as [vhn hvhn]; destruct (algo_nf_tm chc) as [vhc hvhc].
+      pin h1 (nfNeListElim hvn hvP hvhn hvhc).
+      destruct (ne_listElim_inv h2) as (A2&P2&hn2&hc2&n2&A3&[-> -> hn2' hP2 hhn2 hhc2]).
+      destruct (neuListElimCong_prem0 _ _ _ _ _ _ _ _ _ _ _ (wl, wo)) as [wn wn2].
+      pose proof (IHn _ _ _ wn2 hvn hn2') as enal.
+      pose proof (al_sound_ner enal wn wn2) as en.
+      destruct (listElim_neu_annot _ _ _ _ _ _ _ _ _ _ _ _ en (wl, wo))
+        as [eA'' eAA2 hA hPw hP2w' hhnw hhn2w hhcw hhc2w].
+      destruct (neuListElimCong_prem1 _ _ _ _ _ _ _ _ _ _ _ _ en (wl, wo)) as [hP0 hP2w].
+      assert [|-[de] Γ] by boundary.
+      assert [|-[de] Γ,, tList A ≅ Γ,, tList A2] as HΓP.
+      { eapply conv_ccons; [now eapply ctx_refl|]. now eapply TypeListCong. }
+      pose proof (IHP _ _ hP2w hvP (nf_ty_ctx hP2w HΓP hP2)) as ePal.
+      pose proof (al_sound_ty ePal hP0 hP2w) as eP.
+      destruct (neuListElimCong_prem2 _ _ _ _ _ _ _ _ _ _ _ _ en eP (wl, wo)) as [hhn0 hhn2w0].
+      assert (NfTm Γ P[(tNil A)..] hn2 vhn) as hhn2''.
+      { eapply nf_tm_ty; [exact hhn2w0| |exact hhn2].
+        eapply TypeSym, typing_subst1; [|exact eP].
+        eapply TermNilCong; [exact hA|now eapply TypeRefl|exact eAA2]. }
+      pose proof (IHhn _ _ hhn2w0 hvhn hhn2'') as ehnal.
+      pose proof (al_sound_tm ehnal hhn0 hhn2w0) as ehn.
+      destruct (neuListElimCong_prem3 _ _ _ _ _ _ _ _ _ _ _ _ en eP ehn (wl, wo)) as [hhc0 hhc2w0].
+      assert (NfTm Γ (elimConsHypTy gp gq gr A P) hc2 vhc) as hhc2''.
+      { eapply nf_tm_ty; [exact hhc2w0| |exact hhc2].
+        eapply TypeSym, elimConsHypTy_conv; [exact hA|exact eAA2|exact hP0|exact eP]. }
+      econstructor; [exact enal|exact ePal|exact ehnal|].
+      eapply IHhc; tea.
+    - intros * cA [IHA _] [wl wr] o To v wo h1 h2.
+      destruct (algo_nf_ty cA) as [a ha].
+      pin h1 (nfNePAbsurd (e := e) ha).
+      destruct (ne_pAbsurd_inv h2) as (A2&e2&[-> -> hA2]).
+      destruct (neuPAbsurdCongAlg_prem0 _ _ _ _ _ (wl, wo)) as [hA0 hA2w].
+      econstructor; eapply IHA; tea.
+    - intros * cm [IHm _] rA wA [wl wr] o To v wo h1 h2.
+      destruct (nfNeRed_inv h1) as (T0&[h1' rT0 _]).
+      destruct (algo_nf_ne cm) as [w hw].
+      destruct (nf_ne_det h1' hw) as [-> ->].
+      destruct (nfNeRed_inv h2) as (T1&[h2' _ _]).
+      econstructor; [|exact rA|exact wA].
+      eapply IHm; tea.
+    - intros * rA rt ru cal [IH _] [ht hu] o v ho h1 h2.
+      destruct (algo_nf_tmr cal) as [w hw].
+      pin h1 (nfTm rA rt hw).
+      destruct (nfTm_inv h2) as (A2&o'&[rA2 ro hro]).
+      assert (A2 = A') as ->.
+      { pose proof cal as [_ _ iA']%algo_conv_wh.
+        eapply whred_det; [| |exact rA2|exact rA].
+        - eapply isType_whnf, (fun h => fst (nf_tmr_wh h)); exact hro.
+        - now eapply isType_whnf. }
+      destruct (termConvRed_prem3 _ _ _ _ _ _ _ rA rt ro (ht, ho)) as [ht' ho'].
+      econstructor; [exact rA|exact rt|exact ro|].
+      eapply IH; tea.
+    (* terms at weak-head normal types *)
+    - intros * cA [IHA _] cB [IHB _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm cA) as [a ha]; destruct (algo_nf_tm cB) as [b hb].
+      pin h1 (nfTmPi ha hb).
+      destruct (tmr_pi_inv h2) as (A2&B2&[-> hA2 hB2]).
+      destruct (termPiCongAlg_prem0 _ _ _ _ _ (hl, ho)) as [hA0 hA2w].
+      pose proof (IHA _ _ hA2w ha hA2) as eAal.
+      pose proof (al_sound_tm eAal hA0 hA2w) as eA.
+      destruct (termPiCongAlg_prem1 _ _ _ _ _ eA (hl, ho)) as [_ hB2w].
+      assert [|-[de] Γ] by boundary.
+      assert [|-[de] Γ,, A ≅ Γ,, A2] as HΓ
+        by (eapply conv_ccons; [now eapply ctx_refl|now eapply convUniv]).
+      econstructor; [exact eAal|].
+      eapply IHB; [exact hB2w|exact hb|].
+      eapply nf_tm_ctx; [exact hB2w|exact HΓ| |exact hB2].
+      eapply TypeRefl; econstructor; boundary.
+    - intros * _ o v ho h1 h2.
+      pin h1 (@nfTmNat Γ); rewrite (tmr_nat_inv h2); constructor.
+    - intros * _ o v ho h1 h2.
+      pin h1 (@nfTmZero Γ); rewrite (tmr_zero_inv h2); constructor.
+    - intros * ct [IH _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm ct) as [w hw].
+      pin h1 (nfTmSucc hw).
+      destruct (tmr_succ_inv h2) as (o1&[-> ho1]).
+      destruct (termSuccCongAlg_prem0 _ _ _ (hl, ho)) as [_ ho1w].
+      econstructor; eapply IH; tea.
+    - intros * _ o v ho h1 h2.
+      pin h1 (@nfTmEmpty Γ); rewrite (tmr_empty_inv h2); constructor.
+    - intros * wf wg cfg [IH _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm cfg) as [w hw].
+      pin h1 (nfTmFun wf hw).
+      destruct (tmr_lam_inv h2) as [wo hwo].
+      econstructor; [exact wf|exact wo|].
+      eapply IH; [|exact hw|exact hwo].
+      now eapply typing_eta'.
+    - intros * cA [IHA _] cB [IHB _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm cA) as [a ha]; destruct (algo_nf_tm cB) as [b hb].
+      pin h1 (nfTmSig ha hb).
+      destruct (tmr_sig_inv h2) as (A2&B2&[-> hA2 hB2]).
+      destruct (termSigCongAlg_prem0 _ _ _ _ _ (hl, ho)) as [hA0 hA2w].
+      pose proof (IHA _ _ hA2w ha hA2) as eAal.
+      pose proof (al_sound_tm eAal hA0 hA2w) as eA.
+      destruct (termSigCongAlg_prem1 _ _ _ _ _ eA (hl, ho)) as [_ hB2w].
+      assert [|-[de] Γ] by boundary.
+      assert [|-[de] Γ,, A ≅ Γ,, A2] as HΓ
+        by (eapply conv_ccons; [now eapply ctx_refl|now eapply convUniv]).
+      econstructor; [exact eAal|].
+      eapply IHB; [exact hB2w|exact hb|].
+      eapply nf_tm_ctx; [exact hB2w|exact HΓ| |exact hB2].
+      eapply TypeRefl; econstructor; boundary.
+    - intros * wp wq cf [IHf _] cs [IHs _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm cf) as [va hva]; destruct (algo_nf_tm cs) as [vb hvb].
+      pin h1 (nfTmPair wp hva hvb).
+      destruct (tmr_pair_inv h2) as [wo ho1 ho2].
+      destruct (termPairConvAlg_prem2 _ _ _ _ _ wp wo (hl, ho)) as [hf0 hfo].
+      pose proof (IHf _ _ hfo hva ho1) as efal.
+      pose proof (al_sound_tm efal hf0 hfo) as ef.
+      destruct (termPairConvAlg_prem3 _ _ _ _ _ wp wo ef (hl, ho)) as [hs0 hso].
+      assert [Γ |-[de] tSig gr A B] as [hA hB]%sig_ty_inv by boundary.
+      assert (NfTm Γ B[(tFst gr p)..] (tSnd gr o) vb) as ho2'.
+      { eapply nf_tm_ty; [exact hso| |exact ho2].
+        eapply typing_subst1; [now eapply TermSym|]. eapply TypeRefl; exact hB. }
+      econstructor; [exact wp|exact wo|exact efal|].
+      eapply IHs; tea.
+    - intros * cA [IHA _] cx [IHx _] cy [IHy _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm cA) as [a ha]; destruct (algo_nf_tm cx) as [vx hvx];
+        destruct (algo_nf_tm cy) as [vy hvy].
+      pin h1 (nfTmId ha hvx hvy).
+      destruct (tmr_id_inv h2) as (A2&x2&y2&[-> hA2 hx2 hy2]).
+      destruct (termIdCongAlg_prem0 _ _ _ _ _ _ _ (hl, ho)) as [hA0 hA2w].
+      pose proof (IHA _ _ hA2w ha hA2) as eAal.
+      pose proof (al_sound_tm eAal hA0 hA2w) as eA.
+      destruct (termIdCongAlg_prem1 _ _ _ _ _ _ _ eA (hl, ho)) as [hx0 hx2w].
+      assert (NfTm Γ A x2 vx) as hx2'
+        by (eapply nf_tm_ty; [exact hx2w|eapply TypeSym; now eapply convUniv|exact hx2]).
+      pose proof (IHx _ _ hx2w hvx hx2') as exal.
+      pose proof (al_sound_tm exal hx0 hx2w) as ex.
+      destruct (termIdCongAlg_prem2 _ _ _ _ _ _ _ eA ex (hl, ho)) as [hy0 hy2w].
+      assert (NfTm Γ A y2 vy) as hy2'
+        by (eapply nf_tm_ty; [exact hy2w|eapply TypeSym; now eapply convUniv|exact hy2]).
+      econstructor; [exact eAal|exact exal|].
+      eapply IHy; tea.
+    - intros * _ o v ho h1 h2.
+      pin h1 (@nfTmRefl Γ A A'' x y y').
+      destruct (tmr_refl_inv h2) as (A2&x2&->).
+      constructor.
+    - intros * cA [IHA _] cB [IHB _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm cA) as [a ha]; destruct (algo_nf_tm cB) as [b hb].
+      pin h1 (nfTmSigW ha hb).
+      destruct (tmr_sigW_inv h2) as (A2&B2&[-> hA2 hB2]).
+      destruct (termSigWCongAlg_prem0 _ _ _ _ _ (hl, ho)) as [hA0 hA2w].
+      pose proof (IHA _ _ hA2w ha hA2) as eAal.
+      pose proof (al_sound_tm eAal hA0 hA2w) as eA.
+      destruct (termSigWCongAlg_prem1 _ _ _ _ _ eA (hl, ho)) as [_ hB2w].
+      assert [|-[de] Γ] by boundary.
+      assert [|-[de] Γ,, A ≅ Γ,, A2] as HΓ
+        by (eapply conv_ccons; [now eapply ctx_refl|now eapply convUniv]).
+      econstructor; [exact eAal|].
+      eapply IHB; [exact hB2w|exact hb|].
+      eapply nf_tm_ctx; [exact hB2w|exact HΓ| |exact hB2].
+      eapply TypeRefl; econstructor; boundary.
+    - intros * ca [IHa _] cb [IHb _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm ca) as [va hva]; destruct (algo_nf_tm cb) as [vb hvb].
+      pin h1 (nfTmPairW (A' := A') (B' := B') hva hvb).
+      destruct (tmr_pairW_inv h2) as (A2&B2&a2&b2&[-> ha2 hb2]).
+      destruct (termPairWCongAlg_prem0 _ _ _ _ _ _ _ _ _ _ _ (hl, ho)) as [ha0 ha2w].
+      pose proof (IHa _ _ ha2w hva ha2) as eaal.
+      pose proof (al_sound_tm eaal ha0 ha2w) as ea.
+      destruct (termPairWCongAlg_prem1 _ _ _ _ _ _ _ _ _ _ _ ea (hl, ho)) as [hb0 hb2w].
+      assert [Γ |-[de] tSigW gr A B] as [hA hB]%sigW_ty_inv by boundary.
+      assert (NfTm Γ B[a..] b2 vb) as hb2'.
+      { eapply nf_tm_ty; [exact hb2w| |exact hb2].
+        eapply typing_subst1; [now eapply TermSym|]. eapply TypeRefl; exact hB. }
+      econstructor; [exact eaal|].
+      eapply IHb; tea.
+    - intros * cA [IHA _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm cA) as [a ha].
+      pin h1 (nfTmList ha).
+      destruct (tmr_list_inv h2) as (A2&[-> hA2]).
+      destruct (termListCongAlg_prem0 _ _ _ (hl, ho)) as [_ hA2w].
+      econstructor; eapply IHA; tea.
+    - intros * _ o v ho h1 h2.
+      pin h1 (@nfTmNil Γ A A').
+      destruct (tmr_nil_inv h2) as [A2 ->].
+      constructor.
+    - intros * ch [IHh _] ct [IHt _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm ch) as [vh hvh]; destruct (algo_nf_tm ct) as [vt hvt].
+      pin h1 (nfTmCons (A' := A') hvh hvt).
+      destruct (tmr_cons_inv h2) as (A2&hd2&tl2&[-> hh2 ht2]).
+      destruct (termConsCongAlg_prem0 _ _ _ _ _ _ _ _ (hl, ho)) as [hh0 hh2w].
+      pose proof (IHh _ _ hh2w hvh hh2) as ehal.
+      pose proof (al_sound_tm ehal hh0 hh2w) as eh.
+      destruct (termConsCongAlg_prem1 _ _ _ _ _ _ _ _ eh (hl, ho)) as [_ ht2w].
+      econstructor; [exact ehal|].
+      eapply IHt; tea.
+    - intros * cmn [IH _] pos [hl hr] o v ho h1 h2.
+      destruct (algo_nf_ne cmn) as [w hw].
+      pin h1 (nfTmNeu hw pos).
+      destruct (tmr_ne_inv (nf_ne_out hw) h2) as [To hTo].
+      econstructor; [|exact pos].
+      eapply IH; [|exact hw|exact hTo].
+      now eexists.
+    - intros * cP [IH _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_tm cP) as [p hp].
+      pin h1 (nfTmPrfTy hp).
+      destruct (tmr_prfTy_inv h2) as (Q&[-> hQ]).
+      destruct (termPrfCongAlg_prem0 _ _ _ (hl, ho)) as [_ hQw].
+      econstructor; eapply IH; tea.
+    - intros * cA [IHA _] cB [IHB _] [hl hr] o v ho h1 h2.
+      destruct (algo_nf_ty cA) as [a ha]; destruct (algo_nf_tm cB) as [b hb].
+      pin h1 (nfTmPall ha hb).
+      destruct (tmr_pall_inv h2) as (A2&B2&[-> hA2 hB2]).
+      destruct (termPallCongAlg_prem0 _ _ _ _ _ (hl, ho)) as [hA0 hA2w].
+      pose proof (IHA _ _ hA2w ha hA2) as eAal.
+      pose proof (al_sound_ty eAal hA0 hA2w) as eA.
+      destruct (termPallCongAlg_prem1 _ _ _ _ _ eA (hl, ho)) as [_ hB2w].
+      assert [|-[de] Γ] by boundary.
+      assert [|-[de] Γ,, A ≅ Γ,, A2] as HΓ
+        by (eapply conv_ccons; [now eapply ctx_refl|exact eA]).
+      econstructor; [exact eAal|].
+      eapply IHB; [exact hB2w|exact hb|].
+      eapply nf_tm_ctx; [exact hB2w|exact HΓ| |exact hB2].
+      eapply TypeRefl; econstructor; boundary.
+    - intros * wt wu ft IHt fu IHu [hl hr] o v ho h1 h2.
+      destruct (tmr_prf_inv h2) as [wo [To [w hw]]].
+      eapply termPrfIrrAlg; [exact wt|exact wo|exact ft|].
+      intros hne; exact (nf_ne_self (hw hne)).
+  Qed.
+End ConvNf.
