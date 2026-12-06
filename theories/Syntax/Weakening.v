@@ -437,7 +437,7 @@ Proof. now bsimpl. Qed.
 Lemma wk_Id {A x y Γ Δ} (ρ : Δ ≤ Γ) : tId A⟨ρ⟩ x⟨ρ⟩ y⟨ρ⟩ = (tId A x y)⟨ρ⟩.
 Proof. now cbn. Qed.
 
-Lemma wk_refl {A x Γ Δ} (ρ : Δ ≤ Γ) : tRefl A⟨ρ⟩ x⟨ρ⟩ = (tRefl A x)⟨ρ⟩.
+Lemma wk_refl {A x y p Γ Δ} (ρ : Δ ≤ Γ) : tRefl A⟨ρ⟩ x⟨ρ⟩ y⟨ρ⟩ p⟨ρ⟩ = (tRefl A x y p)⟨ρ⟩.
 Proof. now cbn. Qed.
 
 
@@ -557,6 +557,63 @@ Proof. reflexivity. Qed.
 
 Lemma pFalse_subst σ : pFalse[σ] = pFalse.
 Proof. reflexivity. Qed.
+
+(** Stage OB: observational equality. *)
+
+Lemma wk_eq {A a b Γ Δ} (ρ : Δ ≤ Γ) : tEq A⟨ρ⟩ a⟨ρ⟩ b⟨ρ⟩ = (tEq A a b)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_eqty {A B Γ Δ} (ρ : Δ ≤ Γ) : tEqTy A⟨ρ⟩ B⟨ρ⟩ = (tEqTy A B)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_eqrefl {A a Γ Δ} (ρ : Δ ≤ Γ) : tEqRefl A⟨ρ⟩ a⟨ρ⟩ = (tEqRefl A a)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_eqtyrefl {A Γ Δ} (ρ : Δ ≤ Γ) : tEqTyRefl A⟨ρ⟩ = (tEqTyRefl A)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_eqtransp {A a P b e d Γ Δ} (ρ : Δ ≤ Γ) :
+  tEqTransp A⟨ρ⟩ a⟨ρ⟩ P⟨wk_up A ρ⟩ b⟨ρ⟩ e⟨ρ⟩ d⟨ρ⟩ = (tEqTransp A a P b e d)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_cast {A B e t Γ Δ} (ρ : Δ ≤ Γ) : tCast A⟨ρ⟩ B⟨ρ⟩ e⟨ρ⟩ t⟨ρ⟩ = (tCast A B e t)⟨ρ⟩.
+Proof. reflexivity. Qed.
+
+Lemma wk_pTrue {Γ Δ} (ρ : Δ ≤ Γ) : pTrue⟨ρ⟩ = pTrue.
+Proof. reflexivity. Qed.
+
+Lemma pTrue_subst σ : pTrue[σ] = pTrue.
+Proof. reflexivity. Qed.
+
+Lemma pImp_ren P Q ρ : (pImp P Q)⟨ρ⟩ = pImp P⟨ρ⟩ Q⟨ρ⟩.
+Proof. unfold pImp; now asimpl. Qed.
+
+Lemma pImp_subst P Q σ : (pImp P Q)[σ] = pImp P[σ] Q[σ].
+Proof. unfold pImp; now asimpl. Qed.
+
+Lemma pAnd_ren P Q ρ : (pAnd P Q)⟨ρ⟩ = pAnd P⟨ρ⟩ Q⟨ρ⟩.
+Proof. unfold pAnd, pImp; now asimpl. Qed.
+
+Lemma pAnd_subst P Q σ : (pAnd P Q)[σ] = pAnd P[σ] Q[σ].
+Proof. unfold pAnd, pImp; now asimpl. Qed.
+
+Lemma pIff_ren P Q ρ : (pIff P Q)⟨ρ⟩ = pIff P⟨ρ⟩ Q⟨ρ⟩.
+Proof. unfold pIff; now rewrite pAnd_ren, !pImp_ren. Qed.
+
+Lemma pIff_subst P Q σ : (pIff P Q)[σ] = pIff P[σ] Q[σ].
+Proof. unfold pIff; now rewrite pAnd_subst, !pImp_subst. Qed.
+
+Lemma pFst_ren P Q e ρ : (pFst P Q e)⟨ρ⟩ = pFst P⟨ρ⟩ Q⟨ρ⟩ e⟨ρ⟩.
+Proof. unfold pFst; now asimpl. Qed.
+
+Lemma pFst_subst P Q e σ : (pFst P Q e)[σ] = pFst P[σ] Q[σ] e[σ].
+Proof. unfold pFst; now asimpl. Qed.
+
+Lemma pSnd_ren P Q e ρ : (pSnd P Q e)⟨ρ⟩ = pSnd P⟨ρ⟩ Q⟨ρ⟩ e⟨ρ⟩.
+Proof. unfold pSnd; now asimpl. Qed.
+
+Lemma pSnd_subst P Q e σ : (pSnd P Q e)[σ] = pSnd P[σ] Q[σ] e[σ].
+Proof. unfold pSnd; now asimpl. Qed.
 
 Lemma wk_to_ren_inj : forall Γ Δ (ρ1 ρ2 : Γ ≤ Δ), wk_to_ren ρ1 =1 wk_to_ren ρ2 -> ρ1 = ρ2.
 Proof.

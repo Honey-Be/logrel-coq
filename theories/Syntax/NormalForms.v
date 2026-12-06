@@ -6,6 +6,36 @@ From LogRel.Syntax Require Import BasicAst Context.
 
 (** ** Weak-head normal forms and neutrals. *)
 
+(** Stage OB: the type formers, as heads.  [tEqTy] and [tCast] compute once both of their types
+    have such a head; [head_eqb] says whether the heads (with their grades) agree. *)
+Inductive isHeadType : term -> Type :=
+  | HeadSort {s} : isHeadType (tSort s)
+  | HeadProd {gr A B} : isHeadType (tProd gr A B)
+  | HeadNat : isHeadType tNat
+  | HeadEmpty : isHeadType tEmpty
+  | HeadSig {gr A B} : isHeadType (tSig gr A B)
+  | HeadId {A x y} : isHeadType (tId A x y)
+  | HeadSigW {gr A B} : isHeadType (tSigW gr A B)
+  | HeadList {A} : isHeadType (tList A)
+  | HeadProp : isHeadType tProp
+  | HeadPrf {P} : isHeadType (tPrf P).
+
+Definition head_eqb (A B : term) : bool :=
+  match A, B with
+  | tSort _, tSort _ => true
+  | tProd g _ _, tProd g' _ _ => Nat.eqb g g'
+  | tNat, tNat => true
+  | tEmpty, tEmpty => true
+  | tSig g _ _, tSig g' _ _ => Nat.eqb g g'
+  | tId _ _ _, tId _ _ _ => true
+  | tSigW g _ _, tSigW g' _ _ => Nat.eqb g g'
+  | tList _, tList _ => true
+  | tProp, tProp => true
+  | tPrf _, tPrf _ => true
+  | _, _ => false
+  end.
+
+
 Inductive whnf : term -> Type :=
   | whnf_tSort {s} : whnf (tSort s)
   | whnf_tProd {gr A B} : whnf (tProd gr A B)
@@ -17,7 +47,7 @@ Inductive whnf : term -> Type :=
   | whnf_tSig {gr A B} : whnf (tSig gr A B)
   | whnf_tPair {gr A B a b} : whnf (tPair gr A B a b)
   | whnf_tId {A x y} : whnf (tId A x y)
-  | whnf_tRefl {A x} : whnf (tRefl A x)
+  | whnf_tRefl {A x y p} : whnf (tRefl A x y p)
   | whnf_tSigW {gr A B} : whnf (tSigW gr A B)
   | whnf_tPairW {gr A B a b} : whnf (tPairW gr A B a b)
   | whnf_tList {A} : whnf (tList A)
@@ -31,6 +61,10 @@ Inductive whnf : term -> Type :=
       proof irrelevance); they are weak-head normal but not neutral, like proof abstractions,
       so that closed neutrals still have a variable or a proof of ⊥ at their head. *)
   | whnf_tPapp {t u} : whnf (tPapp t u)
+  (** Stage OB: the proofs of observational equalities, like the other proofs, do not reduce. *)
+  | whnf_tEqRefl {A a} : whnf (tEqRefl A a)
+  | whnf_tEqTyRefl {A} : whnf (tEqTyRefl A)
+  | whnf_tEqTransp {A a P b e d} : whnf (tEqTransp A a P b e d)
   | whnf_whne {n} : whne n -> whnf n
 with whne : term -> Type :=
   | whne_tRel {v} : whne (tRel v)
@@ -43,7 +77,32 @@ with whne : term -> Type :=
   | whne_tProdRec {r gr C t u} : whne t -> whne (tProdRec r gr C t u)
   | whne_tListElim {gp gq gr A P hn hc l} : whne l -> whne (tListElim gp gq gr A P hn hc l)
   (** Stage J: the elimination of a proof of ⊥ into any type never reduces, whatever the proof. *)
-  | whne_tPAbsurd {A e} : whne (tPAbsurd A e).
+  | whne_tPAbsurd {A e} : whne (tPAbsurd A e)
+  (** Stage OB: [tEq A a b] reduces on the head of [A], and at ℕ, lists and weak Σ on the heads of
+      [a] then [b]; it is neutral when the head it waits for is neutral. *)
+  | whne_tEq {A a b} : whne A -> whne (tEq A a b)
+  | whne_tEqNatL {a b} : whne a -> whne (tEq tNat a b)
+  | whne_tEqNatZeroR {b} : whne b -> whne (tEq tNat tZero b)
+  | whne_tEqNatSuccR {m b} : whne b -> whne (tEq tNat (tSucc m) b)
+  | whne_tEqListL {A a b} : whne a -> whne (tEq (tList A) a b)
+  | whne_tEqListNilR {A A' b} : whne b -> whne (tEq (tList A) (tNil A') b)
+  | whne_tEqListConsR {A A' h t b} : whne b -> whne (tEq (tList A) (tCons A' h t) b)
+  | whne_tEqSigWL {gr A B a b} : whne a -> whne (tEq (tSigW gr A B) a b)
+  | whne_tEqSigWR {gr A B gr' A' B' a1 a2 b} :
+      whne b -> whne (tEq (tSigW gr A B) (tPairW gr' A' B' a1 a2) b)
+  (** [tEqTy A B] and [tCast A B e t] reduce on the head of [A], then of [B]. *)
+  | whne_tEqTyL {A B} : whne A -> whne (tEqTy A B)
+  | whne_tEqTyR {A B} : isHeadType A -> whne B -> whne (tEqTy A B)
+  | whne_tCastL {A B e t} : whne A -> whne (tCast A B e t)
+  | whne_tCastR {A B e t} : isHeadType A -> whne B -> whne (tCast A B e t)
+  (** A cast between different heads only exists in an inconsistent context, like [tPAbsurd]. *)
+  | whne_tCastHead {A B e t} :
+      isHeadType A -> isHeadType B -> head_eqb A B = false -> whne (tCast A B e t)
+  (** Casts between weak Σ types, lists and identity types reduce on the constructor of [t]. *)
+  | whne_tCastSigW {gr gr' A B A' B' e t} :
+      Nat.eqb gr gr' = true -> whne t -> whne (tCast (tSigW gr A B) (tSigW gr' A' B') e t)
+  | whne_tCastList {A A' e t} : whne t -> whne (tCast (tList A) (tList A') e t)
+  | whne_tCastId {A x y A' x' y' e t} : whne t -> whne (tCast (tId A x y) (tId A' x' y') e t).
 
 #[global] Hint Constructors whne whnf : gen_typing.
 
@@ -111,7 +170,7 @@ Inductive isPair : term -> Type :=
   | NePair {p} : whne p -> isPair p.
 
 Inductive isId : term -> Type :=
-  | ReflId {A a} : isId (tRefl A a)
+  | ReflId {A x y p} : isId (tRefl A x y p)
   | NeId {n} : whne n -> isId n.
 
 Inductive isPairW : term -> Type :=
@@ -209,7 +268,7 @@ Qed.
 
 Derive Signature for isId.
 
-Lemma isId_refl A a (n : isId (tRefl A a)) : n = ReflId.
+Lemma isId_refl A x y p (n : isId (tRefl A x y p)) : n = ReflId.
 Proof.
   depelim n.
   1: reflexivity.
@@ -263,9 +322,21 @@ Qed.
 
 (** * Unicity of witnesses *)
 
+Derive Signature for isHeadType.
+
+Lemma isHeadType_uniq {A} (h1 h2 : isHeadType A) : h1 = h2.
+Proof. destruct h1; depelim h2; reflexivity. Qed.
+
+Lemma isHeadType_whne {A} : isHeadType A -> whne A -> False.
+Proof. intros []; inversion 1. Qed.
+
 Definition whne_uniq {t} (w1 w2 : whne t) : w1 = w2.
 Proof.
-  induction w1; depelim w2; f_equal; eauto.
+  induction w1; depelim w2; f_equal; eauto using isHeadType_uniq.
+  all: try solve [exfalso; eauto using isHeadType_whne].
+  all: try solve [exfalso; match goal with H : whne _ |- _ => solve [inversion H] end].
+  all: try solve [exfalso; cbn in *; rewrite ?PeanoNat.Nat.eqb_refl in *; discriminate].
+  all: apply Eqdep_dec.UIP_dec, Bool.bool_dec.
 Qed.
 
 Derive Signature for isType.
@@ -320,7 +391,7 @@ Inductive isCanonical : term -> Type :=
   | can_tSig {gr A B} : isCanonical (tSig gr A B)
   | can_tPair {gr A B a b}: isCanonical (tPair gr A B a b)
   | can_tId {A x y}: isCanonical (tId A x y)
-  | can_tRefl {A x}: isCanonical (tRefl A x)
+  | can_tRefl {A x y p}: isCanonical (tRefl A x y p)
   | can_tSigW {gr A B} : isCanonical (tSigW gr A B)
   | can_tPairW {gr A B a b}: isCanonical (tPairW gr A B a b)
   | can_tList {A} : isCanonical (tList A)
@@ -330,7 +401,10 @@ Inductive isCanonical : term -> Type :=
   | can_tPrf {P} : isCanonical (tPrf P)
   | can_tPall {A B} : isCanonical (tPall A B)
   | can_tPlam {A t} : isCanonical (tPlam A t)
-  | can_tPapp {t u} : isCanonical (tPapp t u).
+  | can_tPapp {t u} : isCanonical (tPapp t u)
+  | can_tEqRefl {A a} : isCanonical (tEqRefl A a)
+  | can_tEqTyRefl {A} : isCanonical (tEqTyRefl A)
+  | can_tEqTransp {A a P b e d} : isCanonical (tEqTransp A a P b e d).
 
 #[global] Hint Constructors isCanonical : gen_typing.
 
@@ -345,7 +419,7 @@ Proof.
   split.
   - intros [].
     all: try solve [left ; now constructor | now right].
-  - intros [[]|[]] ; now repeat constructor.
+  - intros [c|w]; [destruct c; now constructor | now apply whnf_whne].
 Qed.
 
 Lemma not_can_whne t : whnf t -> ¬ isCanonical t -> whne t.
@@ -423,15 +497,32 @@ Section RenWhnf.
 
   Variable (ρ : nat -> nat).
 
+  Lemma isHeadType_ren A : isHeadType (A⟨ρ⟩) <~> isHeadType A.
+  Proof.
+    split; destruct A; cbn; inversion 1; constructor.
+  Qed.
+
+  Lemma head_eqb_ren A B : head_eqb A⟨ρ⟩ B⟨ρ⟩ = head_eqb A B.
+  Proof.
+    destruct A, B; reflexivity.
+  Qed.
+
   Lemma whne_ren t : whne (t⟨ρ⟩) <~> whne t.
   Proof.
     split.
     - remember t⟨ρ⟩ as t'.
       intros Hne.
       induction Hne in t, Heqt' |- * ; cbn.
-      all: push_renaming ; econstructor ; eauto.
+      all: push_renaming.
+      all: first [ solve [econstructor ; eauto]
+                 | solve [econstructor ; eauto; now eapply isHeadType_ren]
+                 | solve [eapply whne_tCastHead; try (now eapply isHeadType_ren);
+                          now rewrite <- head_eqb_ren] ].
     - induction 1 ; cbn.
-      all: now econstructor.
+      all: first [ solve [econstructor ; eauto]
+                 | solve [econstructor ; eauto; now eapply isHeadType_ren]
+                 | solve [eapply whne_tCastHead; try (now eapply isHeadType_ren);
+                          now rewrite head_eqb_ren] ].
   Qed.
 
   Lemma whnf_ren t : whnf (t⟨ρ⟩) <~> whnf t.

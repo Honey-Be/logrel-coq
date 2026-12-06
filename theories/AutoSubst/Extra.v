@@ -136,5 +136,17 @@ Definition elimConsHypTy (gp gq gr : grade) (A P : term) : term :=
 Definition pFalse : term := tPall tProp (tRel 0).
 Definition pImp (P Q : term) : term := tPall (tPrf P) Q⟨↑⟩.
 
+(** Stage OB (observational equality): the connectives that the reductions of [tEq] and [tEqTy]
+    produce, encoded impredicatively like [pFalse], and the projections of a conjunction as proof
+    terms.  Proofs never compute, so these are only used to build well-typed reducts. *)
+Definition pTrue : term := tPall tProp (pImp (tRel 0) (tRel 0)).
+Definition pAnd (P Q : term) : term :=
+  tPall tProp (pImp (pImp P⟨↑⟩ (pImp Q⟨↑⟩ (tRel 0))) (tRel 0)).
+Definition pFst (P Q e : term) : term :=
+  tPapp (tPapp e P) (tPlam (tPrf P) (tPlam (tPrf Q⟨↑⟩) (tRel 1))).
+Definition pSnd (P Q e : term) : term :=
+  tPapp (tPapp e Q) (tPlam (tPrf P) (tPlam (tPrf Q⟨↑⟩) (tRel 0))).
+Definition pIff (P Q : term) : term := pAnd (pImp P Q) (pImp Q P).
+
 Equations Derive NoConfusion EqDec for sort.
 Equations Derive NoConfusion Subterm EqDec for term.
