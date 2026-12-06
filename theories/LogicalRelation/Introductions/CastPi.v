@@ -25,6 +25,8 @@ Definition castPiBody (gr : grade) (A B A' B' e f : term) : term :=
                          (castPiDom A B A' B' e)⟨↑⟩) (tRel 0) in
   tCast B[a .: (↑ >> tRel)] B' e2 (tApp gr f⟨↑⟩ a).
 
+#[global] Arguments castPiBody : simpl never.
+
 Lemma castPi_lam gr A B A' B' e f :
   castPi gr A B A' B' e f = tLambda gr A' (castPiBody gr A B A' B' e f).
 Proof. reflexivity. Qed.
@@ -375,6 +377,93 @@ Proof.
     (lrefl (PolyRed.posRed ΠS ρ h hS)) (lrefl (PolyRed.posRed ΠT ρ h hab)) _ _ _ _ he2L he2R happ).
 Qed.
 
+Lemma castPi_bodies :
+  [Γ,, FT |- castPiBody gS FS GS FT GT e t : GT] ×
+  [Γ,, FT |- castPiBody gS FS' GS' FT' GT' e' t' : GT] ×
+  [Γ,, FT |- castPiBody gS FS GS FT GT e t ≅ castPiBody gS FS' GS' FT' GT' e' t' : GT] ×
+  [Γ,, FT |- GT ≅ GT'].
+Proof.
+  pose proof (instKripkeFamTm (hA := fun Δ ρ h => PolyRed.shpRed ΠT ρ h)
+    (hB := fun Δ a b ρ h hab => PolyRed.posRed ΠT ρ h hab) wfΓ
+    (fun Δ a b ρ h hab => castPi_cross ρ h hab)) as hk.
+  pose proof (escapeTm _ hk) as (h1 & h2 & h3).
+  split; [exact h1|split; [exact h2|split; [exact h3|]]].
+  exact (escapeEq (instKripkeFam wfΓ (fun Δ a b ρ h hab => PolyRed.posRed ΠT ρ h hab))).
+Qed.
+
+Lemma castPi_bodyR :
+  [Γ,, FT' |- castPiBody gS FS' GS' FT' GT' e' t' : GT'] × [Γ,, FT' |- GT ≅ GT'].
+Proof.
+  pose proof (instKripkeFamConvTm (hA := fun Δ ρ h => PolyRed.shpRed ΠT ρ h)
+    (hB := fun Δ a b ρ h hab => PolyRed.posRed ΠT ρ h hab) wfΓ
+    (fun Δ a b ρ h hab => castPi_cross ρ h hab)) as hk.
+  pose proof (escapeTm _ hk) as (h1 & h2 & h3).
+  pose proof (escapeEq (instKripkeFamConv wfΓ (fun Δ a b ρ h hab => PolyRed.posRed ΠT ρ h hab))) as hc.
+  split; [eapply ty_conv; [exact h2|exact hc]|exact hc].
+Qed.
+
+Lemma castPiRedTm : [LRPi' ΠT | Γ ||- tCast S T e t ≅ tCast S' T' e' t' : T].
+Proof.
+  pose proof (escapeTm _ Rt) as (ht & ht0 & _).
+  assert (ht' : [Γ |- t' : S']) by (eapply ty_conv; [exact ht0|exact (escapeEq (LRPi' ΠS))]).
+  destruct castPi_bodies as (hbL & hbR & hbLR & hGG).
+  destruct castPi_bodyR as (hbR' & hGG').
+  assert (hnL : [Γ |- castPi gS FS GS FT GT e t : tProd gS FT GT])
+    by (rewrite castPi_lam; eapply ty_lam; [exact hFT|exact hbL]).
+  assert (hnR : [Γ |- castPi gS FS' GS' FT' GT' e' t' : tProd gS FT GT]).
+  { rewrite castPi_lam; eapply ty_conv; [eapply ty_lam; [exact hFT'|exact hbR']|symmetry; exact convPiT]. }
+  assert (rL : [Γ |- tCast S T e t ⤳* castPi gS FS GS FT GT e t : tProd gS FT GT]).
+  { eapply redtm_conv; [|exact convT].
+    etransitivity; [eapply redtm_cast_whnf; [exact redS|exact convS|exact redT|constructor|exact he|exact ht]|].
+    eapply (redtm_conv (A := tProd gS FT GT)); [|symmetry; exact convT].
+    eapply redtm_castPi; [exact hFS|exact hGS|exact hFT|exact hGT| |eapply ty_conv; [exact ht|exact convS]].
+    eapply ty_eqTy_whnf_head; [exact redS|exact redT|constructor|exact he]. }
+  assert (rR : [Γ |- tCast S' T' e' t' ⤳* castPi gS FS' GS' FT' GT' e' t' : tProd gS FT GT]).
+  { eapply redtm_conv; [|exact convT'].
+    etransitivity; [eapply redtm_cast_whnf; [exact redS'|exact convS'|exact redT'|constructor|exact he'|exact ht']|].
+    eapply (redtm_conv (A := tProd gS FT' GT')); [|symmetry; etransitivity; [exact convT'|exact convPiT]].
+    eapply redtm_castPi; [exact hFS'|exact hGS'|exact hFT'|exact hGT'| |eapply ty_conv; [exact ht'|exact convS']].
+    eapply ty_eqTy_whnf_head; [exact redS'|exact redT'|constructor|exact he']. }
+  assert (isfunL : isLRFun (ParamRedTy.toPack ΠT) (castPi gS FS GS FT GT e t)).
+  { rewrite castPi_lam; eapply LamLRFun'.
+    - exact eqg.
+    - exact hFT.
+    - etransitivity; [exact (ParamRedTy.eqdom ΠT)|symmetry; exact (ParamRedTy.eqdom ΠT)].
+    - intros Δ a b ρ h ha; exact (perCrossL _ _ (castPi_cross ρ h ha) (castPi_cross ρ h (urefl ha))). }
+  assert (isfunR : isLRFun (ParamRedTy.toPack ΠT) (castPi gS FS' GS' FT' GT' e' t')).
+  { rewrite castPi_lam; eapply LamLRFun'.
+    - exact eqg.
+    - exact hFT'.
+    - exact (ParamRedTy.eqdom ΠT).
+    - intros Δ a b ρ h ha; symmetry.
+      exact (perCrossR _ _ (castPi_cross ρ h ha) (castPi_cross ρ h (lrefl ha))). }
+  assert (redL : [Γ |- tCast S T e t :⤳*: castPi gS FS GS FT GT e t : outTy (ParamRedTy.toPack ΠT)])
+    by (cbn; rewrite <- eqg; split; [exact hnL|exact rL]).
+  assert (redR : [Γ |- tCast S' T' e' t' :⤳*: castPi gS FS' GS' FT' GT' e' t' : outTy (ParamRedTy.toPack ΠT)])
+    by (cbn; rewrite <- eqg; split; [exact hnR|exact rR]).
+  exists {| PiRedTmEq.nf := castPi gS FS GS FT GT e t; PiRedTmEq.red := redL; PiRedTmEq.isfun := isfunL |}
+    {| PiRedTmEq.nf := castPi gS FS' GS' FT' GT' e' t'; PiRedTmEq.red := redR; PiRedTmEq.isfun := isfunR |}; cbn.
+  - rewrite <- eqg, !castPi_lam.
+    eapply lambda_cong; [exact hFT|exact hFT'|exact hGT|exact hbL|exact hbR|exact hbR'
+      |exact (ParamRedTy.eqdom ΠT)|exact hGG|exact hGG'|exact hbLR].
+  - intros Δ a b ρ h hab.
+    pose proof (escapeTm _ hab) as (ha & hb & _).
+    assert (hb' : [Δ |- b : FT'⟨ρ⟩]) by (eapply ty_conv; [exact hb|exact (escapeEq (PolyRed.shpRed ΠT ρ h))]).
+    pose proof (wft_wk ρ h hFT) as hFTρ; pose proof (wft_wk ρ h hFT') as hFTρ'.
+    assert (hΔ1 : [|- Δ,, FT⟨ρ⟩]) by (apply wfc_cons; tea).
+    assert (hΔ1' : [|- Δ,, FT'⟨ρ⟩]) by (apply wfc_cons; tea).
+    pose proof (ty_wk (wk_up FT ρ) hΔ1 hbL) as hbLρ; rewrite !wk_up_ren_on in hbLρ.
+    pose proof (ty_wk (wk_up FT' ρ) hΔ1' hbR') as hbRρ; rewrite !wk_up_ren_on in hbRρ.
+    rewrite <- eqg.
+    eapply redSubstTmEq; [exact (castPi_cross ρ h hab)| |].
+    + eapply redtm_meta_conv; [exact (redtm_beta hFTρ hbLρ ha)|symmetry; apply upRen_subst1|symmetry; apply upRen_subst1].
+    + eapply redtm_meta_conv; [exact (redtm_beta hFTρ' hbRρ hb')|symmetry; apply upRen_subst1|symmetry; apply upRen_subst1].
+Qed.
+
 End Terms.
+
+Lemma castPi : castRedStmt (LRPi' ΠS) (LRPi' ΠT).
+Proof. intros e e' t t' he he' Rt; exact (castPiRedTm he he' Rt). Qed.
+
 End Pi.
 End CastPiLR.
