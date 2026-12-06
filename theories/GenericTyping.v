@@ -787,6 +787,7 @@ Section GenericTyping.
       [Γ |- B] ->
       [Γ |- A ≅ B] ->
       [Γ |- e : tPrf (tEqTy A B)] ->
+      [Γ |- t : A] ->
       [Γ |- t ~ u : A] ->
       [Γ |- tCast A B e t ~ u : B] ;
     convneu_castReflR {Γ A B e t u} :
@@ -795,6 +796,7 @@ Section GenericTyping.
       [Γ |- B] ->
       [Γ |- A ≅ B] ->
       [Γ |- e : tPrf (tEqTy A B)] ->
+      [Γ |- t : A] ->
       [Γ |- u ~ t : A] ->
       [Γ |- u ~ tCast A B e t : B] ;
   }.

@@ -632,6 +632,131 @@ Proof.
   econstructor; tea; now constructor.
 Qed.
 
+(** Stage OB: multi-step congruences of the reduction of [tEq], [tEqTy] and [tCast]. *)
+
+Lemma redalg_eq {A A' a b} : [A ⤳* A'] ->
+  [tEq A a b ⤳* tEq A' a b].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqNatL {a a' b} : [a ⤳* a'] ->
+  [tEq tNat a b ⤳* tEq tNat a' b].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqNatZeroR {b b'} : [b ⤳* b'] ->
+  [tEq tNat tZero b ⤳* tEq tNat tZero b'].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqNatSuccR {m b b'} : [b ⤳* b'] ->
+  [tEq tNat (tSucc m) b ⤳* tEq tNat (tSucc m) b'].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqListL {A a a' b} : [a ⤳* a'] ->
+  [tEq (tList A) a b ⤳* tEq (tList A) a' b].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqListNilR {A A0 b b'} : [b ⤳* b'] ->
+  [tEq (tList A) (tNil A0) b ⤳* tEq (tList A) (tNil A0) b'].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqListConsR {A A0 h t b b'} : [b ⤳* b'] ->
+  [tEq (tList A) (tCons A0 h t) b ⤳* tEq (tList A) (tCons A0 h t) b'].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqSigWL {gr A B a a' b} : [a ⤳* a'] ->
+  [tEq (tSigW gr A B) a b ⤳* tEq (tSigW gr A B) a' b].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqSigWR {gr A B g0 A0 B0 a1 a2 b b'} : [b ⤳* b'] ->
+  [tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b ⤳* tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b'].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqTyL {A A' B} : [A ⤳* A'] ->
+  [tEqTy A B ⤳* tEqTy A' B].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_castL {A A' B e t} : [A ⤳* A'] ->
+  [tCast A B e t ⤳* tCast A' B e t].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_castSigW {gr A B A' B' e t t'} : [t ⤳* t'] ->
+  [tCast (tSigW gr A B) (tSigW gr A' B') e t ⤳* tCast (tSigW gr A B) (tSigW gr A' B') e t'].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_castList {A A' e t t'} : [t ⤳* t'] ->
+  [tCast (tList A) (tList A') e t ⤳* tCast (tList A) (tList A') e t'].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_castId {A x y A' x' y' e t t'} : [t ⤳* t'] ->
+  [tCast (tId A x y) (tId A' x' y') e t ⤳* tCast (tId A x y) (tId A' x' y') e t'].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_eqTyR {A B B'} : isHeadType A -> [B ⤳* B'] -> [tEqTy A B ⤳* tEqTy A B'].
+Proof.
+  intros hA; induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_castR {A B B' e t} : isType A -> [B ⤳* B'] -> [tCast A B e t ⤳* tCast A B' e t].
+Proof.
+  intros hA; induction 1; [reflexivity|].
+  econstructor; tea.
+  destruct hA.
+  all: try solve [apply castSubstR; [constructor|tea]].
+  now apply castSubstRNe.
+Qed.
+
+Lemma redalg_castNe {A B e t t'} : whne A -> isType B -> [t ⤳* t'] ->
+  [tCast A B e t ⤳* tCast A B e t'].
+Proof.
+  intros hA hB; induction 1; [reflexivity|].
+  econstructor; tea.
+  destruct hB.
+  all: try solve [apply castSubstNeH; [tea|constructor|tea]].
+  now apply castSubstNeN.
+Qed.
+
 Lemma redalg_one_step {t t'} : [t ⤳ t'] -> [t ⤳* t'].
 Proof. intros; econstructor;[tea|reflexivity]. Qed.
 
