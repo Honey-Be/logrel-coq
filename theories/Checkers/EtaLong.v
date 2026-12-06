@@ -1320,3 +1320,105 @@ Section ConvNf.
       intros hne; exact (nf_ne_self (hw hne)).
   Qed.
 End ConvNf.
+
+(** ** Normal forms decide conversion *)
+
+Section NfConvIff.
+  Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de}
+    `{!ConvImplies de bn}.
+
+  Lemma conv_nf_ty {Γ A B} : [Γ |-[de] A ≅ B] -> ∑ v, NfTy Γ A v × NfTy Γ B v.
+  Proof.
+    intros h.
+    assert [|-[de] Γ] as hΓ by boundary.
+    destruct bundled_conv_nf as [Hc _].
+    eapply Hc; [now eapply ty_conv_compl|now eapply ctx_refl].
+  Qed.
+
+  Lemma conv_nf_tm {Γ A t u} : [Γ |-[de] t ≅ u : A] -> ∑ v, NfTm Γ A t v × NfTm Γ A u v.
+  Proof.
+    intros h.
+    assert [|-[de] Γ] as hΓ by boundary.
+    assert [Γ |-[de] A] as hA by boundary.
+    destruct bundled_conv_nf as (_&_&_&_&Hc&_).
+    eapply Hc; [now eapply tm_conv_compl|now eapply ctx_refl|now eapply TypeRefl].
+  Qed.
+
+  (** Every well-typed type and term has a normal form. *)
+  Theorem nf_ty_total {Γ A} : [Γ |-[de] A] -> ∑ v, NfTy Γ A v.
+  Proof. intros h; destruct (conv_nf_ty (TypeRefl h)) as [v [hv _]]; now exists v. Qed.
+
+  Theorem nf_tm_total {Γ A t} : [Γ |-[de] t : A] -> ∑ v, NfTm Γ A t v.
+  Proof. intros h; destruct (conv_nf_tm (TermRefl h)) as [v [hv _]]; now exists v. Qed.
+
+  (** Same normal form implies convertibility. *)
+  Lemma nf_conv_ty {Γ A B v} : [Γ |-[de] A] -> [Γ |-[de] B] -> NfTy Γ A v -> NfTy Γ B v ->
+    [Γ |-[de] A ≅ B].
+  Proof.
+    intros hA hB h1 h2.
+    destruct bundled_nf_conv as [Hc _].
+    eapply al_sound_ty; [|exact hA|exact hB].
+    eapply Hc; [now eapply ty_conv_compl, TypeRefl|exact hB|exact h1|exact h2].
+  Qed.
+
+  Lemma nf_conv_tm {Γ A t u v} : [Γ |-[de] t : A] -> [Γ |-[de] u : A] -> NfTm Γ A t v ->
+    NfTm Γ A u v -> [Γ |-[de] t ≅ u : A].
+  Proof.
+    intros ht hu h1 h2.
+    destruct bundled_nf_conv as (_&_&_&_&Hc&_).
+    eapply al_sound_tm; [|exact ht|exact hu].
+    eapply Hc; [now eapply tm_conv_compl, TermRefl|exact hu|exact h1|exact h2].
+  Qed.
+
+  (** Two types (terms at the same type) are convertible iff their normal forms are equal. *)
+  Theorem nf_ty_conv_iff {Γ A B v w} : [Γ |-[de] A] -> [Γ |-[de] B] -> NfTy Γ A v -> NfTy Γ B w ->
+    ([Γ |-[de] A ≅ B] -> v = w) × (v = w -> [Γ |-[de] A ≅ B]).
+  Proof.
+    intros hA hB h1 h2; split.
+    - intros e; destruct (conv_nf_ty e) as [u [h1' h2']].
+      now rewrite (nf_ty_det h1 h1'), (nf_ty_det h2 h2').
+    - intros ->; now eapply nf_conv_ty.
+  Qed.
+
+  Theorem nf_tm_conv_iff {Γ A t u v w} : [Γ |-[de] t : A] -> [Γ |-[de] u : A] ->
+    NfTm Γ A t v -> NfTm Γ A u w ->
+    ([Γ |-[de] t ≅ u : A] -> v = w) × (v = w -> [Γ |-[de] t ≅ u : A]).
+  Proof.
+    intros ht hu h1 h2; split.
+    - intros e; destruct (conv_nf_tm e) as [o [h1' h2']].
+      now rewrite (nf_tm_det h1 h1'), (nf_tm_det h2 h2').
+    - intros ->; now eapply nf_conv_tm.
+  Qed.
+End NfConvIff.
+
+(** ** η-long shape *)
+
+(** At a type that reduces to a Π type the normal form is a λ, at a Σ type a pair, and at a
+    proposition the single proof [nProof]: normal forms are η-long. *)
+
+Lemma nf_tm_whred {Γ A t v B} : NfTm Γ A t v -> [A ⤳* B] -> whnf B ->
+  ∑ t', [t ⤳* t'] × NfTmRed Γ B t' v.
+Proof.
+  intros h r w; destruct (nfTm_inv h) as (A'&t'&[rA rt hr]).
+  assert (A' = B) as -> by (eapply whred_det; tea; eapply isType_whnf, (fun h => fst (nf_tmr_wh h)); eassumption).
+  now exists t'.
+Qed.
+
+Lemma nf_tm_pi_shape {Γ A t v g B C} : NfTm Γ A t v -> [A ⤳* tProd g B C] -> ∑ w, v = nLam w.
+Proof.
+  intros h r; destruct (nf_tm_whred h r ltac:(constructor)) as (t'&_&hr).
+  inversion hr; subst; try nf_refute; now eexists.
+Qed.
+
+Lemma nf_tm_sig_shape {Γ A t v g B C} : NfTm Γ A t v -> [A ⤳* tSig g B C] ->
+  ∑ va vb, v = nPair va vb.
+Proof.
+  intros h r; destruct (nf_tm_whred h r ltac:(constructor)) as (t'&_&hr).
+  inversion hr; subst; try nf_refute; now do 2 eexists.
+Qed.
+
+Lemma nf_tm_prf_shape {Γ A t v P} : NfTm Γ A t v -> [A ⤳* tPrf P] -> v = nProof.
+Proof.
+  intros h r; destruct (nf_tm_whred h r ltac:(constructor)) as (t'&_&hr).
+  inversion hr; subst; try nf_refute; reflexivity.
+Qed.
