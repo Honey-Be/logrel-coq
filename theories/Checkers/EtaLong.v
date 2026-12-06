@@ -243,3 +243,343 @@ Proof.
   - eapply in_ctx_inj; eassumption.
   - eapply whred_det; eassumption.
 Qed.
+
+(** ** Convertible terms have the same normal form *)
+
+(** By induction on a bundled algorithmic conversion of [t] and [u]: [t] in [Γ] at [A] and
+    [u] in any convertible context [Γ'] at any convertible type [A'] get the same normal form.
+    This follows the proof of [bundled_conv_conv] (stability of algorithmic conversion). *)
+Section NfConv.
+  Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de}.
+
+  Let PTyEq (Γ : context) (A B : term) := forall Γ', [|-[de] Γ' ≅ Γ] ->
+    ∑ v, NfTy Γ A v × NfTy Γ' B v.
+  Let PTyRedEq (Γ : context) (A B : term) := forall Γ', [|-[de] Γ' ≅ Γ] ->
+    ∑ v, NfTyRed Γ A v × NfTyRed Γ' B v.
+  Let PNeEq (Γ : context) (A t u : term) := forall Γ', [|-[de] Γ' ≅ Γ] ->
+    ∑ v A', [× NfNe Γ A t v, NfNe Γ' A' u v & [Γ' |-[de] A' ≅ A]].
+  Let PNeRedEq (Γ : context) (A t u : term) := forall Γ', [|-[de] Γ' ≅ Γ] ->
+    ∑ v A', [× NfNeRed Γ A t v, NfNeRed Γ' A' u v, isType A' & [Γ' |-[de] A' ≅ A]].
+  Let PTmEq (Γ : context) (A t u : term) := forall Γ' A', [|-[de] Γ' ≅ Γ] -> [Γ' |-[de] A ≅ A'] ->
+    ∑ v, NfTm Γ A t v × NfTm Γ' A' u v.
+  Let PTmRedEq (Γ : context) (A t u : term) := forall Γ' A', [|-[de] Γ' ≅ Γ] -> isType A' ->
+    [Γ' |-[de] A ≅ A'] -> ∑ v, NfTmRed Γ A t v × NfTmRed Γ' A' u v.
+
+  Theorem bundled_conv_nf :
+    BundledConvInductionConcl PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
+  Proof.
+    subst PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
+    apply BundledConvInduction ; cbn in *.
+    (* types *)
+    - intros * ?? _ [IH _] _ Γ' HΓ.
+      destruct (IH Γ' HΓ) as [v [h1 h2]].
+      exists v; split; econstructor; eassumption.
+    - intros * _ [IHA hA] _ [IHB _] _ Γ' HΓ.
+      destruct (IHA Γ' HΓ) as [a [ha ha']].
+      assert [|-[de] Γ',, A' ≅ Γ,, A] as HΓ'.
+      { eapply conv_ccons; tea. symmetry; now eapply stability. }
+      destruct (IHB _ HΓ') as [b [hb hb']].
+      exists (nProd gr a b); split; now econstructor.
+    - intros; exists nU; split; constructor.
+    - intros; exists nNat; split; constructor.
+    - intros; exists nEmpty; split; constructor.
+    - intros * _ [IHA hA] _ [IHB _] _ Γ' HΓ.
+      destruct (IHA Γ' HΓ) as [a [ha ha']].
+      assert [|-[de] Γ',, A' ≅ Γ,, A] as HΓ'.
+      { eapply conv_ccons; tea. symmetry; now eapply stability. }
+      destruct (IHB _ HΓ') as [b [hb hb']].
+      exists (nSig gr a b); split; now econstructor.
+    - intros * _ [IHA hA] _ [IHx _] _ [IHy _] _ Γ' HΓ.
+      destruct (IHA Γ' HΓ) as [a [ha ha']].
+      assert [Γ' |-[de] A ≅ A'] by now eapply stability.
+      destruct (IHx Γ' A' HΓ) as [vx [hx hx']]; tea.
+      destruct (IHy Γ' A' HΓ) as [vy [hy hy']]; tea.
+      exists (nId a vx vy); split; now econstructor.
+    - intros * _ [IHA hA] _ [IHB _] _ Γ' HΓ.
+      destruct (IHA Γ' HΓ) as [a [ha ha']].
+      assert [|-[de] Γ',, A' ≅ Γ,, A] as HΓ'.
+      { eapply conv_ccons; tea. symmetry; now eapply stability. }
+      destruct (IHB _ HΓ') as [b [hb hb']].
+      exists (nSigW gr a b); split; now econstructor.
+    - intros * _ [IHA _] _ Γ' HΓ.
+      destruct (IHA Γ' HΓ) as [a [ha ha']].
+      exists (nList a); split; now econstructor.
+    - intros * wM wN _ [IH _] _ Γ' HΓ.
+      destruct (IH Γ' HΓ) as [v [T' [h1 h2 _]]].
+      exists v; split; econstructor; eassumption.
+    - intros; exists nProp; split; constructor.
+    - intros * _ [IHP _] _ Γ' HΓ.
+      destruct (IHP Γ' tProp HΓ) as [v [h1 h2]].
+      1: eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
+      exists (nPrf v); split; now econstructor.
+    (* neutrals *)
+    - intros * hin _ Γ' HΓ.
+      eapply in_ctx_conv_r in hin as hin'; [|exact HΓ].
+      destruct hin' as [decl' [hin' hd]].
+      exists (nRel n), decl'; split; now econstructor.
+    - intros * _ [IHm hmn] _ [IHt htu] _ Γ' HΓ.
+      destruct (IHm Γ' HΓ) as [vm [T' [hm hm' isT eT]]].
+      eapply conv_prod_r in eT as (A0 & B0 & [-> eA eB]); tea.
+      destruct (IHt Γ' A0 HΓ eA) as [vt [ht ht']].
+      exists (nApp gr vm vt), B0[u..]; split.
+      1-2: now econstructor.
+      eapply typing_subst1; tea.
+      symmetry; now eapply stability.
+    - intros * _ [IHn hn] _ [IHP hP] _ [IHz _] _ [IHs _] _ Γ' HΓ.
+      destruct (IHn Γ' HΓ) as [vn [T' [h1 h1' isT eT]]].
+      eapply conv_nat_r in eT as ->; tea.
+      assert [|-[de] Γ',, tNat ≅ Γ,, tNat] as HΓN.
+      { eapply conv_ccons; tea. eapply TypeRefl; econstructor. now eapply boundary_ctx_conv_l. }
+      destruct (IHP _ HΓN) as [vP [h2 h2']].
+      assert [|-[de] Γ] by boundary.
+      assert [Γ |-[de] P[tZero..] ≅ P'[tZero..]].
+      { eapply typing_subst1; tea. eapply TermRefl; now econstructor. }
+      destruct (IHz Γ' P'[tZero..] HΓ) as [vz [h3 h3']]; [now eapply stability|].
+      assert [Γ |-[de] elimSuccHypTy gp gq P ≅ elimSuccHypTy gp gq P'].
+      { eapply elimSuccHypTy_conv; tea. boundary. }
+      destruct (IHs Γ' (elimSuccHypTy gp gq P') HΓ) as [vs [h4 h4']]; [now eapply stability|].
+      exists (nNatElim gp gq vP vz vs vn), P'[n'..]; split.
+      1-2: now econstructor.
+      symmetry; eapply stability; [|exact HΓ].
+      eapply typing_subst1; tea.
+      now eapply conv_neu_sound.
+    - intros * _ [IHe he] _ [IHP hP] _ Γ' HΓ.
+      destruct (IHe Γ' HΓ) as [ve [T' [h1 h1' isT eT]]].
+      eapply conv_empty_r in eT as ->; tea.
+      assert [|-[de] Γ',, tEmpty ≅ Γ,, tEmpty] as HΓN.
+      { eapply conv_ccons; tea. eapply TypeRefl; econstructor. now eapply boundary_ctx_conv_l. }
+      destruct (IHP _ HΓN) as [vP [h2 h2']].
+      exists (nEmptyElim vP ve), P'[e'..]; split.
+      1-2: now econstructor.
+      symmetry; eapply stability; [|exact HΓ].
+      eapply typing_subst1; tea.
+      now eapply conv_neu_sound.
+    - intros * _ [IHm hmn] _ Γ' HΓ.
+      destruct (IHm Γ' HΓ) as [vm [T' [h1 h1' isT eT]]].
+      eapply conv_sig_r in eT as (A0 & B0 & [-> eA eB]); tea.
+      exists (nFst gr vm), A0; split; [now econstructor|now econstructor|tea].
+    - intros * _ [IHm hmn] _ Γ' HΓ.
+      destruct (IHm Γ' HΓ) as [vm [T' [h1 h1' isT eT]]].
+      eapply conv_sig_r in eT as (A0 & B0 & [-> eA eB]); tea.
+      exists (nSnd gr vm), B0[(tFst gr n)..]; split; [now econstructor|now econstructor|].
+      eapply typing_subst1; tea.
+      eapply (TermConv (A := A)); [|now eapply TypeSym].
+      eapply TermSym; eapply stability; [|exact HΓ].
+      eapply TermFstCong. now eapply conv_neu_sound.
+    - intros * _ [IHe he] _ [IHP hP] _ [IHr _] [hm hn] Γ' HΓ.
+      pose proof (conv_neu_typing_unique _ _ _ _ he) as [hee hte hte'].
+      assert [Γ |-[de] tId A'' x'' y''] as hT by boundary.
+      destruct (idElimConv (T := tId A'' x'' y'') (A'' := A'') (x'' := x'') (y'' := y'') hm hn hte hte') as
+        (AT&xT&yT&[eqT eA eAT eA'' ex exT ex'' ey eyT ey'']).
+      1: now eapply TypeRefl.
+      1: constructor.
+      destruct (IHe Γ' HΓ) as [ve [T' [h1 h1' isT eT]]].
+      eapply conv_id_r in eT as [? [? [? [-> ]]]]; tea.
+      assert [|-[de] Γ ≅ Γ'] as HΓs by now symmetry.
+      assert [|-[de] Γ',, A',, tId A'⟨@wk1 Γ' A'⟩ x'⟨@wk1 Γ' A'⟩ (tRel 0) ≅
+        Γ,, A,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)] as HΓP.
+      { eapply idElimMotiveCtxConv; tea. }
+      destruct (IHP _ HΓP) as [vP [h2 h2']].
+      assert [|-[de] Γ] by boundary.
+      assert [Γ |-[de] P[tRefl A x .: x..] ≅ P'[tRefl A' x' .: x'..]] as hPr.
+      { eapply typing_subst2; tea.
+        match goal with |- [_ |-[de] _ ≅ _ : ?T] => replace T with (tId A x x) by (now bsimpl) end.
+        now eapply TermReflCong. }
+      destruct (IHr Γ' P'[tRefl A' x' .: x'..] HΓ) as [vr [h3 h3']]; [now eapply stability|].
+      exists (nIdElim vP vr ve), P'[e' .: y'..]; split.
+      1-2: now econstructor.
+      eapply TypeSym; eapply stability; [|exact HΓ].
+      eapply typing_subst2; tea.
+      match goal with |- [_ |-[de] _ ≅ _ : ?T] => replace T with (tId A x y) by (now bsimpl) end.
+      eapply TermConv; [exact hee|].
+      eapply TypeSym, TypeIdCong; [exact eA''| exact ex''| exact ey''].
+    - intros * _ [IHn hnn] _ [IHC hC] _ [IHu hu] [hm hn] Γ' HΓ.
+      assert [Γ,, tSigW gr A B |-[de] C] by boundary.
+      assert [Γ |-[de] tSigW gr A B] as [HA HB]%sigW_ty_inv by boundary.
+      destruct (IHn Γ' HΓ) as [vn [T' [h1 h1' isT eT]]].
+      pose proof eT as (A0 & B0 & [-> eA eB])%conv_sigW_r; tea.
+      assert [|-[de] Γ',, tSigW gr A0 B0 ≅ Γ,, tSigW gr A B] as HΓC by (eapply conv_ccons; tea).
+      destruct (IHC _ HΓC) as [vC [h2 h2']].
+      assert [|-[de] Γ',, A0,, B0 ≅ Γ,, A,, B] as HΓu by (eapply conv_ccons; [eapply conv_ccons|]; tea).
+      assert [Γ' |-[de] A] by (eapply stability; tea).
+      assert [|-[de] Γ',, A ≅ Γ,, A] by (eapply conv_ccons; tea; now eapply TypeRefl).
+      assert [Γ',, A |-[de] B] by (eapply stability; tea).
+      assert [Γ',, A0,, B0 |-[de] prodRecMotive gr A B C ≅ prodRecMotive gr A0 B0 C'] as hmot.
+      { eapply TypeSym, (prodRecMotive_conv_annot (A := A0) (B := B0) (A' := A) (B' := B) (C := C') (C' := C)); tea.
+        1-2: boundary.
+        eapply TypeSym; eapply stability; tea. }
+      destruct (IHu _ _ HΓu hmot) as [vu [h3 h3']].
+      exists (nProdRec r gr vC vn vu), C'[n'..]; split.
+      1-2: now econstructor.
+      eapply TypeSym; eapply stability; [|exact HΓ].
+      eapply typing_subst1; tea.
+      now eapply conv_neu_sound.
+    - intros * _ [IHn hnn] _ [IHP hP] _ [IHhn _] _ [IHhc _] [hm hm'] Γ' HΓ.
+      destruct (listElim_neu_annot (gp := gp) (gq := gq) (gr := gr) Γ A A' A'' P P' hn hn' hc hc' n n' hnn
+        ltac:(split; eassumption)) as [eA'' eAA' hA hPw hP'w hhn hhn' hhc hhc'].
+      destruct (IHn Γ' HΓ) as [vn [T' [h1 h1' isT eT]]].
+      eapply conv_list_r in eT as [A0 [-> eA0]]; tea.
+      assert [Γ' |-[de] tList A' ≅ tList A].
+      { eapply stability; [|exact HΓ]. eapply TypeListCong. now eapply TypeSym. }
+      assert [|-[de] Γ',, tList A' ≅ Γ,, tList A] as HΓP by (eapply conv_ccons; tea).
+      destruct (IHP _ HΓP) as [vP [h2 h2']].
+      assert [|-[de] Γ] by boundary.
+      assert [Γ |-[de] P[(tNil A)..] ≅ P'[(tNil A')..]].
+      { eapply typing_subst1; tea. eapply TermNilCong; tea. now eapply TypeRefl. }
+      destruct (IHhn Γ' P'[(tNil A')..] HΓ) as [vhn [h3 h3']]; [now eapply stability|].
+      assert [Γ |-[de] elimConsHypTy gp gq gr A P ≅ elimConsHypTy gp gq gr A' P'] by (eapply elimConsHypTy_conv; tea).
+      destruct (IHhc Γ' (elimConsHypTy gp gq gr A' P') HΓ) as [vhc [h4 h4']]; [now eapply stability|].
+      exists (nListElim gp gq gr vP vhn vhc vn), P'[n'..]; split.
+      1-2: now econstructor.
+      eapply TypeSym; eapply stability; [|exact HΓ].
+      eapply typing_subst1; tea.
+      eapply TermConv; [now eapply conv_neu_sound|now eapply TypeListCong].
+    - intros * _ [IHA hA] _ Γ' HΓ.
+      destruct (IHA Γ' HΓ) as [a [ha ha']].
+      exists (nPAbsurd a), A'; split; [now econstructor|now econstructor|].
+      eapply TypeSym; now eapply stability.
+    - intros * _ [IHm _] rA wA [hm hn] Γ' HΓ.
+      destruct (IHm Γ' HΓ) as [v [A'' [h1 h2 eA]]].
+      assert [Γ' |-[de] A' ≅ A''] as HconvA'.
+      { eapply conv_red_l; [|exact rA]. now eapply TypeSym. }
+      assert (isType A') as iA'.
+      { eapply type_isType; tea. now boundary. }
+      destruct (red_ty_complete_l _ _ _ iA' HconvA') as [T'' [rT isT]].
+      exists v, T''; split.
+      + econstructor; tea.
+      + econstructor; tea; [now eapply redty_red|now eapply isType_whnf].
+      + exact isT.
+      + eapply TypeSym, TypeTrans; [exact HconvA'|now eapply RedConvTyC].
+    - intros * rA rt ru hal [IH _] _ Γ' A'' HΓ hA.
+      pose proof hal as [_ _ iA']%algo_conv_wh.
+      assert [Γ' |-[de] A' ≅ A''] as HconvA' by now eapply conv_red_l.
+      destruct (red_ty_complete_l _ _ _ iA' HconvA') as [T'' [rT isT]].
+      destruct (IH Γ' T'' HΓ isT) as [v [h1 h2]].
+      1: eapply TypeTrans; [exact HconvA'|now eapply RedConvTyC].
+      exists v; split; econstructor; tea.
+      now eapply redty_red.
+    (* terms at weak-head normal types *)
+    - intros * _ [IHA hA] _ [IHB _] _ Γ' T HΓ iT hT.
+      eapply conv_univ_l in hT as ->; tea.
+      assert [|-[de] Γ'] by now eapply boundary_ctx_conv_l.
+      destruct (IHA Γ' U HΓ) as [a [ha ha']]; [eapply TypeRefl; now econstructor|].
+      assert [|-[de] Γ',, A' ≅ Γ,, A] as HΓ'.
+      { eapply conv_ccons; tea. eapply TypeSym, convUniv; now eapply stability. }
+      destruct (IHB _ U HΓ') as [b [hb hb']].
+      1: eapply TypeRefl; econstructor; now eapply boundary_ctx_conv_l.
+      exists (nProd gr a b); split; now econstructor.
+    - intros * _ Γ' T HΓ iT hT.
+      eapply conv_univ_l in hT as ->; tea.
+      exists nNat; split; constructor.
+    - intros * _ Γ' T HΓ iT hT.
+      eapply conv_nat_l in hT as ->; tea.
+      exists nZero; split; constructor.
+    - intros * _ [IH _] _ Γ' T HΓ iT hT.
+      eapply conv_nat_l in hT as ->; tea.
+      destruct (IH Γ' tNat HΓ) as [v [h1 h2]].
+      1: eapply TypeRefl; econstructor; now eapply boundary_ctx_conv_l.
+      exists (nSucc v); split; now econstructor.
+    - intros * _ Γ' T HΓ iT hT.
+      eapply conv_univ_l in hT as ->; tea.
+      exists nEmpty; split; constructor.
+    - intros * wf wg _ [IH _] _ Γ' T HΓ iT hT.
+      eapply conv_prod_l in hT as (A0 & B0 & [-> eA eB]); tea.
+      assert [|-[de] Γ',, A0 ≅ Γ,, A] as HΓ' by (eapply conv_ccons; tea).
+      destruct (IH _ B0 HΓ' eB) as [v [h1 h2]].
+      exists (nLam v); split; now econstructor.
+    - intros * _ [IHA hA] _ [IHB _] _ Γ' T HΓ iT hT.
+      eapply conv_univ_l in hT as ->; tea.
+      assert [|-[de] Γ'] by now eapply boundary_ctx_conv_l.
+      destruct (IHA Γ' U HΓ) as [a [ha ha']]; [eapply TypeRefl; now econstructor|].
+      assert [|-[de] Γ',, A' ≅ Γ,, A] as HΓ'.
+      { eapply conv_ccons; tea. eapply TypeSym, convUniv; now eapply stability. }
+      destruct (IHB _ U HΓ') as [b [hb hb']].
+      1: eapply TypeRefl; econstructor; now eapply boundary_ctx_conv_l.
+      exists (nSig gr a b); split; now econstructor.
+    - intros * wp wq _ [IHf hf] _ [IHs _] _ Γ' T HΓ iT hT.
+      eapply conv_sig_l in hT as (A0 & B0 & [-> eA eB]); tea.
+      destruct (IHf Γ' A0 HΓ eA) as [va [h1 h1']].
+      assert [Γ' |-[de] B[(tFst gr p)..] ≅ B0[(tFst gr q)..]] as hB.
+      { eapply typing_subst1; [|exact eB]. eapply stability; [exact hf|exact HΓ]. }
+      destruct (IHs Γ' _ HΓ hB) as [vb [h2 h2']].
+      exists (nPair va vb); split; now econstructor.
+    - intros * _ [IHA hA] _ [IHx _] _ [IHy _] _ Γ' T HΓ iT hT.
+      eapply conv_univ_l in hT as ->; tea.
+      assert [|-[de] Γ'] by now eapply boundary_ctx_conv_l.
+      destruct (IHA Γ' U HΓ) as [a [ha ha']]; [eapply TypeRefl; now econstructor|].
+      assert [Γ' |-[de] A ≅ A'] by (eapply convUniv; now eapply stability).
+      destruct (IHx Γ' A' HΓ) as [vx [hx hx']]; tea.
+      destruct (IHy Γ' A' HΓ) as [vy [hy hy']]; tea.
+      exists (nId a vx vy); split; now econstructor.
+    - intros * _ Γ' T HΓ iT hT.
+      eapply conv_id_l in hT as [? [? [? [-> ]]]]; tea.
+      exists nRefl; split; constructor.
+    - intros * _ [IHA hA] _ [IHB _] _ Γ' T HΓ iT hT.
+      eapply conv_univ_l in hT as ->; tea.
+      assert [|-[de] Γ'] by now eapply boundary_ctx_conv_l.
+      destruct (IHA Γ' U HΓ) as [a [ha ha']]; [eapply TypeRefl; now econstructor|].
+      assert [|-[de] Γ',, A' ≅ Γ,, A] as HΓ'.
+      { eapply conv_ccons; tea. eapply TypeSym, convUniv; now eapply stability. }
+      destruct (IHB _ U HΓ') as [b [hb hb']].
+      1: eapply TypeRefl; econstructor; now eapply boundary_ctx_conv_l.
+      exists (nSigW gr a b); split; now econstructor.
+    - intros * _ [IHa ha] _ [IHb _] _ Γ' T HΓ iT hT.
+      eapply conv_sigW_l in hT as (A0 & B0 & [-> eA eB]); tea.
+      destruct (IHa Γ' A0 HΓ eA) as [va [h1 h1']].
+      assert [Γ' |-[de] B[a..] ≅ B0[a'..]] as hB.
+      { eapply typing_subst1; [|exact eB]. eapply stability; [exact ha|exact HΓ]. }
+      destruct (IHb Γ' _ HΓ hB) as [vb [h2 h2']].
+      exists (nPairW va vb); split; now econstructor.
+    - intros * _ [IHA _] _ Γ' T HΓ iT hT.
+      eapply conv_univ_l in hT as ->; tea.
+      destruct (IHA Γ' U HΓ) as [a [ha ha']].
+      1: eapply TypeRefl; econstructor; now eapply boundary_ctx_conv_l.
+      exists (nList a); split; now econstructor.
+    - intros * _ Γ' T HΓ iT hT.
+      eapply conv_list_l in hT as [A0 [-> _]]; tea.
+      exists nNil; split; constructor.
+    - intros * _ [IHh _] _ [IHt _] _ Γ' T HΓ iT hT.
+      pose proof hT as [A0 [-> eA]]%conv_list_l; tea.
+      destruct (IHh Γ' A0 HΓ eA) as [vh [h1 h1']].
+      destruct (IHt Γ' (tList A0) HΓ hT) as [vt [h2 h2']].
+      exists (nCons vh vt); split; now econstructor.
+    - intros * _ [IH _] hP _ Γ' T' HΓ iT hT.
+      destruct (IH Γ' HΓ) as [v [T0 [h1 h2 _]]].
+      exists v; split; [now econstructor|].
+      econstructor; [exact h2|].
+      unshelve eapply ty_conv_inj in hT.
+      1: now gen_typing.
+      1: assumption.
+      destruct hP, iT.
+      all: cbn in hT; try now exfalso.
+      all: now constructor.
+    - intros * _ [IH _] _ Γ' T HΓ iT hT.
+      eapply conv_univ_l in hT as ->; tea.
+      destruct (IH Γ' tProp HΓ) as [v [h1 h2]].
+      1: eapply TypeRefl; econstructor; now eapply boundary_ctx_conv_l.
+      exists (nPrf v); split; now econstructor.
+    - intros * _ [IHA hA] _ [IHB _] _ Γ' T HΓ iT hT.
+      eapply conv_prop_l in hT as ->; tea.
+      destruct (IHA Γ' HΓ) as [a [ha ha']].
+      assert [|-[de] Γ',, A' ≅ Γ,, A] as HΓ'.
+      { eapply conv_ccons; tea. eapply TypeSym; now eapply stability. }
+      destruct (IHB _ tProp HΓ') as [b [hb hb']].
+      1: eapply TypeRefl; econstructor; now eapply boundary_ctx_conv_l.
+      exists (nPall a b); split; now econstructor.
+    - intros * wt wu _ IHt _ IHu _ Γ' T' HΓ iT hT.
+      eapply conv_prf_l in hT as [P' [-> _]]; tea.
+      exists nProof; split.
+      + eapply whnf_can_whne in wt as hc; destruct hc as [hc|hn].
+        * eapply (nfTmPrf (T := U) (v := nU)); tea.
+          intros hn; exfalso; now eapply can_whne_exclusive.
+        * destruct (fst (IHt hn) Γ' HΓ) as [v [? [h1 _ _]]].
+          eapply (nfTmPrf (v := v)); tea.
+          intros; exact h1.
+      + eapply whnf_can_whne in wu as hc; destruct hc as [hc|hn].
+        * eapply (nfTmPrf (T := U) (v := nU)); tea.
+          intros hn; exfalso; now eapply can_whne_exclusive.
+        * destruct (fst (IHu hn) Γ' HΓ) as [v [U' [_ h2 _]]].
+          eapply (nfTmPrf (T := U') (v := v)); tea.
+          intros; exact h2.
+  Qed.
+End NfConv.
