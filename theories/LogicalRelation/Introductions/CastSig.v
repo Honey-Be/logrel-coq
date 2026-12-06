@@ -6,7 +6,7 @@
   cast lemma from the normal forms back to the types that reduce to them. *)
 From LogRel Require Import Utils Syntax.All GenericTyping GenericObsTyping LogicalRelation.
 From LogRel.LogicalRelation Require Import Properties.
-From LogRel.LogicalRelation.Introductions Require Import Cast CastPi Sigma SigmaW.
+From LogRel.LogicalRelation.Introductions Require Import Cast CastPi Sigma SigmaW List.
 From Stdlib Require Import PeanoNat.
 
 Set Universe Polymorphism.
@@ -501,4 +501,85 @@ Lemma castSigWWh : castRedStmt RS RT.
 Proof. intros e e' t t' he he' Rt; exact (castSigWRedTm he he' Rt). Qed.
 
 End SigW.
+
+(** ** Lists *)
+Section List.
+Context {Γ : context} {l : TypeLevel} {AS AS' AT AT' : term}
+  (RS : [Γ ||-<l> tList AS ≅ tList AS']) (RT : [Γ ||-<l> tList AT ≅ tList AT']).
+
+Context (hpar : forall Z Z2 Y Y2 (RZ : [Γ ||-<l> Z ≅ Z2]) (RY : [Γ ||-<l> Y ≅ Y2]),
+    [Γ ||-<l> AS ≅ Z] -> [Γ ||-<l> AT ≅ Y] -> castRedStmt RZ RY).
+
+Let RAS : [Γ ||-<l> AS ≅ AS'] := ListRedTy.parRed (normRedList RS).
+Let RAT : [Γ ||-<l> AT ≅ AT'] := ListRedTy.parRed (normRedList RT).
+
+Lemma ty_eqTyList_red {e A B} :
+  [Γ |- e : tPrf (tEqTy (tList A) (tList B))] -> [Γ |- tList A] -> [Γ |- tList B] ->
+  [Γ |- e : tPrf (tEqTy A B)].
+Proof.
+  intros he hA hB.
+  pose proof (ty_eqTy_red_head (redtywf_refl hA) (redtywf_refl hB) HeadList HeadList he) as h.
+  exact h.
+Qed.
+
+Section Terms.
+Context {e e' : term}
+  (he : [Γ |- e : tPrf (tEqTy (tList AS) (tList AT))])
+  (he' : [Γ |- e' : tPrf (tEqTy (tList AS') (tList AT'))]).
+
+Lemma castListAux :
+  (forall t u (Rtu : [ListRed RAS | Γ ||- t ≅ u : _]),
+     [ListRed RAT | Γ ||- tCast (tList AS) (tList AT) e t ≅ tCast (tList AS') (tList AT') e' u : _]) ×
+  (forall t u (Rtu : ListPropEq (ListRed0 RAS) t u),
+     [ListRed RAT | Γ ||- tCast (tList AS) (tList AT) e t ≅ tCast (tList AS') (tList AT') e' u : _]).
+Proof.
+  pose proof (escape RAS) as hAS; pose proof (escape (urefl RAS)) as hAS'.
+  pose proof (escape RAT) as hAT; pose proof (escape (urefl RAT)) as hAT'.
+  pose proof (escapeEq RAS) as cS; pose proof (escapeEq RAT) as cT.
+  assert (cLS : [Γ |- tList AS ≅ tList AS']) by now eapply convty_list.
+  assert (cLT : [Γ |- tList AT ≅ tList AT']) by now eapply convty_list.
+  pose proof (ty_eqTyList_red he (wft_list hAS) (wft_list hAT)) as heE.
+  pose proof (ty_eqTyList_red he' (wft_list hAS') (wft_list hAT')) as heE'.
+  apply ListRedEqInduction.
+  - intros t u nfL nfR redL redR eqnf prop ih.
+    eapply redSubstTmEq; [exact ih| |].
+    + exact (redtm_castListSubst hAS hAT he (tmr_wf_red redL)).
+    + eapply redtm_castListSubst; [exact hAS'|exact hAT'|exact he'|].
+      eapply redtm_conv; [exact (tmr_wf_red redR)|exact cLS].
+  - intros P0 P0' wfP0 wfP0' eqP0 eqP0'; cbn in * |-.
+    eapply redSubstTmEq; [exact (nilListRed RAT)| |].
+    + exact (redtm_castListNil hAS hAT he wfP0 eqP0).
+    + eapply redtm_castListNil; [exact hAS'|exact hAT'|exact he'|exact wfP0'|].
+      etransitivity; [symmetry; exact cS|exact eqP0'].
+  - intros P0 P0' hd hd' tl tl' wfP0 wfP0' eqP0 eqP0' Rhd Rtl ih; cbn in * |-.
+    change [RAS | Γ ||- hd ≅ hd' : _] in Rhd.
+    change [ListRed RAS | Γ ||- tl ≅ tl' : _] in Rtl.
+    pose proof (escapeTm _ Rhd) as (hh & hh0 & _).
+    assert (hh' : [Γ |- hd' : AS']) by (eapply ty_conv; [exact hh0|exact cS]).
+    pose proof (escapeTm _ Rtl) as (htl & htl0 & _).
+    assert (htl' : [Γ |- tl' : tList AS']) by (eapply ty_conv; [exact htl0|exact cLS]).
+    pose proof (hpar _ _ _ _ RAS RAT (lrefl RAS) (lrefl RAT) e e' hd hd' heE heE' Rhd) as Rc.
+    eapply redSubstTmEq; [exact (consListRed RAT Rc ih)| |].
+    + exact (redtm_castListCons hAS hAT he wfP0 eqP0 hh htl).
+    + eapply redtm_castListCons; [exact hAS'|exact hAT'|exact he'|exact wfP0'| |exact hh'|exact htl'].
+      etransitivity; [symmetry; exact cS|exact eqP0'].
+  - intros n n' Rn; cbn in * |-.
+    destruct Rn as [hn hn0 hnc].
+    assert (hn' : [Γ |- n' : tList AS']) by (eapply ty_conv; [exact hn0|exact cLS]).
+    eapply reflectLR.
+    + exact (ty_cast (wft_list hAS) (wft_list hAT) he hn).
+    + eapply ty_conv; [exact (ty_cast (wft_list hAS') (wft_list hAT') he' hn')|symmetry; exact cLT].
+    + exact (convneu_castList (wft_list hAS) (wft_list hAT) cLS cLT he he' hnc).
+Qed.
+
+End Terms.
+
+Lemma castListWh : castRedStmt RS RT.
+Proof.
+  intros e e' t t' he he' Rt.
+  pose proof (fst (irrLR RS (ListRed RAS) _ _) Rt) as Rt0.
+  exact (fst (irrLR (ListRed RAT) RT _ _) (fst (castListAux he he') t t' Rt0)).
+Qed.
+
+End List.
 End CastSigLR.
