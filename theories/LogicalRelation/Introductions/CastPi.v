@@ -372,7 +372,7 @@ Proof.
   pose proof (ty_castPiE2 hFS hFT hGT hGL ρ h hsL hdL ha) as he2L.
   pose proof (ty_castPiE2 hFS' hFT' hGT' hGR ρ h hsR hdR hb') as he2R.
   exact (hcod Δ ρ h _ _ a b hS hab _ _ _ _ (PolyRed.posRed ΠS ρ h hS) (PolyRed.posRed ΠT ρ h hab)
-    (lrefl _) (lrefl _) _ _ _ _ he2L he2R happ).
+    (lrefl (PolyRed.posRed ΠS ρ h hS)) (lrefl (PolyRed.posRed ΠT ρ h hab)) _ _ _ _ he2L he2R happ).
 Qed.
 
 End Terms.
