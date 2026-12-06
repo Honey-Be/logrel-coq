@@ -15,6 +15,7 @@
     - [nf_tm_conv_iff], [nf_ty_conv_iff]: two terms of the same type are convertible iff
       their normal forms are equal (and likewise for types);
     - [nf_fuel]: an executable normaliser, sound and complete for the relation. *)
+From Stdlib Require Import Lia.
 From LogRel Require Import Utils Syntax.All GenericTyping DeclarativeTyping AlgorithmicJudgments.
 From LogRel.TypingProperties Require Import DeclarativeProperties PropertiesDefinition
   SubstConsequences TypeInjectivityConsequences NeutralConvProperties NormalisationDefinition.
@@ -1422,3 +1423,398 @@ Proof.
   intros h r; destruct (nf_tm_whred h r ltac:(constructor)) as (t'&_&hr).
   inversion hr; subst; try nf_refute; reflexivity.
 Qed.
+
+(** ** An executable normaliser *)
+
+(** [nf_fuel k Γ A t] computes the normal form of [t] at [A] with fuel [k].  It is sound
+    ([nf_fuel_sound]) and complete ([nf_fuel_complete]) for the relation [NfTm], so by
+    [nf_tm_total] it succeeds on every well-typed term for some fuel. *)
+
+(** One step of weak-head reduction, and decidable weak-head normal forms. *)
+
+Fixpoint wh_step (t : term) : option term :=
+  match t with
+  | tApp g f a =>
+      match f with
+      | tLambda _ _ b => Some b[a..]
+      | _ => option_map (fun f' => tApp g f' a) (wh_step f)
+      end
+  | tNatElim gp gq P hz hs n =>
+      match n with
+      | tZero => Some hz
+      | tSucc n' => Some (tApp gq (tApp gp hs n') (tNatElim gp gq P hz hs n'))
+      | _ => option_map (tNatElim gp gq P hz hs) (wh_step n)
+      end
+  | tEmptyElim P e => option_map (tEmptyElim P) (wh_step e)
+  | tFst g p =>
+      match p with
+      | tPair _ _ _ a _ => Some a
+      | _ => option_map (tFst g) (wh_step p)
+      end
+  | tSnd g p =>
+      match p with
+      | tPair _ _ _ _ b => Some b
+      | _ => option_map (tSnd g) (wh_step p)
+      end
+  | tIdElim A x P hr y e =>
+      match e with
+      | tRefl _ _ => Some hr
+      | _ => option_map (tIdElim A x P hr y) (wh_step e)
+      end
+  | tProdRec r g C p u =>
+      match p with
+      | tPairW _ _ _ a b => Some u[b .: a..]
+      | _ => option_map (fun p' => tProdRec r g C p' u) (wh_step p)
+      end
+  | tListElim gp gq gr A P hn hc l =>
+      match l with
+      | tNil _ => Some hn
+      | tCons _ x xs => Some (tApp gr (tApp gq (tApp gp hc x) xs) (tListElim gp gq gr A P hn hc xs))
+      | _ => option_map (tListElim gp gq gr A P hn hc) (wh_step l)
+      end
+  | _ => None
+  end.
+
+Lemma wh_step_complete {t u} : [t ⤳ u] -> wh_step t = Some u.
+Proof.
+  induction 1; try reflexivity.
+  all: cbn; match goal with ih : wh_step ?t = Some _ |- _ =>
+    destruct t; cbn -[wh_step]; try (rewrite ih; reflexivity); cbn in ih; discriminate end.
+Qed.
+
+Lemma wh_step_sound t : forall u, wh_step t = Some u -> [t ⤳ u].
+Proof.
+  induction t; intros u h; cbn in h; try discriminate.
+  all: try match type of h with
+    | (match ?x with _ => _ end) = _ => destruct x; cbn -[wh_step] in h
+    end.
+  all: repeat match goal with
+    | h : option_map _ ?o = Some _ |- _ =>
+        let E := fresh "E" in destruct o as [?|] eqn:E; cbn in h; [|discriminate h]
+    | h : Some _ = Some _ |- _ => injection h as <-
+    | h : None = Some _ |- _ => discriminate h
+    end.
+  all: try solve [now econstructor].
+  all: econstructor; match goal with ih : forall u, wh_step ?t = Some u -> _, e : wh_step ?t = Some _ |- _ =>
+    exact (ih _ e) end.
+Qed.
+
+Fixpoint whneb (t : term) : bool :=
+  match t with
+  | tRel _ | tPAbsurd _ _ => true
+  | tApp _ n _ | tNatElim _ _ _ _ _ n | tEmptyElim _ n | tFst _ n | tSnd _ n
+  | tIdElim _ _ _ _ _ n | tProdRec _ _ _ n _ | tListElim _ _ _ _ _ _ _ n => whneb n
+  | _ => false
+  end.
+
+Definition whnfb (t : term) : bool :=
+  match t with
+  | tRel _ | tPAbsurd _ _ | tApp _ _ _ | tNatElim _ _ _ _ _ _ | tEmptyElim _ _ | tFst _ _
+  | tSnd _ _ | tIdElim _ _ _ _ _ _ | tProdRec _ _ _ _ _ | tListElim _ _ _ _ _ _ _ _ => whneb t
+  | _ => true
+  end.
+
+Lemma whneb_sound t : whneb t = true -> whne t.
+Proof. induction t; cbn; intros h; try discriminate; constructor; auto. Qed.
+
+Lemma whneb_complete {t} : whne t -> whneb t = true.
+Proof. induction 1; cbn; auto. Qed.
+
+Lemma whnfb_sound t : whnfb t = true -> whnf t.
+Proof. destruct t; intros h; try solve [constructor]; constructor; now apply whneb_sound. Qed.
+
+Lemma whnfb_complete {t} : whnf t -> whnfb t = true.
+Proof.
+  destruct 1 as [| | | | | | | | | | | | | | | | | | | | |n w]; try reflexivity.
+  destruct w; cbn; try reflexivity; now apply whneb_complete.
+Qed.
+
+(** Weak-head evaluation with fuel. *)
+Fixpoint whr (k : nat) (t : term) : option term :=
+  match k with
+  | 0 => None
+  | S k =>
+      if whnfb t then Some t else
+      match wh_step t with
+      | Some u => whr k u
+      | None => None
+      end
+  end.
+
+Lemma whr_sound k : forall t u, whr k t = Some u -> [t ⤳* u] × whnf u.
+Proof.
+  induction k; intros t u; cbn; [discriminate|].
+  destruct (whnfb t) eqn:E.
+  - intros [=<-]; split; [reflexivity|now apply whnfb_sound].
+  - destruct (wh_step t) eqn:E'; [|discriminate].
+    intros h; destruct (IHk _ _ h) as [r w]; split; [|exact w].
+    econstructor; [now eapply wh_step_sound|exact r].
+Qed.
+
+Lemma whr_complete {t u} : [t ⤳* u] -> whnf u -> ∑ k, forall k', k <= k' -> whr k' t = Some u.
+Proof.
+  induction 1 as [t|t t' u s r IH]; intros w.
+  - exists 1; intros [|k'] hk; [lia|cbn]; now rewrite (whnfb_complete w).
+  - destruct (IH w) as [k hk]; exists (S k); intros [|k'] hk'; [lia|cbn].
+    destruct (whnfb t) eqn:E.
+    + exfalso; eapply whnf_nored; [now apply whnfb_sound|exact s].
+    + rewrite (wh_step_complete s); apply hk; lia.
+Qed.
+
+(** Context lookup. *)
+Fixpoint ctx_nth (Γ : context) (n : nat) : option term :=
+  match Γ, n with
+  | cons d _, 0 => Some d⟨↑⟩
+  | cons _ Γ, S n => option_map (ren_term shift) (ctx_nth Γ n)
+  | nil, _ => None
+  end.
+
+Lemma ctx_nth_sound Γ : forall n d, ctx_nth Γ n = Some d -> in_ctx Γ n d.
+Proof.
+  induction Γ as [|d0 Γ IH]; intros [|n] d; cbn; try discriminate.
+  - intros [=<-]; constructor.
+  - destruct (ctx_nth Γ n) eqn:E; cbn; [|discriminate].
+    intros [=<-]; constructor; now apply IH.
+Qed.
+
+Lemma ctx_nth_complete {Γ n d} : in_ctx Γ n d -> ctx_nth Γ n = Some d.
+Proof. induction 1; cbn; [reflexivity|now rewrite IHin_ctx]. Qed.
+
+Local Notation "'olet' x ':=' c 'in' f" := (match c with Some x => f | None => None end)
+  (at level 200, x pattern, c at level 100, f at level 200).
+
+(** The normaliser, following the six relations. *)
+Fixpoint nfr_ty (k : nat) (Γ : context) (A : term) {struct k} : option nf :=
+  match k with
+  | 0 => None
+  | S k => olet A' := whr k A in nfr_tyr k Γ A'
+  end
+with nfr_tyr (k : nat) (Γ : context) (A : term) {struct k} : option nf :=
+  match k with
+  | 0 => None
+  | S k =>
+    match A with
+    | tProd g A0 B0 => olet a := nfr_ty k Γ A0 in olet b := nfr_ty k (Γ,,A0) B0 in Some (nProd g a b)
+    | tSort _ => Some nU
+    | tNat => Some nNat
+    | tEmpty => Some nEmpty
+    | tSig g A0 B0 => olet a := nfr_ty k Γ A0 in olet b := nfr_ty k (Γ,,A0) B0 in Some (nSig g a b)
+    | tId A0 x y =>
+        olet a := nfr_ty k Γ A0 in olet vx := nfr_tm k Γ A0 x in olet vy := nfr_tm k Γ A0 y in
+        Some (nId a vx vy)
+    | tSigW g A0 B0 => olet a := nfr_ty k Γ A0 in olet b := nfr_ty k (Γ,,A0) B0 in Some (nSigW g a b)
+    | tList A0 => olet a := nfr_ty k Γ A0 in Some (nList a)
+    | tProp => Some nProp
+    | tPrf P => olet v := nfr_tm k Γ tProp P in Some (nPrf v)
+    | _ => olet (T, v) := nfr_ne k Γ A in Some v
+    end
+  end
+with nfr_ne (k : nat) (Γ : context) (m : term) {struct k} : option (term × nf) :=
+  match k with
+  | 0 => None
+  | S k =>
+    match m with
+    | tRel n => olet T := ctx_nth Γ n in Some (T, nRel n)
+    | tApp g f t =>
+        olet (T, vf) := nfr_ner k Γ f in
+        match T with
+        | tProd g' A0 B0 =>
+            if grade_eq_dec g g' then olet vt := nfr_tm k Γ A0 t in Some (B0[t..], nApp g vf vt)
+            else None
+        | _ => None
+        end
+    | tNatElim gp gq P hz hs n =>
+        olet (T, vn) := nfr_ner k Γ n in
+        match T with
+        | tNat =>
+            olet vP := nfr_ty k (Γ,,tNat) P in olet vz := nfr_tm k Γ P[tZero..] hz in
+            olet vs := nfr_tm k Γ (elimSuccHypTy gp gq P) hs in
+            Some (P[n..], nNatElim gp gq vP vz vs vn)
+        | _ => None
+        end
+    | tEmptyElim P e =>
+        olet (T, ve) := nfr_ner k Γ e in
+        match T with
+        | tEmpty => olet vP := nfr_ty k (Γ,,tEmpty) P in Some (P[e..], nEmptyElim vP ve)
+        | _ => None
+        end
+    | tFst g p =>
+        olet (T, vp) := nfr_ner k Γ p in
+        match T with
+        | tSig g' A0 _ => if grade_eq_dec g g' then Some (A0, nFst g vp) else None
+        | _ => None
+        end
+    | tSnd g p =>
+        olet (T, vp) := nfr_ner k Γ p in
+        match T with
+        | tSig g' _ B0 => if grade_eq_dec g g' then Some (B0[(tFst g p)..], nSnd g vp) else None
+        | _ => None
+        end
+    | tIdElim A0 x P hr y e =>
+        olet (T, ve) := nfr_ner k Γ e in
+        match T with
+        | tId _ _ _ =>
+            olet vP := nfr_ty k (Γ,, A0,, tId A0⟨@wk1 Γ A0⟩ x⟨@wk1 Γ A0⟩ (tRel 0)) P in
+            olet vr := nfr_tm k Γ P[tRefl A0 x .: x..] hr in
+            Some (P[e .: y..], nIdElim vP vr ve)
+        | _ => None
+        end
+    | tProdRec r g C n u =>
+        olet (T, vn) := nfr_ner k Γ n in
+        match T with
+        | tSigW g' A0 B0 =>
+            if grade_eq_dec g g' then
+              olet vC := nfr_ty k (Γ,, tSigW g A0 B0) C in
+              olet vu := nfr_tm k (Γ,, A0,, B0) (prodRecMotive g A0 B0 C) u in
+              Some (C[n..], nProdRec r g vC vn vu)
+            else None
+        | _ => None
+        end
+    | tListElim gp gq gr A0 P hn hc n =>
+        olet (T, vn) := nfr_ner k Γ n in
+        match T with
+        | tList _ =>
+            olet vP := nfr_ty k (Γ,, tList A0) P in olet vhn := nfr_tm k Γ P[(tNil A0)..] hn in
+            olet vhc := nfr_tm k Γ (elimConsHypTy gp gq gr A0 P) hc in
+            Some (P[n..], nListElim gp gq gr vP vhn vhc vn)
+        | _ => None
+        end
+    | tPAbsurd A0 _ => olet vA := nfr_ty k Γ A0 in Some (A0, nPAbsurd vA)
+    | _ => None
+    end
+  end
+with nfr_ner (k : nat) (Γ : context) (m : term) {struct k} : option (term × nf) :=
+  match k with
+  | 0 => None
+  | S k => olet (T, v) := nfr_ne k Γ m in olet T' := whr k T in Some (T', v)
+  end
+with nfr_tm (k : nat) (Γ : context) (A t : term) {struct k} : option nf :=
+  match k with
+  | 0 => None
+  | S k => olet A' := whr k A in olet t' := whr k t in nfr_tmr k Γ A' t'
+  end
+with nfr_tmr (k : nat) (Γ : context) (A t : term) {struct k} : option nf :=
+  match k with
+  | 0 => None
+  | S k =>
+    let ne := olet (T, v) := nfr_ne k Γ t in Some v in
+    match A with
+    | tSort _ =>
+        match t with
+        | tProd g A0 B0 => olet a := nfr_tm k Γ U A0 in olet b := nfr_tm k (Γ,,A0) U B0 in Some (nProd g a b)
+        | tNat => Some nNat
+        | tEmpty => Some nEmpty
+        | tSig g A0 B0 => olet a := nfr_tm k Γ U A0 in olet b := nfr_tm k (Γ,,A0) U B0 in Some (nSig g a b)
+        | tId A0 x y =>
+            olet a := nfr_tm k Γ U A0 in olet vx := nfr_tm k Γ A0 x in olet vy := nfr_tm k Γ A0 y in
+            Some (nId a vx vy)
+        | tSigW g A0 B0 => olet a := nfr_tm k Γ U A0 in olet b := nfr_tm k (Γ,,A0) U B0 in Some (nSigW g a b)
+        | tList A0 => olet a := nfr_tm k Γ U A0 in Some (nList a)
+        | tPrf P => olet v := nfr_tm k Γ tProp P in Some (nPrf v)
+        | _ => ne
+        end
+    | tNat =>
+        match t with
+        | tZero => Some nZero
+        | tSucc u => olet v := nfr_tm k Γ tNat u in Some (nSucc v)
+        | _ => ne
+        end
+    | tEmpty => ne
+    | tProd g A0 B0 => olet v := nfr_tm k (Γ,,A0) B0 (tApp g t⟨↑⟩ (tRel 0)) in Some (nLam v)
+    | tSig g A0 B0 =>
+        olet va := nfr_tm k Γ A0 (tFst g t) in olet vb := nfr_tm k Γ B0[(tFst g t)..] (tSnd g t) in
+        Some (nPair va vb)
+    | tId _ _ _ =>
+        match t with
+        | tRefl _ _ => Some nRefl
+        | _ => ne
+        end
+    | tSigW g A0 B0 =>
+        match t with
+        | tPairW g' _ _ a b =>
+            if grade_eq_dec g g' then
+              olet va := nfr_tm k Γ A0 a in olet vb := nfr_tm k Γ B0[a..] b in Some (nPairW va vb)
+            else None
+        | _ => ne
+        end
+    | tList A0 =>
+        match t with
+        | tNil _ => Some nNil
+        | tCons _ hd tl => olet vh := nfr_tm k Γ A0 hd in olet vt := nfr_tm k Γ (tList A0) tl in Some (nCons vh vt)
+        | _ => ne
+        end
+    | tProp =>
+        match t with
+        | tPall A0 B0 => olet a := nfr_ty k Γ A0 in olet b := nfr_tm k (Γ,,A0) tProp B0 in Some (nPall a b)
+        | _ => ne
+        end
+    | tPrf _ => if whneb t then olet (T, v) := nfr_ne k Γ t in Some nProof else Some nProof
+    | _ => if whneb A then ne else None
+    end
+  end.
+
+Definition nf_fuel := nfr_tm.
+Definition nf_ty_fuel := nfr_ty.
+
+(** *** Soundness of the normaliser *)
+
+Ltac nfr_dest h :=
+  repeat (cbv beta iota zeta in h; match type of h with
+  | (match ?c with _ => _ end) = Some _ =>
+      tryif is_var c then destruct c else (let E := fresh "E" in destruct c eqn:E);
+      try discriminate h
+  | Some _ = Some _ => injection h; clear h; intros; subst
+  end).
+
+Ltac nfr_close Hty Htyr Hne Hner Htm Htmr :=
+  repeat match goal with
+  | E : whr _ _ = Some _ |- _ => apply whr_sound in E as [? ?]
+  | E : ctx_nth _ _ = Some _ |- _ => apply ctx_nth_sound in E
+  | E : whneb _ = true |- _ => apply whneb_sound in E
+  | E : nfr_ty _ _ _ = Some _ |- _ => apply Hty in E
+  | E : nfr_tyr _ _ _ = Some _ |- _ => apply Htyr in E
+  | E : nfr_ne _ _ _ = Some _ |- _ => apply Hne in E
+  | E : nfr_ner _ _ _ = Some _ |- _ => apply Hner in E
+  | E : nfr_tm _ _ _ _ = Some _ |- _ => apply Htm in E
+  | E : nfr_tmr _ _ _ ?t = Some _, w : whnf ?t |- _ => apply (Htmr _ _ _ _ w) in E
+  | s : sort |- _ => destruct s
+  end; subst.
+
+Ltac pos_tac := first [constructor; assumption | constructor].
+
+Lemma nfr_sound k :
+  (forall Γ A v, nfr_ty k Γ A = Some v -> NfTy Γ A v) ×
+  (forall Γ A v, nfr_tyr k Γ A = Some v -> NfTyRed Γ A v) ×
+  (forall Γ m T v, nfr_ne k Γ m = Some (T, v) -> NfNe Γ T m v) ×
+  (forall Γ m T v, nfr_ner k Γ m = Some (T, v) -> NfNeRed Γ T m v) ×
+  (forall Γ A t v, nfr_tm k Γ A t = Some v -> NfTm Γ A t v) ×
+  (forall Γ A t v, whnf t -> nfr_tmr k Γ A t = Some v -> NfTmRed Γ A t v).
+Proof.
+  induction k as [|k (Hty&Htyr&Hne&Hner&Htm&Htmr)].
+  1: repeat split; intros; discriminate.
+  repeat split.
+  - intros Γ A v h; cbn [nfr_ty] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    econstructor; eassumption.
+  - intros Γ A v h; cbn [nfr_tyr] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    all: first [solve [econstructor; eassumption]
+      | eapply nfTyNeu; [eapply nf_ne_whne; eassumption|eassumption]].
+  - intros Γ m T v h; cbn [nfr_ne] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    all: econstructor; eassumption.
+  - intros Γ m T v h; cbn [nfr_ner] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    econstructor; eassumption.
+  - intros Γ A t v h; cbn [nfr_tm] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    econstructor; eassumption.
+  - intros Γ A t v w h; cbn [nfr_tmr] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    all: first
+      [ solve [eapply nfTmPrf; [exact w|intros; eassumption]]
+      | solve [eapply (nfTmPrf (T := U) (v := nU)); [exact w|];
+          intros hn; apply whneb_complete in hn; congruence]
+      | solve [econstructor; eassumption]
+      | solve [eapply nfTmNeu; [eassumption|pos_tac]] ].
+Qed.
+
+Theorem nf_fuel_sound {k Γ A t v} : nf_fuel k Γ A t = Some v -> NfTm Γ A t v.
+Proof. apply nfr_sound. Qed.
+
+Theorem nf_ty_fuel_sound {k Γ A v} : nf_ty_fuel k Γ A = Some v -> NfTy Γ A v.
+Proof. apply nfr_sound. Qed.
