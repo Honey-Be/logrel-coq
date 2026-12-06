@@ -114,6 +114,47 @@ Proof.
   all: first [exact (ty_eqrefl hA hx) | eapply ty_conv; [exact hp'|symmetry; exact cP]].
 Qed.
 
+(** Two reflexivity proofs whose parameters are each only related to those of the identity type:
+    the general form of [reflCongRed0], used for the validity of reflexivity proofs (whose
+    parameters are substituted independently) and of the casts between identity types. *)
+Lemma reflCongRedGen {Γ l A A0 C B B' x y z z' w w' q q'}
+  (RA : [Γ ||-<l> A ≅ A0])
+  (wfB : [Γ |- B]) (wfB' : [Γ |- B'])
+  (cB : [Γ |- A ≅ B]) (cB' : [Γ |- A ≅ B'])
+  (Rz : [RA | _ ||- x ≅ z : _]) (Rz' : [RA | _ ||- x ≅ z' : _])
+  (Rw : [RA | _ ||- y ≅ w : _]) (Rw' : [RA | _ ||- y ≅ w' : _])
+  (hq : [Γ |- q : tPrf (tEq A x y)]) (hq' : [Γ |- q' : tPrf (tEq A x y)])
+  (hqo : [Γ |- q : tPrf (tEq B z w)]) (hqo' : [Γ |- q' : tPrf (tEq B' z' w')])
+  (RIA : [Γ ||-<l> tId A x y ≅ C]) :
+  [RIA | _ ||- tRefl B z w q ≅ tRefl B' z' w' q' : _].
+Proof.
+  set (RIA' := normRedIdl (invLRId RIA)).
+  enough [LRId' RIA' | _ ||- tRefl B z w q ≅ tRefl B' z' w' q' : _] by now eapply irrLREq.
+  pose proof (escape RA) as hA.
+  pose proof (escapeTm _ Rz) as (hx & hz0 & cxz).
+  pose proof (escapeTm _ Rz') as (_ & hz0' & cxz').
+  pose proof (escapeTm _ Rw) as (hy & hw0 & cyw).
+  pose proof (escapeTm _ Rw') as (_ & hw0' & cyw').
+  assert (hz : [Γ |- z : B]) by (eapply ty_conv; [exact hz0|exact cB]).
+  assert (hz' : [Γ |- z' : B']) by (eapply ty_conv; [exact hz0'|exact cB']).
+  assert (hw : [Γ |- w : B]) by (eapply ty_conv; [exact hw0|exact cB]).
+  assert (hw' : [Γ |- w' : B']) by (eapply ty_conv; [exact hw0'|exact cB']).
+  assert (czz : [Γ |- z ≅ z' : A]) by (etransitivity; [symmetry; exact cxz|exact cxz']).
+  assert (cww : [Γ |- w ≅ w' : A]) by (etransitivity; [symmetry; exact cyw|exact cyw']).
+  assert (cBB' : [Γ |- B ≅ B']) by (etransitivity; [symmetry; exact cB|exact cB']).
+  assert (cIdB : [Γ |- tId B z w ≅ tId A x y]) by (symmetry; exact (convty_Id cB cxz cyw)).
+  assert (cIdB' : [Γ |- tId B' z' w' ≅ tId A x y]) by (symmetry; exact (convty_Id cB' cxz' cyw')).
+  pose proof (ty_conv (ty_refl wfB hz hw hqo) cIdB) as hrL.
+  pose proof (ty_conv (ty_refl wfB' hz' hw' hqo') cIdB') as hrR.
+  exists (tRefl B z w q) (tRefl B' z' w' q'); cbn.
+  - exact (redtmwf_refl hrL).
+  - exact (redtmwf_refl hrR).
+  - eapply convtm_conv; [|exact cIdB].
+    eapply convtm_refl; tea; eapply convtm_conv; tea.
+  - eapply IdRedTmEq.reflReq; cbn; tea.
+    all: eapply (fst (irrLR RA _ _ _)); assumption.
+Qed.
+
 (** ** J on a Forded reflexivity proof *)
 
 Lemma wk1_scons2 {Γ B} P e y :
