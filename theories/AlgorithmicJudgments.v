@@ -87,7 +87,7 @@ Section Definitions.
     | neuIdElimCong {Γ A A' A'' x x' x'' P P' hr hr' y y' y'' e e'} :
       [Γ |- e ~h e' ▹ tId A'' x'' y''] ->
       [Γ ,, A ,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) |- P ≅ P'] ->
-      [Γ |- hr ≅ hr' : P[tRefl A x .: x..]] ->
+      [Γ |- hr ≅ hr' : P[(reflAt A x) .: x..]] ->
       [Γ |- tIdElim A x P hr y e ~ tIdElim A' x' P' hr' y' e' ▹ P[e .: y..] ]
     | neuProdRecCong {Γ r gr A B C C' n n' u u'} :
       [Γ |- n ~h n' ▹ tSigW gr A B] ->
@@ -107,6 +107,116 @@ Section Definitions.
     | neuPAbsurdCongAlg {Γ A A' e e'} :
       [Γ |- A ≅ A'] ->
       [Γ |- tPAbsurd A e ~ tPAbsurd A' e' ▹ A]
+    (** Stage OB: stuck equalities and casts, one rule per kind of neutral (as in the
+        declarative neutral comparison), and Cast-Refl on neutrals.  The proofs [e] are never
+        compared (proof irrelevance), nor the annotations of [nil] and pairs. *)
+    | neuEqCongAlg {Γ A A' a a' b b'} :
+      [Γ |- A ~h A' ▹ U] ->
+      [Γ |- a ≅ a' : A] ->
+      [Γ |- b ≅ b' : A] ->
+      [Γ |- tEq A a b ~ tEq A' a' b' ▹ tProp]
+    | neuEqNatLAlg {Γ a a' b b'} :
+      [Γ |- a ~h a' ▹ tNat] ->
+      [Γ |- b ≅ b' : tNat] ->
+      [Γ |- tEq tNat a b ~ tEq tNat a' b' ▹ tProp]
+    | neuEqNatZeroRAlg {Γ b b'} :
+      [Γ |- b ~h b' ▹ tNat] ->
+      [Γ |- tEq tNat tZero b ~ tEq tNat tZero b' ▹ tProp]
+    | neuEqNatSuccRAlg {Γ m m' b b'} :
+      [Γ |- m ≅ m' : tNat] ->
+      [Γ |- b ~h b' ▹ tNat] ->
+      [Γ |- tEq tNat (tSucc m) b ~ tEq tNat (tSucc m') b' ▹ tProp]
+    | neuEqListLAlg {Γ A A' A'' a a' b b'} :
+      [Γ |- A ≅ A'] ->
+      [Γ |- a ~h a' ▹ tList A''] ->
+      [Γ |- b ≅ b' : tList A] ->
+      [Γ |- tEq (tList A) a b ~ tEq (tList A') a' b' ▹ tProp]
+    | neuEqListNilRAlg {Γ A A' A'' A0 A0' b b'} :
+      [Γ |- A ≅ A'] ->
+      [Γ |- b ~h b' ▹ tList A''] ->
+      [Γ |- tEq (tList A) (tNil A0) b ~ tEq (tList A') (tNil A0') b' ▹ tProp]
+    | neuEqListConsRAlg {Γ A A' A'' A0 A0' h h' t t' b b'} :
+      [Γ |- A ≅ A'] ->
+      [Γ |- h ≅ h' : A] ->
+      [Γ |- t ≅ t' : tList A] ->
+      [Γ |- b ~h b' ▹ tList A''] ->
+      [Γ |- tEq (tList A) (tCons A0 h t) b ~ tEq (tList A') (tCons A0' h' t') b' ▹ tProp]
+    | neuEqSigWLAlg {Γ gr A A' B B' T a a' b b'} :
+      [Γ |- A ≅ A'] ->
+      [Γ,, A |- B ≅ B'] ->
+      [Γ |- a ~h a' ▹ T] ->
+      [Γ |- b ≅ b' : tSigW gr A B] ->
+      [Γ |- tEq (tSigW gr A B) a b ~ tEq (tSigW gr A' B') a' b' ▹ tProp]
+    | neuEqSigWRAlg {Γ gr A A' B B' T g0 g0' A0 A0' B0 B0' a1 a1' a2 a2' b b'} :
+      [Γ |- A ≅ A'] ->
+      [Γ,, A |- B ≅ B'] ->
+      [Γ |- a1 ≅ a1' : A] ->
+      [Γ |- a2 ≅ a2' : B[a1..]] ->
+      [Γ |- b ~h b' ▹ T] ->
+      [Γ |- tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b
+        ~ tEq (tSigW gr A' B') (tPairW g0' A0' B0' a1' a2') b' ▹ tProp]
+    | neuEqTyLAlg {Γ A A' B B'} :
+      [Γ |- A ~h A' ▹ U] ->
+      [Γ |- B ≅ B'] ->
+      [Γ |- tEqTy A B ~ tEqTy A' B' ▹ tProp]
+    | neuEqTyRAlg {Γ A A' B B'} :
+      isHeadType A ->
+      isHeadType A' ->
+      [Γ |- A ≅ A'] ->
+      [Γ |- B ~h B' ▹ U] ->
+      [Γ |- tEqTy A B ~ tEqTy A' B' ▹ tProp]
+    | neuCastLAlg {Γ A A' B B' T e e' t t'} :
+      [Γ |- A ~h A' ▹ U] ->
+      [Γ |- B ≅ B'] ->
+      [Γ |- t ~h t' ▹ T] ->
+      [Γ |- tCast A B e t ~ tCast A' B' e' t' ▹ B]
+    | neuCastRAlg {Γ A A' B B' e e' t t'} :
+      isHeadType A ->
+      isHeadType A' ->
+      [Γ |- A ≅ A'] ->
+      [Γ |- B ~h B' ▹ U] ->
+      [Γ |- t ≅ t' : A] ->
+      [Γ |- tCast A B e t ~ tCast A' B' e' t' ▹ B]
+    | neuCastHeadAlg {Γ A A' B B' e e' t t'} :
+      isHeadType A ->
+      isHeadType B ->
+      head_eqb A B = false ->
+      isHeadType A' ->
+      isHeadType B' ->
+      head_eqb A' B' = false ->
+      [Γ |- A ≅ A'] ->
+      [Γ |- B ≅ B'] ->
+      [Γ |- t ≅ t' : A] ->
+      [Γ |- tCast A B e t ~ tCast A' B' e' t' ▹ B]
+    | neuCastSigWAlg {Γ gr A A' B B' C C' D D' T e e' t t'} :
+      [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ->
+      [Γ |- tSigW gr C D ≅ tSigW gr C' D'] ->
+      [Γ |- t ~h t' ▹ T] ->
+      [Γ |- tCast (tSigW gr A B) (tSigW gr C D) e t
+        ~ tCast (tSigW gr A' B') (tSigW gr C' D') e' t' ▹ tSigW gr C D]
+    | neuCastListAlg {Γ A A' C C' T e e' t t'} :
+      [Γ |- tList A ≅ tList A'] ->
+      [Γ |- tList C ≅ tList C'] ->
+      [Γ |- t ~h t' ▹ T] ->
+      [Γ |- tCast (tList A) (tList C) e t ~ tCast (tList A') (tList C') e' t' ▹ tList C]
+    | neuCastIdAlg {Γ A A' x x' y y' C C' u u' v v' T e e' t t'} :
+      [Γ |- tId A x y ≅ tId A' x' y'] ->
+      [Γ |- tId C u v ≅ tId C' u' v'] ->
+      [Γ |- t ~h t' ▹ T] ->
+      [Γ |- tCast (tId A x y) (tId C u v) e t ~ tCast (tId A' x' y') (tId C' u' v') e' t'
+        ▹ tId C u v]
+    (** Cast-Refl on neutrals: a stuck cast between convertible types is compared through its
+        argument. *)
+    | neuCastReflLAlg {Γ A B T e t u} :
+      whne (tCast A B e t) ->
+      [Γ |- A ≅ B] ->
+      [Γ |- t ~ u ▹ T] ->
+      [Γ |- tCast A B e t ~ u ▹ B]
+    | neuCastReflRAlg {Γ A B T e t u} :
+      whne (tCast A B e t) ->
+      [Γ |- A ≅ B] ->
+      [Γ |- u ~ t ▹ T] ->
+      [Γ |- u ~ tCast A B e t ▹ T]
   (** **** Conversion of neutral terms at a type reduced to weak-head normal form*)
   with ConvNeuRedAlg : context -> term -> term -> term -> Type :=
     | neuConvRed {Γ m n A A'} :
@@ -157,8 +267,10 @@ Section Definitions.
       [Γ |- x ≅ x' : A] ->
       [Γ |- y ≅ y' : A] ->
       [Γ |- tId A x y ≅h tId A' x' y' : U]
-    | termIdReflCong {Γ A A' A'' x x' y y'} :
-      [Γ |- tRefl A x ≅h tRefl A' x' : tId A'' y y' ]
+    (** Stage OB: reflexivity proofs are Forded; their parameters are determined by the type up
+        to conversion and their proofs are irrelevant, so nothing is compared. *)
+    | termIdReflCong {Γ A A' A'' x x' y y' z z' p p'} :
+      [Γ |- tRefl A x y p ≅h tRefl A' x' y' p' : tId A'' z z' ]
     | termSigWCongAlg {Γ gr A B A' B'} :
       [ Γ |- A ≅ A' : U] ->
       [ Γ ,, A |- B ≅ B' : U] ->
@@ -311,15 +423,17 @@ Section Definitions.
       [Γ |- x ◃ A] ->
       [Γ |- y ◃ A] ->
       [Γ |- tId A x y ▹ U]
-    | infRefl {Γ A x} :
+    | infRefl {Γ A x y p} :
       [Γ |- A] ->
       [Γ |- x ◃ A] ->
-      [Γ |- tRefl A x ▹ tId A x x]
+      [Γ |- y ◃ A] ->
+      [Γ |- p ◃ tPrf (tEq A x y)] ->
+      [Γ |- tRefl A x y p ▹ tId A x y]
     | infIdElim {Γ A x P hr y e} :
       [Γ |- A] ->
       [Γ |- x ◃ A] ->
       [Γ,, A,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) |- P] ->
-      [Γ |- hr ◃ P[tRefl A x .: x..]] ->
+      [Γ |- hr ◃ P[(reflAt A x) .: x..]] ->
       [Γ |- y ◃ A] ->
       [Γ |- e ◃ tId A x y] ->
       [Γ |- tIdElim A x P hr y e ▹ P[e .: y..]]
@@ -377,6 +491,37 @@ Section Definitions.
       [Γ |- A] ->
       [Γ |- e ◃ tPrf pFalse] ->
       [Γ |- tPAbsurd A e ▹ A]
+    (** Stage OB: observational equality. *)
+    | infEq {Γ A a b} :
+      [Γ |- A] ->
+      [Γ |- a ◃ A] ->
+      [Γ |- b ◃ A] ->
+      [Γ |- tEq A a b ▹ tProp]
+    | infEqTy {Γ A B} :
+      [Γ |- A] ->
+      [Γ |- B] ->
+      [Γ |- tEqTy A B ▹ tProp]
+    | infEqRefl {Γ A a} :
+      [Γ |- A] ->
+      [Γ |- a ◃ A] ->
+      [Γ |- tEqRefl A a ▹ tPrf (tEq A a a)]
+    | infEqTyRefl {Γ A} :
+      [Γ |- A] ->
+      [Γ |- tEqTyRefl A ▹ tPrf (tEqTy A A)]
+    | infEqTransp {Γ A a P b e d} :
+      [Γ |- A] ->
+      [Γ |- a ◃ A] ->
+      [Γ,, A |- P ◃ tProp] ->
+      [Γ |- b ◃ A] ->
+      [Γ |- e ◃ tPrf (tEq A a b)] ->
+      [Γ |- d ◃ tPrf P[a..]] ->
+      [Γ |- tEqTransp A a P b e d ▹ tPrf P[b..]]
+    | infCast {Γ A B e t} :
+      [Γ |- A] ->
+      [Γ |- B] ->
+      [Γ |- e ◃ tPrf (tEqTy A B)] ->
+      [Γ |- t ◃ A] ->
+      [Γ |- tCast A B e t ▹ B]
   (** **** Inference of a type reduced to weak-head normal form*)
   with InferRedAlg : context -> term -> term -> Type :=
     | infRed {Γ t A A'} :
@@ -413,7 +558,11 @@ End Definitions.
   never neutral. *)
 Inductive isPrfHead : term -> Type :=
   | PrfHeadLam {A t} : isPrfHead (tPlam A t)
-  | PrfHeadApp {f a} : isPrfHead (tPapp f a).
+  | PrfHeadApp {f a} : isPrfHead (tPapp f a)
+  (** Stage OB: the proofs of observational equality. *)
+  | PrfHeadEqRefl {A a} : isPrfHead (tEqRefl A a)
+  | PrfHeadEqTyRefl {A} : isPrfHead (tEqTyRefl A)
+  | PrfHeadEqTransp {A a P b e d} : isPrfHead (tEqTransp A a P b e d).
 
 Lemma isPrfHead_whnf t : isPrfHead t -> whnf t.
 Proof. intros []; constructor. Qed.
@@ -482,8 +631,8 @@ with UConvRedAlg : term -> term -> Type :=
     [x ≅ x'] ->
     [y ≅ y'] ->
     [tId A x y ≅h tId A' x' y']
-  | IdReflCongUAlg {A x A' x'} :
-    [tRefl A x ≅h tRefl A' x']
+  | IdReflCongUAlg {A x y p A' x' y' p'} :
+    [tRefl A x y p ≅h tRefl A' x' y' p']
   | SigWCongUAlg {gr A B A' B'} :
     [A ≅ A'] ->
     [ B ≅ B'] ->
@@ -567,6 +716,109 @@ with UConvNeuAlg : term  -> term -> Type :=
   | PAbsurdCongUAlg {A A' e e'} :
     [A ≅ A'] ->
     [tPAbsurd A e ~ tPAbsurd A' e']
+  (** Stage OB: stuck equalities and casts, as in typed conversion. *)
+  | EqCongUAlg {A A' a a' b b'} :
+    [A ~ A'] ->
+    [a ≅ a'] ->
+    [b ≅ b'] ->
+    [tEq A a b ~ tEq A' a' b']
+  | EqNatLUAlg {a a' b b'} :
+    [a ~ a'] ->
+    [b ≅ b'] ->
+    [tEq tNat a b ~ tEq tNat a' b']
+  | EqNatZeroRUAlg {b b'} :
+    [b ~ b'] ->
+    [tEq tNat tZero b ~ tEq tNat tZero b']
+  | EqNatSuccRUAlg {m m' b b'} :
+    [m ≅ m'] ->
+    [b ~ b'] ->
+    [tEq tNat (tSucc m) b ~ tEq tNat (tSucc m') b']
+  | EqListLUAlg {A A' a a' b b'} :
+    [A ≅ A'] ->
+    [a ~ a'] ->
+    [b ≅ b'] ->
+    [tEq (tList A) a b ~ tEq (tList A') a' b']
+  | EqListNilRUAlg {A A' A0 A0' b b'} :
+    [A ≅ A'] ->
+    [b ~ b'] ->
+    [tEq (tList A) (tNil A0) b ~ tEq (tList A') (tNil A0') b']
+  | EqListConsRUAlg {A A' A0 A0' h h' t t' b b'} :
+    [A ≅ A'] ->
+    [h ≅ h'] ->
+    [t ≅ t'] ->
+    [b ~ b'] ->
+    [tEq (tList A) (tCons A0 h t) b ~ tEq (tList A') (tCons A0' h' t') b']
+  | EqSigWLUAlg {gr A A' B B' a a' b b'} :
+    [A ≅ A'] ->
+    [B ≅ B'] ->
+    [a ~ a'] ->
+    [b ≅ b'] ->
+    [tEq (tSigW gr A B) a b ~ tEq (tSigW gr A' B') a' b']
+  | EqSigWRUAlg {gr A A' B B' g0 g0' A0 A0' B0 B0' a1 a1' a2 a2' b b'} :
+    [A ≅ A'] ->
+    [B ≅ B'] ->
+    [a1 ≅ a1'] ->
+    [a2 ≅ a2'] ->
+    [b ~ b'] ->
+    [tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b ~ tEq (tSigW gr A' B') (tPairW g0' A0' B0' a1' a2') b']
+  | EqTyLUAlg {A A' B B'} :
+    [A ~ A'] ->
+    [B ≅ B'] ->
+    [tEqTy A B ~ tEqTy A' B']
+  | EqTyRUAlg {A A' B B'} :
+    isHeadType A ->
+    isHeadType A' ->
+    [A ≅ A'] ->
+    [B ~ B'] ->
+    [tEqTy A B ~ tEqTy A' B']
+  | CastLUAlg {A A' B B' e e' t t'} :
+    [A ~ A'] ->
+    [B ≅ B'] ->
+    [t ~ t'] ->
+    [tCast A B e t ~ tCast A' B' e' t']
+  | CastRUAlg {A A' B B' e e' t t'} :
+    isHeadType A ->
+    isHeadType A' ->
+    [A ≅ A'] ->
+    [B ~ B'] ->
+    [t ≅ t'] ->
+    [tCast A B e t ~ tCast A' B' e' t']
+  | CastHeadUAlg {A A' B B' e e' t t'} :
+    isHeadType A ->
+    isHeadType B ->
+    head_eqb A B = false ->
+    isHeadType A' ->
+    isHeadType B' ->
+    head_eqb A' B' = false ->
+    [A ≅ A'] ->
+    [B ≅ B'] ->
+    [t ≅ t'] ->
+    [tCast A B e t ~ tCast A' B' e' t']
+  | CastSigWUAlg {gr A A' B B' C C' D D' e e' t t'} :
+    [tSigW gr A B ≅ tSigW gr A' B'] ->
+    [tSigW gr C D ≅ tSigW gr C' D'] ->
+    [t ~ t'] ->
+    [tCast (tSigW gr A B) (tSigW gr C D) e t ~ tCast (tSigW gr A' B') (tSigW gr C' D') e' t']
+  | CastListUAlg {A A' C C' e e' t t'} :
+    [tList A ≅ tList A'] ->
+    [tList C ≅ tList C'] ->
+    [t ~ t'] ->
+    [tCast (tList A) (tList C) e t ~ tCast (tList A') (tList C') e' t']
+  | CastIdUAlg {A A' x x' y y' C C' u u' v v' e e' t t'} :
+    [tId A x y ≅ tId A' x' y'] ->
+    [tId C u v ≅ tId C' u' v'] ->
+    [t ~ t'] ->
+    [tCast (tId A x y) (tId C u v) e t ~ tCast (tId A' x' y') (tId C' u' v') e' t']
+  | CastReflLUAlg {A B e t u} :
+    whne (tCast A B e t) ->
+    [A ≅ B] ->
+    [t ~ u] ->
+    [tCast A B e t ~ u]
+  | CastReflRUAlg {A B e t u} :
+    whne (tCast A B e t) ->
+    [A ≅ B] ->
+    [u ~ t] ->
+    [u ~ tCast A B e t]
 
 where "[ A ≅ B ]" := (UConvAlg A B)
 and "[ A ≅h B ]" := (UConvRedAlg A B)
