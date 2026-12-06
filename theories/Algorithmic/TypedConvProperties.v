@@ -102,7 +102,7 @@ Section ConvWk.
       econstructor; eauto.
       + rewrite 2!(wk_up_wk1 ρ).
         eapply IHp; constructor; tea.
-      + rewrite wk_refl, <- subst_ren_wk_up2; eauto.
+      + rewrite <- wk_reflAt, <- subst_ren_wk_up2; eauto.
     - intros * ? IHn ? IHC ? IHu *.
       cbn.
       eapply convne_meta_conv ; [eapply (neuProdRecCong (A := A⟨ρ⟩) (B := B⟨wk_up A ρ⟩))|..] ; refold.
@@ -130,6 +130,54 @@ Section ConvWk.
       + now bsimpl.
       + reflexivity.
     - intros * ? IHA *; cbn; econstructor; now eapply IHA.
+    (* Stage OB: stuck equalities and casts. *)
+    - intros * ?? ? IHA ? IHa ? IHb *; cbn.
+      eapply neuEqCongAlg; [now apply whne_ren|now apply whne_ren|now eapply IHA|now eapply IHa|now eapply IHb].
+    - intros * ? IHa ? IHb *; cbn.
+      eapply neuEqNatLAlg; [now eapply IHa|now eapply IHb].
+    - intros * ? IHb *; cbn.
+      eapply neuEqNatZeroRAlg; now eapply IHb.
+    - intros * ? IHm ? IHb *; cbn.
+      eapply neuEqNatSuccRAlg; [now eapply IHm|now eapply IHb].
+    - intros * ? IHA ? IHa ? IHb *; cbn.
+      eapply neuEqListLAlg; [now eapply IHA|now eapply IHa|now eapply IHb].
+    - intros * ? IHA ? IHb *; cbn.
+      eapply neuEqListNilRAlg; [now eapply IHA|now eapply IHb].
+    - intros * ? IHA ? IHh ? IHt ? IHb *; cbn.
+      eapply neuEqListConsRAlg; [now eapply IHA|now eapply IHh|now eapply IHt|now eapply IHb].
+    - intros * ? IHA ? IHB ? IHa ? IHb *; cbn.
+      eapply neuEqSigWLAlg; [now eapply IHA|now eapply (IHB _ (wk_up A ρ))|now eapply IHa|now eapply IHb].
+    - intros * ? IHA ? IHB ? IHa1 ? IHa2 ? IHb *; cbn.
+      eapply neuEqSigWRAlg; [now eapply IHA|now eapply (IHB _ (wk_up A ρ))|now eapply IHa1| |now eapply IHb].
+      eapply convtm_meta_conv; [eapply IHa2|now bsimpl|reflexivity].
+    - intros * ?? ? IHA ? IHB *; cbn.
+      eapply neuEqTyLAlg; [now apply whne_ren|now apply whne_ren|now eapply IHA|now eapply IHB].
+    - intros * ?? ? IHA ?? ? IHB *; cbn.
+      eapply neuEqTyRAlg; [now apply isHeadType_ren|now apply isHeadType_ren|now eapply IHA
+        |now apply whne_ren|now apply whne_ren|now eapply IHB].
+    - intros * w w' ?? ? IHA ? IHB ? IHt *.
+      apply (whne_ren_fwd ρ) in w, w'; cbn in *.
+      eapply neuCastLAlg; [exact w|exact w'|now apply whne_ren|now apply whne_ren
+        |now eapply IHA|now eapply IHB|now eapply IHt].
+    - intros * ?? ? IHA ?? ? IHB ? IHt *; cbn.
+      eapply neuCastRAlg; [now apply isHeadType_ren|now apply isHeadType_ren|now eapply IHA
+        |now apply whne_ren|now apply whne_ren|now eapply IHB|now eapply IHt].
+    - intros * ?? ? ?? ? ? IHA ? IHB ? IHt *; cbn.
+      eapply neuCastHeadAlg; [now apply isHeadType_ren|now apply isHeadType_ren|(etransitivity; [apply head_eqb_ren|eassumption])
+        |now apply isHeadType_ren|now apply isHeadType_ren|(etransitivity; [apply head_eqb_ren|eassumption])
+        |now eapply IHA|now eapply IHB|now eapply IHt].
+    - intros * ? IHA ? IHC ? IHt *; cbn.
+      eapply neuCastSigWAlg; [now eapply IHA|now eapply IHC|now eapply IHt].
+    - intros * ? IHA ? IHC ? IHt *; cbn.
+      eapply neuCastListAlg; [now eapply IHA|now eapply IHC|now eapply IHt].
+    - intros * ? IHA ? IHC ? IHt *; cbn.
+      eapply neuCastIdAlg; [now eapply IHA|now eapply IHC|now eapply IHt].
+    - intros * w ? IHAB ? IHt *.
+      apply (whne_ren_fwd ρ) in w; cbn in *.
+      eapply neuCastReflLAlg; [exact w|now eapply IHAB|now eapply IHt].
+    - intros * w ? IHAB ? IHt *.
+      apply (whne_ren_fwd ρ) in w; cbn in *.
+      eapply neuCastReflRAlg; [exact w|now eapply IHAB|now eapply IHt].
     - intros.
       econstructor.
       + eauto.
@@ -241,6 +289,7 @@ Section AlgoConvWh.
     apply AlgoConvInduction.
     all: intros ; prod_splitter ; prod_hyp_splitter.
     all: try solve [now constructor].
+    all: try solve [eapply whne_tCastSigW; [apply PeanoNat.Nat.eqb_refl|eassumption]].
     all: gen_typing.
   Qed.
 End AlgoConvWh.
@@ -260,38 +309,88 @@ Let PNeRedEq (Γ : context) (A t u : term) :=
 Let PTmEq (Γ : context) (A t u : term) := True.
 Let PTmRedEq (Γ : context) (A t u : term) := True.
 
+(** Stage OB: Cast-Refl on the right ([neuCastReflRAlg]) keeps the left term and compares it with
+    the argument of the cast, a subterm of the right term.  Determinism of the output type is
+    therefore shown, in each case, by well-founded induction on the right term. *)
+Lemma algo_neu_det_wf Γ t A :
+  (forall A' u', [Γ |-[al] t ~ u' ▹ A'] ->
+    (forall A'' u'', term_subterm u'' u' -> [Γ |-[al] t ~ u'' ▹ A''] -> A'' = A) -> A' = A) ->
+  forall A' u', [Γ |-[al] t ~ u' ▹ A'] -> A' = A.
+Proof.
+  intros H A' u'; revert A'.
+  pattern u'; apply (well_founded_induction_type well_founded_term_subterm); clear u'.
+  intros u' IH A' Hc.
+  eapply H; [exact Hc|].
+  intros A'' u'' hsub Hc'; exact (IH u'' hsub A'' Hc').
+Qed.
+
+#[local] Ltac det_reflR IHsub :=
+  eapply IHsub; [|eassumption]; eauto with subterm_relation.
+
+#[local] Ltac det_prep :=
+  intros *;
+  repeat lazymatch goal with
+  | |- forall (_ : term) (_ : term), _ -> @eq term _ _ => fail
+  | |- forall _, _ => intro
+  end;
+  apply algo_neu_det_wf; intros ?? Hconv IHsub; inversion Hconv; subst; clear Hconv; refold.
+
 Theorem algo_conv_det :
   AlgoConvInductionConcl PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq.
 Proof.
   subst PTyEq PTyRedEq PNeEq PNeRedEq PTmEq PTmRedEq; cbn.
   apply AlgoConvInduction.
   all: try easy.
-  - intros * ? * Hconv.
+  - intros * ?; apply algo_neu_det_wf; intros ?? Hconv IHsub.
     inversion Hconv ; subst ; clear Hconv.
+    all: try solve [det_reflR IHsub].
     now eapply in_ctx_inj.
-  - intros * ? IH ? ? ?? Hconv.
+  - intros * ? IH ? ?; apply algo_neu_det_wf; intros ?? Hconv IHsub.
     inversion Hconv ; subst ; clear Hconv ; refold.
+    all: try solve [det_reflR IHsub].
     match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => apply IH in H; now inversion H end.
-  - intros * ? IH ?????? ?? Hconv.
+  - intros * ? IH ??????; apply algo_neu_det_wf; intros ?? Hconv IHsub.
     inversion Hconv ; subst ; clear Hconv ; refold.
+    all: try solve [det_reflR IHsub].
     now reflexivity.
-  - intros * ? IH ?? ?? Hconv.
+  - intros * ? IH ??; apply algo_neu_det_wf; intros ?? Hconv IHsub.
     inversion Hconv ; subst ; clear Hconv ; refold.
+    all: try solve [det_reflR IHsub].
     now reflexivity.
-  - intros * ? IH ?? Hconv.
+  - intros * ? IH; apply algo_neu_det_wf; intros ?? Hconv IHsub.
     inversion Hconv; subst; clear Hconv; refold.
+    all: try solve [det_reflR IHsub].
     match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => apply IH in H; now inversion H end.
-  - intros * ? IH ?? Hconv.
+  - intros * ? IH; apply algo_neu_det_wf; intros ?? Hconv IHsub.
     inversion Hconv; subst; clear Hconv; refold.
+    all: try solve [det_reflR IHsub].
     match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => apply IH in H; now inversion H end.
-  - intros * _ * _ * _ * ? ? ? _ ? _ * Hconv.
-    inversion Hconv; now subst.
-  - intros * ?????? * Hconv.
-    inversion Hconv; now subst.
-  - intros Γ gp gq gr A A' A'' P P' hn hn' hc hc' n n' Hn IHn HP IHP Hhn IHhn Hhc IHhc A1 u1 Hconv.
-    inversion Hconv; now subst.
-  - intros * _ _ _ * Hconv.
-    inversion Hconv; now subst.
+  (* J, prodRec, listElim, PAbsurd, and the stuck equalities and casts of stage OB: the output type
+     is read off the left term. *)
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  - det_prep. all: first [reflexivity | det_reflR IHsub].
+  (* Cast-Refl on the right: the left term and the output type are those of the premise. *)
+  all: try solve [intros * ? ? ? ? IH; exact IH].
   - intros * ? IH ???? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
     eapply IH in H2 as ->.
@@ -337,7 +436,19 @@ Section AlgoConvNorm.
     apply AlgoConvInduction ; cbn.
     all: intros.
     all: try solve [now eapply termDeepPrf].
-    all: solve [now econstructor].
+    all: try solve [now econstructor].
+    (* Stage OB: the stuck equalities and casts whose deep normal form is not the first to apply. *)
+    all: try assumption.
+    all: first
+      [ solve [eapply neuDeepEqNatL; eauto] | solve [eapply neuDeepEqNatZeroR; eauto]
+      | solve [eapply neuDeepEqNatSuccR; eauto] | solve [eapply neuDeepEqListL; eauto]
+      | solve [eapply neuDeepEqListNilR; eauto] | solve [eapply neuDeepEqListConsR; eauto]
+      | solve [eapply neuDeepEqSigWL; eauto] | solve [eapply neuDeepEqSigWR; eauto]
+      | solve [eapply neuDeepEqTyR; eauto] | solve [eapply neuDeepCastR; eauto]
+      | solve [eapply neuDeepCastHead; eauto]
+      | solve [eapply neuDeepCastSigW; eauto using PeanoNat.Nat.eqb_refl]
+      | solve [eapply neuDeepCastList; eauto] | solve [eapply neuDeepCastId; eauto]
+      | solve [eapply neuDeepCastRefl; eauto] ].
   Qed.
 
 End AlgoConvNorm.
@@ -528,7 +639,7 @@ Section AlgoConvConv.
         eapply typing_subst2 ; tea.
         1: boundary.
         eapply typing_meta_conv.
-        1: econstructor ; boundary.
+        1: eapply obs_reflAt; boundary.
         cbn.
         now bsimpl.
       + eapply TypeRefl; refold; now boundary.
@@ -581,6 +692,138 @@ Section AlgoConvConv.
       1: econstructor; now eapply ihA.
       eapply TypeRefl, stability; [|exact HΓ].
       boundary.
+    (* Stage OB: stuck equalities and casts. *)
+    - intros * wA wA' ? [ihA hA] ? [iha ha] ? [ihb hb] [hm hn] Γ' HΓ.
+      pose proof hm as [? (?&[-> HA ? ?]&?)%termGen'].
+      assert (eA : [Γ' |-[de] A ≅ A]) by (eapply TypeRefl, stability; [|exact HΓ]; exact HA).
+      edestruct ihA as [? [? ? ->%conv_univ_r]]; tea.
+      eexists; split.
+      1: eapply neuEqCongAlg; tea; [eapply iha|eapply ihb]; tea.
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [iha ha] ? [ihb hb] [hm hn] Γ' HΓ.
+      assert (eN : [Γ' |-[de] tNat ≅ tNat]) by (eapply TypeRefl; econstructor; now eapply boundary_ctx_conv_l).
+      edestruct iha as [? [? ? ->%conv_nat_r]]; tea.
+      eexists; split.
+      1: eapply neuEqNatLAlg; tea; eapply ihb; tea.
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [ihb hb] [hm hn] Γ' HΓ.
+      edestruct ihb as [? [? ? ->%conv_nat_r]]; tea.
+      eexists; split.
+      1: now eapply neuEqNatZeroRAlg.
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [ihm hm0] ? [ihb hb] [hm hn] Γ' HΓ.
+      assert (eN : [Γ' |-[de] tNat ≅ tNat]) by (eapply TypeRefl; econstructor; now eapply boundary_ctx_conv_l).
+      edestruct ihb as [? [? ? ->%conv_nat_r]]; tea.
+      eexists; split.
+      1: eapply neuEqNatSuccRAlg; tea; eapply ihm; tea.
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [ihA hA] ? [iha ha] ? [ihb hb] [hm hn] Γ' HΓ.
+      pose proof hm as [? (?&[-> HL ? ?]&?)%termGen'].
+      assert (eL : [Γ' |-[de] tList A ≅ tList A]) by (eapply TypeRefl, stability; [|exact HΓ]; exact HL).
+      edestruct iha as [Tx [hT isT eT]]; tea.
+      pose proof eT as [A00 [-> ?]]%conv_list_r; tea.
+      eexists; split.
+      1: eapply neuEqListLAlg; [now eapply ihA|exact hT|eapply ihb; tea].
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [ihA hA] ? [ihb hb] [hm hn] Γ' HΓ.
+      edestruct ihb as [Tx [hT isT eT]]; tea.
+      pose proof eT as [A00 [-> ?]]%conv_list_r; tea.
+      eexists; split.
+      1: eapply neuEqListNilRAlg; [now eapply ihA|exact hT].
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [ihA hA] ? [ihh hh] ? [iht ht] ? [ihb hb] [hm hn] Γ' HΓ.
+      assert [Γ |-[de] A] by boundary.
+      assert (eA : [Γ' |-[de] A ≅ A]) by (eapply TypeRefl, stability; [|exact HΓ]; assumption).
+      assert (eL : [Γ' |-[de] tList A ≅ tList A]) by now eapply TypeListCong.
+      edestruct ihb as [Tx [hT isT eT]]; tea.
+      pose proof eT as [A00 [-> ?]]%conv_list_r; tea.
+      eexists; split.
+      1: eapply neuEqListConsRAlg; [now eapply ihA|eapply ihh; tea|eapply iht; tea|exact hT].
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [ihA hA] ? [ihB hB] ? [iha ha] ? [ihb hb] [hm hn] Γ' HΓ.
+      assert [Γ |-[de] A] by boundary.
+      assert [Γ,, A |-[de] B] by boundary.
+      assert (eA : [Γ' |-[de] A ≅ A]) by (eapply TypeRefl, stability; [|exact HΓ]; assumption).
+      assert (HΓA : [|-[de] Γ',, A ≅ Γ,, A]) by (eapply conv_ccons; tea).
+      assert [Γ |-[de] tSigW gr A B] by now econstructor.
+      assert (eS : [Γ' |-[de] tSigW gr A B ≅ tSigW gr A B])
+        by (eapply TypeRefl, stability; [|exact HΓ]; assumption).
+      edestruct iha as [Tx [hT isT eT]]; tea.
+      eexists; split.
+      1: eapply neuEqSigWLAlg; [now eapply ihA|now eapply ihB|exact hT|eapply ihb; tea].
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ? [ihA hA] ? [ihB hB] ? [iha1 ha1] ? [iha2 ha2] ? [ihb hb] [hm hn] Γ' HΓ.
+      assert [Γ |-[de] A] by boundary.
+      assert [Γ,, A |-[de] B] by boundary.
+      assert [Γ |-[de] a1 : A] by boundary.
+      assert [Γ |-[de] B[a1..]] by now eapply typing_subst1.
+      assert (eA : [Γ' |-[de] A ≅ A]) by (eapply TypeRefl, stability; [|exact HΓ]; assumption).
+      assert (eBa : [Γ' |-[de] B[a1..] ≅ B[a1..]])
+        by (eapply TypeRefl, stability; [|exact HΓ]; assumption).
+      assert (HΓA : [|-[de] Γ',, A ≅ Γ,, A]) by (eapply conv_ccons; tea).
+      edestruct ihb as [Tx [hT isT eT]]; tea.
+      eexists; split.
+      1: eapply neuEqSigWRAlg; [now eapply ihA|now eapply ihB|eapply iha1; tea|eapply iha2; tea|exact hT].
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ?? ? [ihA hA] ? [ihB hB] [hm hn] Γ' HΓ.
+      edestruct ihA as [? [? ? ->%conv_univ_r]]; tea.
+      eexists; split.
+      1: eapply neuEqTyLAlg; tea; now eapply ihB.
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ?? ? [ihA hA] ?? ? [ihB hB] [hm hn] Γ' HΓ.
+      edestruct ihB as [? [? ? ->%conv_univ_r]]; tea.
+      eexists; split.
+      1: eapply neuEqTyRAlg; tea; now eapply ihA.
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
+    - intros * ???? ? [ihA hA] ? [ihB hB] ? [iht ht] [hm hn] Γ' HΓ.
+      pose proof hm as [? (?&[-> ? HB ? ?]&?)%termGen'].
+      edestruct ihA as [? [? ? ->%conv_univ_r]]; tea.
+      edestruct iht as [Tx [hT isT eT]]; tea.
+      eexists; split.
+      1: eapply neuCastLAlg; tea; now eapply ihB.
+      eapply TypeRefl, stability; [|exact HΓ]; exact HB.
+    - intros * ?? ? [ihA hA] ?? ? [ihB hB] ? [iht ht] [hm hn] Γ' HΓ.
+      pose proof hm as [? (?&[-> HA HB ? ?]&?)%termGen'].
+      assert (eA : [Γ' |-[de] A ≅ A]) by (eapply TypeRefl, stability; [|exact HΓ]; exact HA).
+      edestruct ihB as [? [? ? ->%conv_univ_r]]; tea.
+      eexists; split.
+      1: eapply neuCastRAlg; tea; [now eapply ihA|eapply iht; tea].
+      eapply TypeRefl, stability; [|exact HΓ]; exact HB.
+    - intros * ?????? ? [ihA hA] ? [ihB hB] ? [iht ht] [hm hn] Γ' HΓ.
+      pose proof hm as [? (?&[-> HA HB ? ?]&?)%termGen'].
+      assert (eA : [Γ' |-[de] A ≅ A]) by (eapply TypeRefl, stability; [|exact HΓ]; exact HA).
+      eexists; split.
+      1: eapply neuCastHeadAlg; tea; [now eapply ihA|now eapply ihB|eapply iht; tea].
+      eapply TypeRefl, stability; [|exact HΓ]; exact HB.
+    - intros * ? [ihA hA] ? [ihC hC] ? [iht ht] [hm hn] Γ' HΓ.
+      pose proof hm as [? (?&[-> ? HB ? ?]&?)%termGen'].
+      edestruct iht as [Tx [hT isT eT]]; tea.
+      eexists; split.
+      1: eapply neuCastSigWAlg; [now eapply ihA|now eapply ihC|exact hT].
+      eapply TypeRefl, stability; [|exact HΓ]; exact HB.
+    - intros * ? [ihA hA] ? [ihC hC] ? [iht ht] [hm hn] Γ' HΓ.
+      pose proof hm as [? (?&[-> ? HB ? ?]&?)%termGen'].
+      edestruct iht as [Tx [hT isT eT]]; tea.
+      eexists; split.
+      1: eapply neuCastListAlg; [now eapply ihA|now eapply ihC|exact hT].
+      eapply TypeRefl, stability; [|exact HΓ]; exact HB.
+    - intros * ? [ihA hA] ? [ihC hC] ? [iht ht] [hm hn] Γ' HΓ.
+      pose proof hm as [? (?&[-> ? HB ? ?]&?)%termGen'].
+      edestruct iht as [Tx [hT isT eT]]; tea.
+      eexists; split.
+      1: eapply neuCastIdAlg; [now eapply ihA|now eapply ihC|exact hT].
+      eapply TypeRefl, stability; [|exact HΓ]; exact HB.
+    - intros * ? ? [ihAB hAB] ? [iht ht] [hm hn] Γ' HΓ.
+      pose proof hm as [? (?&[-> ? HB ? ?]&?)%termGen'].
+      edestruct iht as [Tx' [hT' eT']]; tea.
+      eexists; split.
+      1: eapply neuCastReflLAlg; [assumption|now eapply ihAB|exact hT'].
+      eapply TypeRefl, stability; [|exact HΓ]; exact HB.
+    - intros * ? ? [ihAB hAB] ? [iht ht] [hm hn] Γ' HΓ.
+      edestruct iht as [Tx' [hT' eT']]; tea.
+      eexists; split.
+      1: eapply neuCastReflRAlg; [assumption|now eapply ihAB|exact hT'].
+      exact eT'.
     - intros * ? IHm **.
       edestruct IHm as [[A'' []] ?]; tea.
       assert [Γ' |-[de] A' ≅ A''] as HconvA'.
@@ -708,7 +951,7 @@ Section AlgoConvConv.
     - intros * ? [ihP] [] * HΓ ? ->%conv_univ_l ; tea.
       eapply termPrfCongAlg.
       eapply ihP ; tea.
-      eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
+      eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
     - intros * ? [ihA hA] ? [ihB hB] [] * HΓ ? ->%conv_prop_l ; tea.
       assert [Γ |-[de] A] by boundary.
       assert [ |-[ de ] Γ',, A ≅ Γ,, A].
@@ -716,7 +959,7 @@ Section AlgoConvConv.
       eapply termPallCongAlg.
       + now eapply ihA.
       + eapply ihB; tea.
-        eapply TypeRefl, wfTypeProp; now eapply boundary_ctx_conv_l.
+        eapply TypeRefl; eapply wfTypeProp; now eapply boundary_ctx_conv_l.
     - intros * wt wu ft IHt fu IHu [] * HΓ ? [? [-> ?]]%conv_prf_l ; tea.
       assert (∑ T', whne t -> [Γ' |-[al] t ~ t ▹ T']) as [T' HT'].
       { eapply whnf_can_whne in wt as [hc|hn] ; [|edestruct (fst (IHt hn)) as [A0 [? _]] ; tea].

@@ -168,18 +168,18 @@ with dneu : context -> term -> term -> Type :=
   dnorm_tm Γ (tList A) t ->
   dneu_red Γ (tList A') b ->
   dneu Γ tProp (tEq (tList A) (tCons A0 h t) b)
-| neuDeepEqSigWL {Γ gr gr' A B A' B' a b} :
+| neuDeepEqSigWL {Γ gr A B Ta a b} :
   dnorm_ty Γ A ->
   dnorm_ty (Γ,, A) B ->
-  dneu_red Γ (tSigW gr' A' B') a ->
+  dneu_red Γ Ta a ->
   dnorm_tm Γ (tSigW gr A B) b ->
   dneu Γ tProp (tEq (tSigW gr A B) a b)
-| neuDeepEqSigWR {Γ gr gr' g0 A B A' B' A0 B0 a1 a2 b} :
+| neuDeepEqSigWR {Γ gr g0 A B Ta A0 B0 a1 a2 b} :
   dnorm_ty Γ A ->
   dnorm_ty (Γ,, A) B ->
   dnorm_tm Γ A a1 ->
   dnorm_tm Γ B[a1..] a2 ->
-  dneu_red Γ (tSigW gr' A' B') b ->
+  dneu_red Γ Ta b ->
   dneu Γ tProp (tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b)
 (** Stage OB: stuck equalities of types. *)
 | neuDeepEqTyL {Γ A B} :
@@ -192,12 +192,13 @@ with dneu : context -> term -> term -> Type :=
   dneu_red Γ U B ->
   dneu Γ tProp (tEqTy A B)
 (** Stage OB: stuck casts.  The proof of the type equality is not normalised; the inferred type is
-    the target type. *)
-| neuDeepCastL {Γ A B e t} :
+    the target type.  The type at which the neutral argument is normal is any type ([Ta]): the
+    algorithm compares that argument at the type it infers for it. *)
+| neuDeepCastL {Γ A B Ta e t} :
   whne (tCast A B e t) ->
   dneu_red Γ U A ->
   dnorm_ty Γ B ->
-  dneu_red Γ A t ->
+  dneu_red Γ Ta t ->
   dneu Γ B (tCast A B e t)
 | neuDeepCastR {Γ A B e t} :
   isHeadType A ->
@@ -213,22 +214,29 @@ with dneu : context -> term -> term -> Type :=
   dnorm_ty Γ B ->
   dnorm_tm Γ A t ->
   dneu Γ B (tCast A B e t)
-| neuDeepCastSigW {Γ gr gr' g A B C D e t} :
+| neuDeepCastSigW {Γ gr gr' A B C D Ta e t} :
   Nat.eqb gr gr' = true ->
   dnorm_ty Γ (tSigW gr A B) ->
   dnorm_ty Γ (tSigW gr' C D) ->
-  dneu_red Γ (tSigW g A B) t ->
+  dneu_red Γ Ta t ->
   dneu Γ (tSigW gr' C D) (tCast (tSigW gr A B) (tSigW gr' C D) e t)
-| neuDeepCastList {Γ A A' C e t} :
+| neuDeepCastList {Γ A C Ta e t} :
   dnorm_ty Γ (tList A) ->
   dnorm_ty Γ (tList C) ->
-  dneu_red Γ (tList A') t ->
+  dneu_red Γ Ta t ->
   dneu Γ (tList C) (tCast (tList A) (tList C) e t)
-| neuDeepCastId {Γ A x y A' x' y' C u v e t} :
+| neuDeepCastId {Γ A x y C u v Ta e t} :
   dnorm_ty Γ (tId A x y) ->
   dnorm_ty Γ (tId C u v) ->
-  dneu_red Γ (tId A' x' y') t ->
+  dneu_red Γ Ta t ->
   dneu Γ (tId C u v) (tCast (tId A x y) (tId C u v) e t)
+(** Cast-Refl: a stuck cast between convertible types is compared through its argument.  The source
+    type is normalised (the algorithm compares it with the target type), the target type is not. *)
+| neuDeepCastRefl {Γ A B Ta e t} :
+  whne (tCast A B e t) ->
+  dnorm_ty Γ A ->
+  dneu Γ Ta t ->
+  dneu Γ B (tCast A B e t)
 
 with dneu_red : context -> term -> term -> Type :=
 | neuDeepRed {Γ n A A'} :
@@ -440,6 +448,10 @@ Proof.
       now rewrite head_eqb_ren.
     + now eapply IHA.
     + now eapply IHB.
+    + now eapply IHt.
+  - intros * hne ? IHA ? IHt Δ ρ; cbn; eapply neuDeepCastRefl.
+    + exact (wk_whne ρ _ hne).
+    + now eapply IHA.
     + now eapply IHt.
   - econstructor ; eauto using credalg_wk.
     now apply whnf_ren.
