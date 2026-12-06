@@ -9,58 +9,6 @@ Import DeclarativeTypingData.
 Lemma shift_up_ren {Γ Δ t} (ρ : Δ ≤ Γ) : t⟨ρ⟩⟨↑⟩ = t⟨↑ >> up_ren ρ⟩.
 Proof. now asimpl. Qed.
 
-(** Stage OB: weakening of the reducts of observational equality, from their renaming lemmas. *)
-Section ObsWk.
-  Context {Γ Δ : context} (ρ : Δ ≤ Γ).
-
-  Lemma wk_eq A a b : tEq A⟨ρ⟩ a⟨ρ⟩ b⟨ρ⟩ = (tEq A a b)⟨ρ⟩.
-  Proof. reflexivity. Qed.
-  Lemma wk_prf P : tPrf P⟨ρ⟩ = (tPrf P)⟨ρ⟩.
-  Proof. reflexivity. Qed.
-  Lemma wk_eqTransp A a P b e d :
-    tEqTransp A⟨ρ⟩ a⟨ρ⟩ P⟨wk_up A ρ⟩ b⟨ρ⟩ e⟨ρ⟩ d⟨ρ⟩ = (tEqTransp A a P b e d)⟨ρ⟩.
-  Proof. reflexivity. Qed.
-  Lemma wk_pTrue : pTrue⟨ρ⟩ = pTrue.
-  Proof. reflexivity. Qed.
-  Lemma wk_pFalse : pFalse⟨ρ⟩ = pFalse.
-  Proof. reflexivity. Qed.
-  Lemma wk_pAnd P Q : (pAnd P Q)⟨ρ⟩ = pAnd P⟨ρ⟩ Q⟨ρ⟩.
-  Proof. exact (pAnd_ren P Q (wk_to_ren ρ.(wk))). Qed.
-  Lemma wk_pIff P Q : (pIff P Q)⟨ρ⟩ = pIff P⟨ρ⟩ Q⟨ρ⟩.
-  Proof. exact (pIff_ren P Q (wk_to_ren ρ.(wk))). Qed.
-  Lemma wk_reflAt A x : (reflAt A x)⟨ρ⟩ = reflAt A⟨ρ⟩ x⟨ρ⟩.
-  Proof. reflexivity. Qed.
-  Lemma wk_eqTyRed A B : (eqTyRed A B)⟨ρ⟩ = eqTyRed A⟨ρ⟩ B⟨ρ⟩.
-  Proof. exact (eqTyRed_ren (wk_to_ren ρ.(wk)) A B). Qed.
-  Lemma wk_eqPi gr A B f g : (eqPi gr A B f g)⟨ρ⟩ = eqPi gr A⟨ρ⟩ B⟨wk_up A ρ⟩ f⟨ρ⟩ g⟨ρ⟩.
-  Proof. exact (eqPi_ren (wk_to_ren ρ.(wk)) gr A B f g). Qed.
-  Lemma wk_eqSigLike A B a b a' b' :
-    (eqSigLike A B a b a' b')⟨ρ⟩ = eqSigLike A⟨ρ⟩ B⟨wk_up A ρ⟩ a⟨ρ⟩ b⟨ρ⟩ a'⟨ρ⟩ b'⟨ρ⟩.
-  Proof. exact (eqSigLike_ren (wk_to_ren ρ.(wk)) A B a b a' b'). Qed.
-  Lemma wk_castPi gr A B A' B' e f :
-    (castPi gr A B A' B' e f)⟨ρ⟩ = castPi gr A⟨ρ⟩ B⟨wk_up A ρ⟩ A'⟨ρ⟩ B'⟨wk_up A' ρ⟩ e⟨ρ⟩ f⟨ρ⟩.
-  Proof. exact (castPi_ren (wk_to_ren ρ.(wk)) gr A B A' B' e f). Qed.
-  Lemma wk_castSig gr A B A' B' e t :
-    (castSig gr A B A' B' e t)⟨ρ⟩ = castSig gr A⟨ρ⟩ B⟨wk_up A ρ⟩ A'⟨ρ⟩ B'⟨wk_up A' ρ⟩ e⟨ρ⟩ t⟨ρ⟩.
-  Proof. exact (castSig_ren (wk_to_ren ρ.(wk)) gr A B A' B' e t). Qed.
-  Lemma wk_castSigW gr A B A' B' e a b :
-    (castSigW gr A B A' B' e a b)⟨ρ⟩ =
-    castSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩ A'⟨ρ⟩ B'⟨wk_up A' ρ⟩ e⟨ρ⟩ a⟨ρ⟩ b⟨ρ⟩.
-  Proof. exact (castSigW_ren (wk_to_ren ρ.(wk)) gr A B A' B' e a b). Qed.
-  Lemma wk_castIdProof A x y A' x' y' e p :
-    (castIdProof A x y A' x' y' e p)⟨ρ⟩ =
-    castIdProof A⟨ρ⟩ x⟨ρ⟩ y⟨ρ⟩ A'⟨ρ⟩ x'⟨ρ⟩ y'⟨ρ⟩ e⟨ρ⟩ p⟨ρ⟩.
-  Proof. exact (castIdProof_ren (wk_to_ren ρ.(wk)) A x y A' x' y' e p). Qed.
-  Lemma wk_idElimFord A x P hr y A' x' y' p :
-    (idElimFord A x P hr y A' x' y' p)⟨ρ⟩ =
-    idElimFord A⟨ρ⟩ x⟨ρ⟩ P⟨wk_up (tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)) (wk_up A ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩
-      A'⟨ρ⟩ x'⟨ρ⟩ y'⟨ρ⟩ p⟨ρ⟩.
-  Proof. exact (idElimFord_ren (wk_to_ren ρ.(wk)) A x P hr y A' x' y' p). Qed.
-  Lemma wk_isHeadType A : isHeadType A -> isHeadType A⟨ρ⟩.
-  Proof. exact (isHeadType_ren_fwd (wk_to_ren ρ.(wk)) A). Qed.
-  Lemma wk_whne A : whne A -> whne A⟨ρ⟩.
-  Proof. exact (whne_ren_fwd (wk_to_ren ρ.(wk)) A). Qed.
-End ObsWk.
 
 Section TypingWk.
 

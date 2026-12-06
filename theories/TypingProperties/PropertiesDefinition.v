@@ -136,7 +136,8 @@ Section Properties.
 
   Definition id_hd_view (Γ : context) (A x x' : term) {t t' : term} (nft : isId t) (nft' : isId t') : Type :=
     match nft, nft' with
-      | @ReflId A a, @ReflId A' a' => [Γ |- A ≅ A'] × [Γ |- a ≅ a' : A]
+      (** Stage OB: the proofs carried by Forded reflexivities are irrelevant. *)
+      | @ReflId A a b _, @ReflId A' a' b' _ => [× [Γ |- A ≅ A'], [Γ |- a ≅ a' : A] & [Γ |- b ≅ b' : A]]
       | NeId _, NeId _ => [Γ |- t ≅ t' : tId A x x']
       | _, _ => False
     end.
@@ -288,7 +289,7 @@ Section Properties.
 
   (** Injectivity of neutral destructors *)
 
-  Definition ne_view (Γ : context) (T : term) {n n' : term} (ne : whne n) (ne' : whne n') : Type :=
+  Definition ne_view_base (Γ : context) (T : term) {n n' : term} (ne : whne n) (ne' : whne n') : Type :=
   match ne, ne' with
     | @whne_tRel v, @whne_tRel v' => ∑ T', [× v' = v, in_ctx Γ v T' & [Γ |- T' ≅ T] ]
     | @whne_tApp gr t u _, @whne_tApp gr' t' u' _ => ∑ A B, [× gr' = gr, [Γ |- t ≅ t' : tProd gr A B], [Γ |- u ≅ u' : A] & [Γ |- B[u..] ≅ T]]
@@ -311,7 +312,7 @@ Section Properties.
       [× [Γ |- A ≅ A'],
         [Γ |- x ≅ x' : A],
         [Γ ,, A ,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0) |- P ≅ P'],
-        [Γ |- hr ≅ hr' : P[tRefl A x .: x..]],
+        [Γ |- hr ≅ hr' : P[(reflAt A x) .: x..]],
         [Γ |- y ≅ y' : A],
         [Γ |- e ≅ e' : tId A x y] &
         [Γ |- P[e .: y..] ≅ T]]
@@ -334,8 +335,57 @@ Section Properties.
         [Γ |- e : tPrf pFalse],
         [Γ |- e' : tPrf pFalse] &
         [Γ |- A ≅ T]]
+    (** Stage OB: stuck equalities, as in the strong declarative neutral comparison. *)
+    | @whne_tEq A a b _, @whne_tEq A' a' b' _ =>
+      [× [Γ |- A ≅ A' : U], [Γ |- a ≅ a' : A], [Γ |- b ≅ b' : A] & [Γ |- tProp ≅ T]]
+    | @whne_tEqNatL a b _, @whne_tEqNatL a' b' _ =>
+      [× [Γ |- a ≅ a' : tNat], [Γ |- b ≅ b' : tNat] & [Γ |- tProp ≅ T]]
+    | @whne_tEqNatZeroR b _, @whne_tEqNatZeroR b' _ =>
+      [Γ |- b ≅ b' : tNat] × [Γ |- tProp ≅ T]
+    | @whne_tEqNatSuccR m b _, @whne_tEqNatSuccR m' b' _ =>
+      [× [Γ |- m ≅ m' : tNat], [Γ |- b ≅ b' : tNat] & [Γ |- tProp ≅ T]]
+    | @whne_tEqListL A a b _, @whne_tEqListL A' a' b' _ =>
+      [× [Γ |- tList A ≅ tList A'], [Γ |- a ≅ a' : tList A], [Γ |- b ≅ b' : tList A]
+        & [Γ |- tProp ≅ T]]
+    | @whne_tEqListNilR A A0 b _, @whne_tEqListNilR A' A0' b' _ =>
+      [× [Γ |- tList A ≅ tList A'], [Γ |- tNil A0 ≅ tNil A0' : tList A], [Γ |- b ≅ b' : tList A]
+        & [Γ |- tProp ≅ T]]
+    | @whne_tEqListConsR A A0 h t b _, @whne_tEqListConsR A' A0' h' t' b' _ =>
+      [× [Γ |- tList A ≅ tList A'], [Γ |- tCons A0 h t ≅ tCons A0' h' t' : tList A],
+        [Γ |- b ≅ b' : tList A] & [Γ |- tProp ≅ T]]
+    | @whne_tEqSigWL gr A B a b _, @whne_tEqSigWL gr' A' B' a' b' _ =>
+      [× gr' = gr, [Γ |- tSigW gr A B ≅ tSigW gr A' B'], [Γ |- a ≅ a' : tSigW gr A B],
+        [Γ |- b ≅ b' : tSigW gr A B] & [Γ |- tProp ≅ T]]
+    | @whne_tEqSigWR gr A B g0 A0 B0 a1 a2 b _, @whne_tEqSigWR gr' A' B' g0' A0' B0' a1' a2' b' _ =>
+      [× gr' = gr, [Γ |- tSigW gr A B ≅ tSigW gr A' B'],
+        [Γ |- tPairW g0 A0 B0 a1 a2 ≅ tPairW g0' A0' B0' a1' a2' : tSigW gr A B],
+        [Γ |- b ≅ b' : tSigW gr A B] & [Γ |- tProp ≅ T]]
+    | @whne_tEqTyL A B _, @whne_tEqTyL A' B' _ =>
+      [× [Γ |- A ≅ A' : U], [Γ |- B ≅ B'] & [Γ |- tProp ≅ T]]
+    | @whne_tEqTyR A B _ _, @whne_tEqTyR A' B' _ _ =>
+      [× [Γ |- A ≅ A'], [Γ |- B ≅ B' : U] & [Γ |- tProp ≅ T]]
     | _, _ => False
   end.
+
+  (** Stage OB: a stuck cast is compared with any neutral up to Cast-Refl (CICobs, section 5):
+    either both sides are casts with convertible components, or a cast on either side is between
+    convertible types and its argument is convertible to the other side. *)
+  Definition cast_cong_view (Γ : context) (T A B e t A' B' e' t' : term) : Type :=
+    [× [Γ |- A ≅ A'], [Γ |- B ≅ B'], [Γ |- e : tPrf (tEqTy A B)], [Γ |- e' : tPrf (tEqTy A' B')],
+      [Γ |- t ≅ t' : A] & [Γ |- B ≅ T]].
+
+  Definition cast_refl_view (Γ : context) (T A B e t u : term) : Type :=
+    [× [Γ |- A ≅ B], [Γ |- e : tPrf (tEqTy A B)], [Γ |- t ≅ u : A] & [Γ |- B ≅ T]].
+
+  Definition ne_view (Γ : context) (T : term) {n n' : term} (ne : whne n) (ne' : whne n') : Type :=
+    match n, n' with
+    | tCast A B e t, tCast A' B' e' t' =>
+      cast_cong_view Γ T A B e t A' B' e' t' + cast_refl_view Γ T A B e t n' +
+        cast_refl_view Γ T A' B' e' t' n
+    | tCast A B e t, _ => cast_refl_view Γ T A B e t n'
+    | _, tCast A' B' e' t' => cast_refl_view Γ T A' B' e' t' n
+    | _, _ => ne_view_base Γ T ne ne'
+    end.
 
   Class NeutralInj :=
   {

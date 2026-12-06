@@ -50,8 +50,9 @@ with dnf_tm : context -> term -> term -> Type :=
   dnorm_tm Γ A x ->
   dnorm_tm Γ A y ->
   dnf_tm Γ U (tId A x y)
-| termDeepRefl {Γ A A' x x' y} :
-  dnf_tm Γ (tId A' x' y) (tRefl A x)
+(** Stage OB: the annotations of a Forded [tRefl] are not normalised, nor is its proof. *)
+| termDeepRefl {Γ A A' x x' y y' p} :
+  dnf_tm Γ (tId A' x' y') (tRefl A x y p)
 | termDeepSigW {Γ gr A B} :
     dnorm_tm Γ U A ->
     dnorm_tm (Γ,,A) U B ->
@@ -118,7 +119,7 @@ with dneu : context -> term -> term -> Type :=
 | neuDeepIdElim {Γ A A' x x' P hr y y' n} :
   dneu_red Γ (tId A' x' y') n ->
   dnorm_ty (Γ ,, A ,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)) P ->
-  dnorm_tm Γ P[tRefl A x .: x..] hr ->
+  dnorm_tm Γ P[(reflAt A x) .: x..] hr ->
   dneu Γ P[n .: y..] (tIdElim A x P hr y n)
 | neuDeepProdRec {Γ r gr A B C n u} :
   dneu_red Γ (tSigW gr A B) n ->
@@ -134,6 +135,100 @@ with dneu : context -> term -> term -> Type :=
 | neuDeepPAbsurd {Γ A e} :
   dnorm_ty Γ A ->
   dneu Γ A (tPAbsurd A e)
+(** Stage OB: stuck equalities, one form per kind of neutral (see [whne_tEq] and following). Like
+    the other annotations, those of canonical forms inside them are not normalised. *)
+| neuDeepEq {Γ A a b} :
+  dneu_red Γ U A ->
+  dnorm_tm Γ A a ->
+  dnorm_tm Γ A b ->
+  dneu Γ tProp (tEq A a b)
+| neuDeepEqNatL {Γ a b} :
+  dneu_red Γ tNat a ->
+  dnorm_tm Γ tNat b ->
+  dneu Γ tProp (tEq tNat a b)
+| neuDeepEqNatZeroR {Γ b} :
+  dneu_red Γ tNat b ->
+  dneu Γ tProp (tEq tNat tZero b)
+| neuDeepEqNatSuccR {Γ m b} :
+  dnorm_tm Γ tNat m ->
+  dneu_red Γ tNat b ->
+  dneu Γ tProp (tEq tNat (tSucc m) b)
+| neuDeepEqListL {Γ A A' a b} :
+  dnorm_ty Γ A ->
+  dneu_red Γ (tList A') a ->
+  dnorm_tm Γ (tList A) b ->
+  dneu Γ tProp (tEq (tList A) a b)
+| neuDeepEqListNilR {Γ A A' A0 b} :
+  dnorm_ty Γ A ->
+  dneu_red Γ (tList A') b ->
+  dneu Γ tProp (tEq (tList A) (tNil A0) b)
+| neuDeepEqListConsR {Γ A A' A0 h t b} :
+  dnorm_ty Γ A ->
+  dnorm_tm Γ A h ->
+  dnorm_tm Γ (tList A) t ->
+  dneu_red Γ (tList A') b ->
+  dneu Γ tProp (tEq (tList A) (tCons A0 h t) b)
+| neuDeepEqSigWL {Γ gr gr' A B A' B' a b} :
+  dnorm_ty Γ A ->
+  dnorm_ty (Γ,, A) B ->
+  dneu_red Γ (tSigW gr' A' B') a ->
+  dnorm_tm Γ (tSigW gr A B) b ->
+  dneu Γ tProp (tEq (tSigW gr A B) a b)
+| neuDeepEqSigWR {Γ gr gr' g0 A B A' B' A0 B0 a1 a2 b} :
+  dnorm_ty Γ A ->
+  dnorm_ty (Γ,, A) B ->
+  dnorm_tm Γ A a1 ->
+  dnorm_tm Γ B[a1..] a2 ->
+  dneu_red Γ (tSigW gr' A' B') b ->
+  dneu Γ tProp (tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b)
+(** Stage OB: stuck equalities of types. *)
+| neuDeepEqTyL {Γ A B} :
+  dneu_red Γ U A ->
+  dnorm_ty Γ B ->
+  dneu Γ tProp (tEqTy A B)
+| neuDeepEqTyR {Γ A B} :
+  isHeadType A ->
+  dnorm_ty Γ A ->
+  dneu_red Γ U B ->
+  dneu Γ tProp (tEqTy A B)
+(** Stage OB: stuck casts.  The proof of the type equality is not normalised; the inferred type is
+    the target type. *)
+| neuDeepCastL {Γ A B e t} :
+  whne (tCast A B e t) ->
+  dneu_red Γ U A ->
+  dnorm_ty Γ B ->
+  dneu_red Γ A t ->
+  dneu Γ B (tCast A B e t)
+| neuDeepCastR {Γ A B e t} :
+  isHeadType A ->
+  dnorm_ty Γ A ->
+  dneu_red Γ U B ->
+  dnorm_tm Γ A t ->
+  dneu Γ B (tCast A B e t)
+| neuDeepCastHead {Γ A B e t} :
+  isHeadType A ->
+  isHeadType B ->
+  head_eqb A B = false ->
+  dnorm_ty Γ A ->
+  dnorm_ty Γ B ->
+  dnorm_tm Γ A t ->
+  dneu Γ B (tCast A B e t)
+| neuDeepCastSigW {Γ gr gr' g A B C D e t} :
+  Nat.eqb gr gr' = true ->
+  dnorm_ty Γ (tSigW gr A B) ->
+  dnorm_ty Γ (tSigW gr' C D) ->
+  dneu_red Γ (tSigW g A B) t ->
+  dneu Γ (tSigW gr' C D) (tCast (tSigW gr A B) (tSigW gr' C D) e t)
+| neuDeepCastList {Γ A A' C e t} :
+  dnorm_ty Γ (tList A) ->
+  dnorm_ty Γ (tList C) ->
+  dneu_red Γ (tList A') t ->
+  dneu Γ (tList C) (tCast (tList A) (tList C) e t)
+| neuDeepCastId {Γ A x y A' x' y' C u v e t} :
+  dnorm_ty Γ (tId A x y) ->
+  dnorm_ty Γ (tId C u v) ->
+  dneu_red Γ (tId A' x' y') t ->
+  dneu Γ (tId C u v) (tCast (tId A x y) (tId C u v) e t)
 
 with dneu_red : context -> term -> term -> Type :=
 | neuDeepRed {Γ n A A'} :
@@ -301,7 +396,7 @@ Proof.
     erewrite <- !wk_idElim, subst_ren_wk_up2.
     econstructor ; eauto.
     + now erewrite !wk_up_wk1.
-    + now rewrite wk_refl, <- subst_ren_wk_up2.
+    + now rewrite <- wk_reflAt, <- subst_ren_wk_up2.
   - intros * ? IHn ? IHC ? IHu **.
     erewrite subst_ren_wk_up.
     eapply (neuDeepProdRec (A := A⟨ρ⟩) (B := B⟨wk_up A ρ⟩)).
@@ -315,6 +410,37 @@ Proof.
     + now eapply (IHP _ (wk_up (tList A) ρ)).
     + replace (P⟨upRen_term_term ρ⟩[(tNil A⟨ρ⟩)..]) with (P[(tNil A)..]⟨ρ⟩) by (now bsimpl). now eapply IHhn.
     + rewrite <- (wk_up_ren_on _ _ ρ (tList A) P), <- wk_elimConsHypTy. now eapply IHhc.
+  (* Stage OB *)
+  - intros * ? IHA ? IHB ? IHa1 ? IHa2 ? IHb Δ ρ; cbn.
+    eapply neuDeepEqSigWR.
+    + now eapply IHA.
+    + now eapply (IHB _ (wk_up A ρ)).
+    + now eapply IHa1.
+    + refine (eq_rect _ (fun T => dnorm_tm Δ T a2⟨ρ⟩) (IHa2 Δ ρ) _ _).
+      now bsimpl.
+    + now eapply IHb.
+  - intros * hA ? IHA ? IHB Δ ρ; cbn; eapply neuDeepEqTyR.
+    + exact (wk_isHeadType ρ _ hA).
+    + now eapply IHA.
+    + now eapply IHB.
+  - intros * hne ? IHA ? IHB ? IHt Δ ρ; cbn; eapply neuDeepCastL.
+    + exact (wk_whne ρ _ hne).
+    + now eapply IHA.
+    + now eapply IHB.
+    + now eapply IHt.
+  - intros * hA ? IHA ? IHB ? IHt Δ ρ; cbn; eapply neuDeepCastR.
+    + exact (wk_isHeadType ρ _ hA).
+    + now eapply IHA.
+    + now eapply IHB.
+    + now eapply IHt.
+  - intros * hA hB hAB ? IHA ? IHB ? IHt Δ ρ; cbn; eapply neuDeepCastHead.
+    + exact (wk_isHeadType ρ _ hA).
+    + exact (wk_isHeadType ρ _ hB).
+    + change (head_eqb A⟨wk_to_ren ρ.(wk)⟩ B⟨wk_to_ren ρ.(wk)⟩ = false).
+      now rewrite head_eqb_ren.
+    + now eapply IHA.
+    + now eapply IHB.
+    + now eapply IHt.
   - econstructor ; eauto using credalg_wk.
     now apply whnf_ren.
     Unshelve.
