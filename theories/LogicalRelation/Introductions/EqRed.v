@@ -230,4 +230,150 @@ Proof. intros f f' k k' Rf Rk; exact (eqPiRedTm Rf Rk). Qed.
 
 End EqPi.
 
+(** ** Σ-like equalities: a conjunction whose second component casts along the first *)
+Lemma subst_up_shift (G x : term) : G⟨upRen_term_term ↑⟩[x⟨↑⟩..] = G[x..]⟨↑⟩.
+Proof. rsimpl. Qed.
+
+Lemma subst_wk1 {Γ X} (G x : term) : G[x⟨@wk1 Γ X⟩ .: @wk1 Γ X >> tRel] = G[x..]⟨↑⟩.
+Proof. bsimpl; reflexivity. Qed.
+
+Section EqSigLike.
+Context {Γ l F F' G G'} (PA : PolyRed Γ l F F' G G')
+  (hF : [Γ |- F]) (hG : [Γ,, F |- G]) (hF' : [Γ |- F']) (hG' : [Γ,, F' |- G'])
+  (ihdom : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]), eqRedStmt (PolyRed.shpRed PA ρ h))
+  (ihcod : forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ])
+    (ha : [PolyRed.shpRed PA ρ h | Δ ||- a ≅ b : _]), eqRedStmt (PolyRed.posRed PA ρ h ha))
+  {a1 a1' a2 a2' b1 b1' b2 b2' : term}
+  (Ra1 : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]), [PolyRed.shpRed PA ρ h | Δ ||- a1⟨ρ⟩ ≅ a1'⟨ρ⟩ : _])
+  (Ra2 : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]),
+    [PolyRed.posRed PA ρ h (Ra1 Δ ρ h) | Δ ||- a2⟨ρ⟩ ≅ a2'⟨ρ⟩ : _])
+  (Rb1 : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]), [PolyRed.shpRed PA ρ h | Δ ||- b1⟨ρ⟩ ≅ b1'⟨ρ⟩ : _])
+  (Rb2 : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]),
+    [PolyRed.posRed PA ρ h (Rb1 Δ ρ h) | Δ ||- b2⟨ρ⟩ ≅ b2'⟨ρ⟩ : _]).
+
+Let hΓ : [|- Γ] := wfc_wft hF.
+
+Lemma sigLike_fst : [Γ ||-Prop tEq F a1 b1 ≅ tEq F' a1' b1' :Prop].
+Proof.
+  pose proof (ihdom Γ wk_id hΓ _ _ _ _ (Ra1 Γ wk_id hΓ) (Rb1 Γ wk_id hΓ)) as h.
+  now rewrite !wk_id_ren_on in h.
+Qed.
+
+Definition sigLikeBody (F G a1 a2 b1 b2 : term) : term :=
+  tEq G[b1..]⟨↑⟩
+    (tCast G[a1..]⟨↑⟩ G[b1..]⟨↑⟩ (eqTyAp F⟨↑⟩ a1⟨↑⟩ b1⟨↑⟩ G⟨upRen_term_term ↑⟩ (tRel 0)) a2⟨↑⟩)
+    b2⟨↑⟩.
+
+Lemma sigLike_body X : [Γ |- X] -> [Γ |- X ≅ tPrf (tEq F a1 b1)] ->
+  [Γ,, X ||-Prop sigLikeBody F G a1 a2 b1 b2 ≅ sigLikeBody F' G' a1' a2' b1' b2' :Prop].
+Proof.
+  intros hX cX.
+  assert (hΓX : [|- Γ,, X]) by (apply wfc_cons; tea).
+  destruct (escapeProp sigLike_fst) as (hP & hP' & cP).
+  pose (RA1 := PolyRed.posRed PA (wk1 X) hΓX (Ra1 _ (wk1 X) hΓX)).
+  pose (RB1 := PolyRed.posRed PA (wk1 X) hΓX (Rb1 _ (wk1 X) hΓX)).
+  pose proof (escapeTm _ (Ra1 _ (wk1 X) hΓX)) as (ha1 & ha1' & _).
+  pose proof (escapeTm _ (Rb1 _ (wk1 X) hΓX)) as (hb1 & hb1' & _).
+  pose proof (escapeEq (PolyRed.shpRed PA (wk1 X) hΓX)) as cF1.
+  pose proof (escape RA1) as hGa; pose proof (escape (urefl RA1)) as hGa'.
+  pose proof (escape RB1) as hGb; pose proof (escape (urefl RB1)) as hGb'.
+  rewrite !wk1_ren_on in ha1, ha1', hb1, hb1', cF1.
+  rewrite !subst_wk1 in hGa, hGa', hGb, hGb'.
+  assert (ha1'' : [Γ,, X |- a1'⟨↑⟩ : F'⟨↑⟩]) by (eapply ty_conv; tea).
+  assert (hb1'' : [Γ,, X |- b1'⟨↑⟩ : F'⟨↑⟩]) by (eapply ty_conv; tea).
+  assert (hv : [Γ,, X |- tRel 0 : tPrf (tEq F⟨↑⟩ a1⟨↑⟩ b1⟨↑⟩)]).
+  { eapply ty_conv; [exact (ty_var0 hX)|exact (convty_wk1 hX cX)]. }
+  assert (hv' : [Γ,, X |- tRel 0 : tPrf (tEq F'⟨↑⟩ a1'⟨↑⟩ b1'⟨↑⟩)]).
+  { eapply ty_conv; [exact hv|].
+    exact (convty_wk1 (A := tPrf (tEq F a1 b1)) (B := tPrf (tEq F' a1' b1')) hX
+      (convty_term (convtm_prf cP))). }
+  pose proof (gobs_eqTyAp (wft_wk1 hX hF) (gobs_wft_up1 hX hF hG)
+    (B := G⟨upRen_term_term ↑⟩) (a := a1⟨↑⟩) ltac:(now rewrite subst_up_shift) ha1 hb1 hv) as he.
+  pose proof (gobs_eqTyAp (wft_wk1 hX hF') (gobs_wft_up1 hX hF' hG')
+    (B := G'⟨upRen_term_term ↑⟩) (a := a1'⟨↑⟩) ltac:(now rewrite subst_up_shift) ha1'' hb1'' hv') as he'.
+  rewrite !subst_up_shift in he, he'.
+  rewrite <- !(subst_wk1 (Γ := Γ) (X := X)) in he, he'.
+  pose proof (castRed RA1 RB1 _ _ _ _ he he' (Ra2 _ (wk1 X) hΓX)) as Rc.
+  pose proof (ihcod _ _ _ (wk1 X) hΓX (Rb1 _ (wk1 X) hΓX) _ _ _ _ Rc (Rb2 _ (wk1 X) hΓX)) as hE.
+  unfold sigLikeBody.
+  rewrite !subst_wk1, !wk1_ren_on in hE.
+  exact hE.
+Qed.
+
+Lemma sigLikeRed :
+  [Γ ||-Prop eqSigLike F G a1 a2 b1 b2 ≅ eqSigLike F' G' a1' a2' b1' b2' :Prop].
+Proof.
+  destruct (escapeProp sigLike_fst) as (hP & hP' & cP).
+  pose proof (convty_term (convtm_prf cP)) as cPP.
+  pose proof (gobs_wft_prf hP) as hPP; pose proof (gobs_wft_prf hP') as hPP'.
+  pose proof (sigLike_body (tPrf (tEq F a1 b1)) hPP ltac:(now eapply lrefl)) as bL.
+  pose proof (sigLike_body (tPrf (tEq F' a1' b1')) hPP' ltac:(now symmetry)) as bR.
+  destruct (escapeProp bL) as (hbL & _ & cb); destruct (escapeProp bR) as (_ & hbR & _).
+  unfold eqSigLike.
+  apply propRed_pAnd; tea.
+  - exact (ty_pall hPP hbL).
+  - exact (ty_pall hPP' hbR).
+  - exact (convtm_pall hPP cPP cb).
+Qed.
+
+End EqSigLike.
+
+(** ** Σ types *)
+Section EqSig.
+Context {Γ l A A'} (ΣA : [Γ ||-Σ<l> A ≅ A'])
+  (ihdom : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]), eqRedStmt (PolyRed.shpRed ΣA ρ h))
+  (ihcod : forall Δ a b (ρ : Δ ≤ Γ) (h : [|- Δ])
+    (ha : [PolyRed.shpRed ΣA ρ h | Δ ||- a ≅ b : _]), eqRedStmt (PolyRed.posRed ΣA ρ h ha)).
+
+Notation F := (ParamRedTy.domL ΣA).
+Notation G := (ParamRedTy.codL ΣA).
+Notation F' := (ParamRedTy.domR ΣA).
+Notation G' := (ParamRedTy.codR ΣA).
+Notation g := (ParamRedTy.grd ΣA).
+
+Lemma sigFstK {u u'} (Ru : [LRSig' ΣA | Γ ||- u ≅ u' : A]) Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) :
+  [PolyRed.shpRed ΣA ρ h | Δ ||- (tFst g u)⟨ρ⟩ ≅ (tFst g u')⟨ρ⟩ : _].
+Proof.
+  eapply redSubstTmEq; [exact (SigRedTmEq.eqFst Ru ρ h)| |].
+  - eapply redtm_fst; exact (redtm_wk ρ h (tmr_wf_red (SigRedTmEq.red (SigRedTmEq.redL Ru)))).
+  - eapply redtm_conv;
+      [eapply redtm_fst; exact (redtm_wk ρ h (tmr_wf_red (SigRedTmEq.red (SigRedTmEq.redR Ru))))|].
+    exact (escapeEq (PolyRed.shpRed ΣA ρ h)).
+Qed.
+
+Lemma sigSndK {u u'} (Ru : [LRSig' ΣA | Γ ||- u ≅ u' : A]) Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) :
+  [PolyRed.posRed ΣA ρ h (sigFstK Ru Δ ρ h) | Δ ||- (tSnd g u)⟨ρ⟩ ≅ (tSnd g u')⟨ρ⟩ : _].
+Proof.
+  pose proof (SigRedTmEq.eqSnd Ru ρ h) as hs.
+  pose proof (redtm_wk ρ h (tmr_wf_red (SigRedTmEq.red (SigRedTmEq.redL Ru)))) as rL.
+  pose proof (redtm_wk ρ h (tmr_wf_red (SigRedTmEq.red (SigRedTmEq.redR Ru)))) as rR.
+  assert (Rfn : [PolyRed.shpRed ΣA ρ h | Δ ||- (tFst g u)⟨ρ⟩ ≅ tFst g (SigRedTmEq.nf (SigRedTmEq.redL Ru))⟨ρ⟩ : _]).
+  { eapply redSubstLeftTmEq; [exact (lrefl (SigRedTmEq.eqFst Ru ρ h))|].
+    eapply redtm_fst; exact rL. }
+  pose proof (kripkeLRlrefl (hA := fun Δ ρ h => PolyRed.shpRed ΣA ρ h)
+    (fun Δ a b ρ h hab => PolyRed.posRed ΣA ρ h hab) ρ h (symmetry Rfn)) as RAB.
+  pose proof (irrLRConv RAB _ (PolyRed.posRed ΣA ρ h (sigFstK Ru Δ ρ h)) hs) as hs'.
+  eapply redSubstTmEq; [exact hs'| |].
+  - eapply redtm_meta_conv; [eapply redtm_snd; exact rL| |reflexivity].
+    cbn; symmetry; apply upRen_subst1.
+  - eapply redtm_meta_conv; [eapply redtm_snd, redtm_conv; [exact rR|]| |reflexivity].
+    + exact (convty_wk ρ h (ParamRedTy.eq ΣA)).
+    + cbn; symmetry; apply upRen_subst1.
+Qed.
+
+Lemma eqRedSig : eqRedStmt (LRSig' ΣA).
+Proof.
+  intros u u' v v' Ru Rv.
+  apply (eqRed_wh (LRSig' ΣA) Ru Rv); cbn.
+  intros rA rA' cA cA' cAA hu hv hu' hv' _ _.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redL ΣA)) as hF.
+  pose proof (ParamRedTyPack.codTy (ParamRedTy.redL ΣA)) as hG.
+  pose proof (ParamRedTyPack.domTy (ParamRedTy.redR ΣA)) as hF'.
+  pose proof (ParamRedTyPack.codTy (ParamRedTy.redR ΣA)) as hG'.
+  eapply propRed_red; [eapply redtm_eqSig; tea|eapply redtm_eqSig; tea|].
+  exact (sigLikeRed ΣA hF hG hF' hG' ihdom ihcod (sigFstK Ru) (sigSndK Ru) (sigFstK Rv) (sigSndK Rv)).
+Qed.
+
+End EqSig.
+
 End EqRed.
