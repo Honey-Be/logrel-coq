@@ -3,9 +3,11 @@
     J's propositions are impredicative: [tPall A B] quantifies over any type [A], so also
     over [tProp] and over families [A → Prop].  The connectives are the second-order
     encodings (Russell, Prawitz):
-    - [pFalse := ∀X:Prop. X] and [pImp P Q := ∀_:Prf P. Q] (both in [AutoSubst/Extra.v]),
-    - [pTrue := ∀X:Prop. X → X], [pNot P := P → ⊥],
-    - [pAnd P Q := ∀X:Prop. (P → Q → X) → X],
+    - [pFalse := ∀X:Prop. X], [pImp P Q := ∀_:Prf P. Q], [pTrue := ∀X:Prop. X → X] and
+      [pAnd P Q := ∀X:Prop. (P → Q → X) → X] (in [AutoSubst/Extra.v], where stage OB's
+      reductions use them; their renaming and substitution lemmas are in [Syntax/Weakening.v]
+      and [Syntax/UntypedReduction.v]),
+    - [pNot P := P → ⊥],
     - [pOr P Q := ∀X:Prop. (P → X) → (Q → X) → X],
     - [pEx A P := ∀X:Prop. (∀x:A. P → X) → X] ([P] lives in the context extended by [x : A]),
     - Leibniz equality [pEq A x y := ∀X:A→Prop. X x → X y], and transport along it,
@@ -18,10 +20,7 @@ From LogRel Require Import Utils Syntax.All.
 
 Definition pg : grade := 0.
 
-Definition pTrue : term := tPall tProp (pImp (tRel 0) (tRel 0)).
 Definition pNot (P : term) : term := pImp P pFalse.
-Definition pAnd (P Q : term) : term :=
-  tPall tProp (pImp (pImp P⟨↑⟩ (pImp Q⟨↑⟩ (tRel 0))) (tRel 0)).
 Definition pOr (P Q : term) : term :=
   tPall tProp (pImp (pImp P⟨↑⟩ (tRel 0)) (pImp (pImp Q⟨↑⟩ (tRel 0)) (tRel 0))).
 Definition pEx (A P : term) : term :=
@@ -40,35 +39,17 @@ Proof. now asimpl. Qed.
 Lemma upRen_ren1 t (ρ : nat -> nat) : t⟨↑⟩⟨upRen_term_term ρ⟩ = t⟨ρ⟩⟨↑⟩.
 Proof. now asimpl. Qed.
 
-Lemma pFalse_subst σ : pFalse[σ] = pFalse.
-Proof. reflexivity. Qed.
-
 Lemma pFalse_ren (ρ : nat -> nat) : pFalse⟨ρ⟩ = pFalse.
 Proof. reflexivity. Qed.
 
-Lemma pImp_subst P Q σ : (pImp P Q)[σ] = pImp P[σ] Q[σ].
-Proof. unfold pImp; cbn; now asimpl. Qed.
-
 Lemma pImp_ren P Q (ρ : nat -> nat) : (pImp P Q)⟨ρ⟩ = pImp P⟨ρ⟩ Q⟨ρ⟩.
 Proof. unfold pImp; cbn; now asimpl. Qed.
-
-Lemma pTrue_subst σ : pTrue[σ] = pTrue.
-Proof. unfold pTrue, pImp; cbn; now asimpl. Qed.
-
-Lemma pTrue_ren (ρ : nat -> nat) : pTrue⟨ρ⟩ = pTrue.
-Proof. unfold pTrue, pImp; cbn; now asimpl. Qed.
 
 Lemma pNot_subst P σ : (pNot P)[σ] = pNot P[σ].
 Proof. unfold pNot, pImp, pFalse; cbn; now asimpl. Qed.
 
 Lemma pNot_ren P (ρ : nat -> nat) : (pNot P)⟨ρ⟩ = pNot P⟨ρ⟩.
 Proof. unfold pNot, pImp, pFalse; cbn; now asimpl. Qed.
-
-Lemma pAnd_subst P Q σ : (pAnd P Q)[σ] = pAnd P[σ] Q[σ].
-Proof. unfold pAnd, pImp; cbn; now asimpl. Qed.
-
-Lemma pAnd_ren P Q (ρ : nat -> nat) : (pAnd P Q)⟨ρ⟩ = pAnd P⟨ρ⟩ Q⟨ρ⟩.
-Proof. unfold pAnd, pImp; cbn; now asimpl. Qed.
 
 Lemma pOr_subst P Q σ : (pOr P Q)[σ] = pOr P[σ] Q[σ].
 Proof. unfold pOr, pImp; cbn; now asimpl. Qed.
