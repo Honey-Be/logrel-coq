@@ -79,6 +79,7 @@ theories/LogicalRelation/Introductions/Cast.v
 theories/LogicalRelation/Introductions/CastPi.v
 theories/LogicalRelation/Introductions/CastSig.v
 theories/LogicalRelation/Introductions/CastRed.v
+theories/LogicalRelation/Introductions/PropConn.v
 theories/LogicalRelation/Introductions/Id.v
 theories/LogicalRelation/Introductions/List.v
 
