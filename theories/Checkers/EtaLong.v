@@ -244,6 +244,208 @@ Proof.
   - eapply whred_det; eassumption.
 Qed.
 
+Corollary nf_ty_det {Γ A v w} : NfTy Γ A v -> NfTy Γ A w -> v = w.
+Proof. intros h1 h2; destruct nf_det as (H&_); exact (H _ _ _ h1 _ h2). Qed.
+
+Corollary nf_tyr_det {Γ A v w} : NfTyRed Γ A v -> NfTyRed Γ A w -> v = w.
+Proof. intros h1 h2; destruct nf_det as (_&H&_); exact (H _ _ _ h1 _ h2). Qed.
+
+Corollary nf_ne_det {Γ T T' m v w} : NfNe Γ T m v -> NfNe Γ T' m w -> T = T' × v = w.
+Proof. intros h1 h2; destruct nf_det as (_&_&H&_); exact (H _ _ _ _ h1 _ _ h2). Qed.
+
+Corollary nf_ner_det {Γ T T' m v w} : NfNeRed Γ T m v -> NfNeRed Γ T' m w -> T = T' × v = w.
+Proof. intros h1 h2; destruct nf_det as (_&_&_&H&_); exact (H _ _ _ _ h1 _ _ h2). Qed.
+
+Corollary nf_tm_det {Γ A t v w} : NfTm Γ A t v -> NfTm Γ A t w -> v = w.
+Proof. intros h1 h2; destruct nf_det as (_&_&_&_&H&_); exact (H _ _ _ _ h1 _ h2). Qed.
+
+Corollary nf_tmr_det {Γ A t v w} : NfTmRed Γ A t v -> NfTmRed Γ A t w -> v = w.
+Proof. intros h1 h2; destruct nf_det as (_&_&_&_&_&H); exact (H _ _ _ _ h1 _ h2). Qed.
+
+Lemma nf_ne_self {Γ T m v} : NfNe Γ T m v -> [Γ |-[al] m ~ m ▹ T].
+Proof. intros h; destruct nf_self as (_&_&H&_); exact (H _ _ _ _ h). Qed.
+
+(** Normal forms of the left side of an algorithmic conversion, one judgment at a time. *)
+
+Lemma algo_nf_ty {Γ A B} : [Γ |-[al] A ≅ B] -> ∑ v, NfTy Γ A v.
+Proof. intros h; destruct algo_nf_l as (H&_); exact (H _ _ _ h). Qed.
+
+Lemma algo_nf_tyr {Γ A B} : [Γ |-[al] A ≅h B] -> ∑ v, NfTyRed Γ A v.
+Proof. intros h; destruct algo_nf_l as (_&H&_); exact (H _ _ _ h). Qed.
+
+Lemma algo_nf_ne {Γ T m n} : [Γ |-[al] m ~ n ▹ T] -> ∑ v, NfNe Γ T m v.
+Proof. intros h; destruct algo_nf_l as (_&_&H&_); exact (H _ _ _ _ h). Qed.
+
+Lemma algo_nf_ner {Γ T m n} : [Γ |-[al] m ~h n ▹ T] -> ∑ v, NfNeRed Γ T m v.
+Proof. intros h; destruct algo_nf_l as (_&_&_&H&_); exact (H _ _ _ _ h). Qed.
+
+Lemma algo_nf_tm {Γ A t u} : [Γ |-[al] t ≅ u : A] -> ∑ v, NfTm Γ A t v.
+Proof. intros h; destruct algo_nf_l as (_&_&_&_&H&_); exact (H _ _ _ _ h). Qed.
+
+Lemma algo_nf_tmr {Γ A t u} : [Γ |-[al] t ≅h u : A] -> ∑ v, NfTmRed Γ A t v.
+Proof. intros h; destruct algo_nf_l as (_&_&_&_&_&H); exact (H _ _ _ _ h). Qed.
+
+(** The normal form of a neutral is a neutral normal form. *)
+
+Definition ne_nf (v : nf) : Prop :=
+  match v with
+  | nRel _ | nApp _ _ _ | nNatElim _ _ _ _ _ _ | nEmptyElim _ _ | nFst _ _ | nSnd _ _
+  | nIdElim _ _ _ | nProdRec _ _ _ _ _ | nListElim _ _ _ _ _ _ _ | nPAbsurd _ => True
+  | _ => False
+  end.
+
+Lemma nf_ne_out {Γ T m v} : NfNe Γ T m v -> ne_nf v.
+Proof. intros h; destruct h; exact I. Qed.
+
+Ltac ne_out_refute :=
+  match goal with
+  | o : ne_nf _ |- _ => solve [cbn in o; destruct o]
+  | h : NfNe _ _ _ _ |- _ => let o := fresh "o" in pose proof (nf_ne_out h) as o; solve [cbn in o; destruct o]
+  end.
+
+(** Inversions of the reduction steps. *)
+
+Lemma nfTy_inv {Γ A v} : NfTy Γ A v -> ∑ A', [A ⤳* A'] × NfTyRed Γ A' v.
+Proof. intros h; destruct h; eexists; split; eassumption. Qed.
+
+Lemma nfNeRed_inv {Γ T m v} : NfNeRed Γ T m v -> ∑ T0, [× NfNe Γ T0 m v, [T0 ⤳* T] & whnf T].
+Proof. intros h; destruct h; eexists; split; eassumption. Qed.
+
+Lemma nfTm_inv {Γ A t v} : NfTm Γ A t v -> ∑ A' t', [× [A ⤳* A'], [t ⤳* t'] & NfTmRed Γ A' t' v].
+Proof. intros h; destruct h; do 2 eexists; split; eassumption. Qed.
+
+(** Inversions of normal form derivations with a given normal form. *)
+
+Ltac nf_inv_tac :=
+  let h := fresh "h" in
+  intros h; inversion h; subst; try ne_out_refute; try nf_refute;
+  repeat match goal with
+  | |- sigT _ => eexists
+  | |- prod _ _ => split
+  | |- and3 _ _ _ => split
+  | |- and4 _ _ _ _ => split
+  | |- and5 _ _ _ _ _ => split
+  | |- and6 _ _ _ _ _ _ => split
+  end;
+  first [reflexivity | eassumption].
+
+Section NfInv.
+  Context {Γ : context}.
+
+  Lemma tyr_pi_inv {C g a b} : NfTyRed Γ C (nProd g a b) ->
+    ∑ A2 B2, [× C = tProd g A2 B2, NfTy Γ A2 a & NfTy (Γ,, A2) B2 b].
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_sig_inv {C g a b} : NfTyRed Γ C (nSig g a b) ->
+    ∑ A2 B2, [× C = tSig g A2 B2, NfTy Γ A2 a & NfTy (Γ,, A2) B2 b].
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_sigW_inv {C g a b} : NfTyRed Γ C (nSigW g a b) ->
+    ∑ A2 B2, [× C = tSigW g A2 B2, NfTy Γ A2 a & NfTy (Γ,, A2) B2 b].
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_id_inv {C a vx vy} : NfTyRed Γ C (nId a vx vy) ->
+    ∑ A2 x2 y2, [× C = tId A2 x2 y2, NfTy Γ A2 a, NfTm Γ A2 x2 vx & NfTm Γ A2 y2 vy].
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_list_inv {C a} : NfTyRed Γ C (nList a) -> ∑ A2, C = tList A2 × NfTy Γ A2 a.
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_prf_inv {C vp} : NfTyRed Γ C (nPrf vp) -> ∑ Q, C = tPrf Q × NfTm Γ tProp Q vp.
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_U_inv {C} : NfTyRed Γ C nU -> C = U.
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_nat_inv {C} : NfTyRed Γ C nNat -> C = tNat.
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_empty_inv {C} : NfTyRed Γ C nEmpty -> C = tEmpty.
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_prop_inv {C} : NfTyRed Γ C nProp -> C = tProp.
+  Proof. nf_inv_tac. Qed.
+  Lemma tyr_ne_inv {C v} : ne_nf v -> NfTyRed Γ C v -> whne C × ∑ T, NfNe Γ T C v.
+  Proof. intros o; nf_inv_tac. Qed.
+
+  Lemma ne_rel_inv {T u k} : NfNe Γ T u (nRel k) -> u = tRel k × in_ctx Γ k T.
+  Proof. nf_inv_tac. Qed.
+  Lemma ne_app_inv {T u g vm vt} : NfNe Γ T u (nApp g vm vt) ->
+    ∑ n2 u2 A2 B2, [× u = tApp g n2 u2, T = B2[u2..], NfNeRed Γ (tProd g A2 B2) n2 vm & NfTm Γ A2 u2 vt].
+  Proof. nf_inv_tac. Qed.
+  Lemma ne_natElim_inv {T u gp gq vP vz vs vn} : NfNe Γ T u (nNatElim gp gq vP vz vs vn) ->
+    ∑ P2 hz2 hs2 n2, [× u = tNatElim gp gq P2 hz2 hs2 n2, T = P2[n2..], NfNeRed Γ tNat n2 vn,
+      NfTy (Γ,, tNat) P2 vP, NfTm Γ P2[tZero..] hz2 vz & NfTm Γ (elimSuccHypTy gp gq P2) hs2 vs].
+  Proof. nf_inv_tac. Qed.
+  Lemma ne_emptyElim_inv {T u vP ve} : NfNe Γ T u (nEmptyElim vP ve) ->
+    ∑ P2 e2, [× u = tEmptyElim P2 e2, T = P2[e2..], NfNeRed Γ tEmpty e2 ve & NfTy (Γ,, tEmpty) P2 vP].
+  Proof. nf_inv_tac. Qed.
+  Lemma ne_fst_inv {T u g vm} : NfNe Γ T u (nFst g vm) ->
+    ∑ n2 A2 B2, [× u = tFst g n2, T = A2 & NfNeRed Γ (tSig g A2 B2) n2 vm].
+  Proof. nf_inv_tac. Qed.
+  Lemma ne_snd_inv {T u g vm} : NfNe Γ T u (nSnd g vm) ->
+    ∑ n2 A2 B2, [× u = tSnd g n2, T = B2[(tFst g n2)..] & NfNeRed Γ (tSig g A2 B2) n2 vm].
+  Proof. nf_inv_tac. Qed.
+  Lemma ne_idElim_inv {T u vP vr ve} : NfNe Γ T u (nIdElim vP vr ve) ->
+    ∑ A2 x2 P2 hr2 y2 e2 A3 x3 y3, [× u = tIdElim A2 x2 P2 hr2 y2 e2, T = P2[e2 .: y2..],
+      NfNeRed Γ (tId A3 x3 y3) e2 ve,
+      NfTy (Γ,, A2,, tId A2⟨@wk1 Γ A2⟩ x2⟨@wk1 Γ A2⟩ (tRel 0)) P2 vP
+      & NfTm Γ P2[tRefl A2 x2 .: x2..] hr2 vr].
+  Proof. nf_inv_tac. Qed.
+  Lemma ne_prodRec_inv {T u r g vC vn vu} : NfNe Γ T u (nProdRec r g vC vn vu) ->
+    ∑ C2 n2 u2 A2 B2, [× u = tProdRec r g C2 n2 u2, T = C2[n2..], NfNeRed Γ (tSigW g A2 B2) n2 vn,
+      NfTy (Γ,, tSigW g A2 B2) C2 vC & NfTm (Γ,, A2,, B2) (prodRecMotive g A2 B2 C2) u2 vu].
+  Proof. nf_inv_tac. Qed.
+  Lemma ne_listElim_inv {T u gp gq gr vP vhn vhc vn} : NfNe Γ T u (nListElim gp gq gr vP vhn vhc vn) ->
+    ∑ A2 P2 hn2 hc2 n2 A3, [× u = tListElim gp gq gr A2 P2 hn2 hc2 n2, T = P2[n2..],
+      NfNeRed Γ (tList A3) n2 vn, NfTy (Γ,, tList A2) P2 vP, NfTm Γ P2[(tNil A2)..] hn2 vhn
+      & NfTm Γ (elimConsHypTy gp gq gr A2 P2) hc2 vhc].
+  Proof. nf_inv_tac. Qed.
+  Lemma ne_pAbsurd_inv {T u vA} : NfNe Γ T u (nPAbsurd vA) ->
+    ∑ A2 e2, [× u = tPAbsurd A2 e2, T = A2 & NfTy Γ A2 vA].
+  Proof. nf_inv_tac. Qed.
+
+  Lemma tmr_pi_inv {u g a b} : NfTmRed Γ U u (nProd g a b) ->
+    ∑ A2 B2, [× u = tProd g A2 B2, NfTm Γ U A2 a & NfTm (Γ,, A2) U B2 b].
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_sig_inv {u g a b} : NfTmRed Γ U u (nSig g a b) ->
+    ∑ A2 B2, [× u = tSig g A2 B2, NfTm Γ U A2 a & NfTm (Γ,, A2) U B2 b].
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_sigW_inv {u g a b} : NfTmRed Γ U u (nSigW g a b) ->
+    ∑ A2 B2, [× u = tSigW g A2 B2, NfTm Γ U A2 a & NfTm (Γ,, A2) U B2 b].
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_nat_inv {u} : NfTmRed Γ U u nNat -> u = tNat.
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_empty_inv {u} : NfTmRed Γ U u nEmpty -> u = tEmpty.
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_zero_inv {u} : NfTmRed Γ tNat u nZero -> u = tZero.
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_succ_inv {u w} : NfTmRed Γ tNat u (nSucc w) -> ∑ u1, u = tSucc u1 × NfTm Γ tNat u1 w.
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_lam_inv {u g A B w} : NfTmRed Γ (tProd g A B) u (nLam w) ->
+    whnf u × NfTm (Γ,, A) B (eta_expand g u) w.
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_pair_inv {u g A B va vb} : NfTmRed Γ (tSig g A B) u (nPair va vb) ->
+    [× whnf u, NfTm Γ A (tFst g u) va & NfTm Γ B[(tFst g u)..] (tSnd g u) vb].
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_id_inv {u a vx vy} : NfTmRed Γ U u (nId a vx vy) ->
+    ∑ A2 x2 y2, [× u = tId A2 x2 y2, NfTm Γ U A2 a, NfTm Γ A2 x2 vx & NfTm Γ A2 y2 vy].
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_refl_inv {u A x y} : NfTmRed Γ (tId A x y) u nRefl -> ∑ A2 x2, u = tRefl A2 x2.
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_pairW_inv {u g A B va vb} : NfTmRed Γ (tSigW g A B) u (nPairW va vb) ->
+    ∑ A2 B2 a2 b2, [× u = tPairW g A2 B2 a2 b2, NfTm Γ A a2 va & NfTm Γ B[a2..] b2 vb].
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_list_inv {u a} : NfTmRed Γ U u (nList a) -> ∑ A2, u = tList A2 × NfTm Γ U A2 a.
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_nil_inv {u A} : NfTmRed Γ (tList A) u nNil -> ∑ A2, u = tNil A2.
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_cons_inv {u A vh vt} : NfTmRed Γ (tList A) u (nCons vh vt) ->
+    ∑ A2 h2 t2, [× u = tCons A2 h2 t2, NfTm Γ A h2 vh & NfTm Γ (tList A) t2 vt].
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_prfTy_inv {u vp} : NfTmRed Γ U u (nPrf vp) -> ∑ Q, u = tPrf Q × NfTm Γ tProp Q vp.
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_pall_inv {u a b} : NfTmRed Γ tProp u (nPall a b) ->
+    ∑ A2 B2, [× u = tPall A2 B2, NfTy Γ A2 a & NfTm (Γ,, A2) tProp B2 b].
+  Proof. nf_inv_tac. Qed.
+  Lemma tmr_ne_inv {P u v} : ne_nf v -> NfTmRed Γ P u v -> ∑ T, NfNe Γ T u v.
+  Proof. intros o; nf_inv_tac. Qed.
+  Lemma tmr_prf_inv {P u v} : NfTmRed Γ (tPrf P) u v ->
+    whnf u × ∑ T w, (whne u -> NfNe Γ T u w).
+  Proof. nf_inv_tac. Qed.
+End NfInv.
+
 (** ** Convertible terms have the same normal form *)
 
 (** By induction on a bundled algorithmic conversion of [t] and [u]: [t] in [Γ] at [A] and
@@ -583,3 +785,41 @@ Section NfConv.
           intros; exact h2.
   Qed.
 End NfConv.
+
+(** ** Normal forms are stable under conversion of the context and of the type *)
+
+Section NfStab.
+  Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de}
+    `{!ConvImplies de bn}.
+
+  Lemma nf_ty_ctx {Γ Γ' A v} : [Γ' |-[de] A] -> [|-[de] Γ' ≅ Γ] -> NfTy Γ A v -> NfTy Γ' A v.
+  Proof.
+    intros hA HΓ h.
+    assert [|-[de] Γ ≅ Γ'] as HΓ' by now symmetry.
+    assert [Γ |-[de] A] as hA0 by (eapply stability; [exact hA|exact HΓ']).
+    assert [Γ |-[bn] A ≅ A] as hb by (eapply ty_conv_compl; now eapply TypeRefl).
+    destruct bundled_conv_nf as [Hty _].
+    destruct (Hty _ _ _ hb Γ' HΓ) as [w [h1 h2]].
+    now rewrite (nf_ty_det h h1).
+  Qed.
+
+  Lemma nf_tm_ctx {Γ Γ' A A' t v} : [Γ' |-[de] t : A'] -> [|-[de] Γ' ≅ Γ] -> [Γ' |-[de] A ≅ A'] ->
+    NfTm Γ A t v -> NfTm Γ' A' t v.
+  Proof.
+    intros ht HΓ hA h.
+    assert [|-[de] Γ ≅ Γ'] as HΓ' by now symmetry.
+    assert [Γ' |-[de] t : A] as ht' by (econstructor; [exact ht|now eapply TypeSym]).
+    assert [Γ |-[de] t : A] as ht0 by (eapply stability; [exact ht'|exact HΓ']).
+    assert [Γ |-[bn] t ≅ t : A] as hb by (eapply tm_conv_compl; now eapply TermRefl).
+    destruct bundled_conv_nf as (_&_&_&_&Htm&_).
+    destruct (Htm _ _ _ _ hb Γ' A' HΓ hA) as [w [h1 h2]].
+    now rewrite (nf_tm_det h h1).
+  Qed.
+
+  Lemma nf_tm_ty {Γ A A' t v} : [Γ |-[de] t : A'] -> [Γ |-[de] A ≅ A'] -> NfTm Γ A t v -> NfTm Γ A' t v.
+  Proof.
+    intros ht hA h; eapply nf_tm_ctx; tea.
+    eapply ctx_refl; boundary.
+  Qed.
+
+End NfStab.
