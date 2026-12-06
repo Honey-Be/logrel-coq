@@ -119,6 +119,8 @@ theories/Checkers/Completeness.v
 theories/Checkers/UntypedCompleteness.v
 theories/Checkers/Termination.v
 theories/Checkers/UntypedTermination.v
+theories/Checkers/EtaLong.v
+theories/Checkers/EtaLongClosed.v
 
 theories/Execution.v
 theories/Decidability.v
