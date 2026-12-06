@@ -67,7 +67,10 @@ Section IdRedTmEq.
   (** Stage OB: [tRefl] is Forded, [tRefl A x y p : Id A x y] with [p : Prf (Eq A x y)], so its
       endpoints are related to the two endpoints of the identity type separately.  Both proofs
       are typed at the parameters of the identity type (its left side), where the reductions of
-      cast and J on a reflexivity proof need them; [eqPrf] moves them to the right side. *)
+      cast and J on a reflexivity proof need them ([eqPrf] moves them to the right side), and at
+      their own parameters, which the typing of a reflexivity proof needs: the generic interface
+      has no inversion, and relating two reflexivity proofs with different parameters
+      ([convtm_refl]) uses both. *)
   | reflReq {A A' x x' y y' p p'} :
     [Γ |- A] ->
     [Γ |- A'] ->
@@ -77,6 +80,8 @@ Section IdRedTmEq.
     [Γ |- y' : A'] ->
     [Γ |- p : tPrf (tEq IA.(IdRedTyPack.tyL) IA.(IdRedTyPack.lhsL) IA.(IdRedTyPack.rhsL))] ->
     [Γ |- p' : tPrf (tEq IA.(IdRedTyPack.tyL) IA.(IdRedTyPack.lhsL) IA.(IdRedTyPack.rhsL))] ->
+    [Γ |- p : tPrf (tEq A x y)] ->
+    [Γ |- p' : tPrf (tEq A' x' y')] ->
     [Γ |- IA.(IdRedTyPack.tyL) ≅ A] ->
     [Γ |- IA.(IdRedTyPack.tyL) ≅ A'] ->
     [IA.(IdRedTyPack.tyRed) | _ ||- IA.(IdRedTyPack.lhsL) ≅ x : _ ] ->

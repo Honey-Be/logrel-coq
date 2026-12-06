@@ -10,6 +10,35 @@ From LogRel Require Import Utils Syntax.All GenericTyping.
 
 Set Universe Polymorphism.
 
+(** Substitution equations for the proof in the reduct of J on a Forded reflexivity proof
+    ([idElimProof]); they are syntactic, used by the declarative typing and by the logical
+    relation. *)
+Ltac gobs_leaf := asimpl; rewrite ?rinstInst'_term; try reflexivity;
+  eapply ext_term; intros [|[|n]]; cbn; unfold funcomp; cbn; asimpl; rewrite ?rinstInst'_term;
+  reflexivity.
+
+Lemma idElim_eqMot P r :
+  P[scons r (scons (tRel 1) (↑ >> (↑ >> tRel)))] = P⟨upRen_term_term ↑⟩[r..].
+Proof. gobs_leaf. Qed.
+
+Lemma idElim_eqM A x Q P y :
+  (tPall (tPrf (tEq A⟨↑⟩ x⟨↑⟩ (tRel 0))) (tEqTy Q⟨↑⟩⟨↑⟩
+    P[scons (tRefl A⟨↑⟩⟨↑⟩ x⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0)) (scons (tRel 1) (↑ >> (↑ >> tRel)))]))[y..]
+  = tPall (tPrf (tEq A x y))
+      (tEqTy Q⟨↑⟩ P[(tRefl A⟨↑⟩ x⟨↑⟩ y⟨↑⟩ (tRel 0)) .: (y⟨↑⟩ .: (↑ >> tRel))]).
+Proof. cbn; f_equal; [f_equal; f_equal; now rewrite shift_subst1|f_equal; gobs_leaf]. Qed.
+
+Lemma idElim_eqP Q P A x y p :
+  (tEqTy Q⟨↑⟩ P[(tRefl A⟨↑⟩ x⟨↑⟩ y⟨↑⟩ (tRel 0)) .: (y⟨↑⟩ .: (↑ >> tRel))])[p..]
+  = tEqTy Q P[(tRefl A x y p) .: y..].
+Proof. cbn; f_equal; [apply shift_subst1|gobs_leaf]. Qed.
+
+Lemma idElim_eqPr P r x : P[r .: x..]⟨↑⟩ = P[r⟨↑⟩ .: (x⟨↑⟩ .: (↑ >> tRel))].
+Proof. gobs_leaf. Qed.
+
+Lemma idElim_eqId A x a : (tId A⟨↑⟩ x⟨↑⟩ (tRel 0))⟨upRen_term_term ↑⟩[a..] = tId A⟨↑⟩ x⟨↑⟩ a.
+Proof. cbn; f_equal; gobs_leaf. Qed.
+
 Section GenericObsTyping.
   Context `{GenericTypingProperties}.
 
@@ -187,6 +216,53 @@ Section GenericObsTyping.
       by (eapply typing_meta_conv; [now eapply ty_eqtyrefl|cbn; now rewrite !shift_subst1]).
     pose proof (ty_eqtransp hA ha hP hb he hd) as h.
     eapply typing_meta_conv; [exact h|cbn; now rewrite !shift_subst1].
+  Qed.
+
+
+  (** The proof in the reduct of J on a Forded reflexivity proof, [idElimProof A x P y q], is a
+      transport along [q] of a proposition over [z : A] that quantifies over the proofs of
+      [Eq A x z].  The motive [P] is used at three substitution instances in extended contexts, and
+      the transported proposition at [x] is converted to the proof of reflexivity by proof
+      irrelevance (a conversion of the second side of [tEqTy]); without a substitution lemma
+      these are premises, which the logical relation obtains from the reducibility of the motive
+      at weakenings. *)
+  Lemma gobs_idElimProof {Γ A x P y q} :
+    [Γ |- A] -> [Γ |- x : A] -> [Γ |- y : A] -> [Γ |- q : tPrf (tEq A x y)] ->
+    [Γ |- P[(reflAt A x) .: x..]] ->
+    [Γ,, A,, tPrf (tEq A⟨↑⟩ x⟨↑⟩ (tRel 0)) |-
+      P[scons (tRefl A⟨↑⟩⟨↑⟩ x⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0)) (scons (tRel 1) (↑ >> (↑ >> tRel)))]] ->
+    [Γ,, tPrf (tEq A x y) |- P[(tRefl A⟨↑⟩ x⟨↑⟩ y⟨↑⟩ (tRel 0)) .: (y⟨↑⟩ .: (↑ >> tRel))]] ->
+    [Γ,, tPrf (tEq A x x) |- tEqTy P[(reflAt A x) .: x..]⟨↑⟩ P[(reflAt A x) .: x..]⟨↑⟩
+      ≅ tEqTy P[(reflAt A x) .: x..]⟨↑⟩ P[(tRefl A⟨↑⟩ x⟨↑⟩ x⟨↑⟩ (tRel 0)) .: (x⟨↑⟩ .: (↑ >> tRel))]
+      : tProp] ->
+    [Γ |- tPrf (tEq A x x) ≅ tPrf (tEq A x x)] ->
+    [Γ |- idElimProof A x P y q : tPrf (tEqTy P[(reflAt A x) .: x..] P[(tRefl A x y q) .: y..])].
+  Proof.
+    intros hA hx hy hq hX hY hZ hc hcE.
+    assert (hE1 : [Γ,, A |- tEq A⟨↑⟩ x⟨↑⟩ (tRel 0) : tProp])
+      by exact (ty_eq (wft_wk1 hA hA) (gobs_wk1 hA hx) (ty_var0 hA)).
+    pose proof (gobs_wft_prf hE1) as hP1.
+    assert (hM : [Γ,, A |- idElimMotiveEq A x P : tProp]).
+    { unfold idElimMotiveEq; apply ty_pall; [exact hP1|].
+      apply ty_eqty; [|exact hY].
+      exact (wft_wk1 hP1 (wft_wk1 hA hX)). }
+    assert (hExx : [Γ |- tPrf (tEq A x x)]) by exact (gobs_wft_prf (ty_eq hA hx hx)).
+    assert (hExy : [Γ |- tPrf (tEq A x y)]) by exact (gobs_wft_prf (ty_eq hA hx hy)).
+    pose proof (wft_wk1 hExx hX) as hX1.
+    pose proof (ty_plam hExx (ty_eqty hX1 hX1) (ty_eqtyrefl hX1)) as hd0.
+    assert (hd : [Γ |- tPlam (tPrf (tEq A x x)) (tEqTyRefl P[(reflAt A x) .: x..]⟨↑⟩)
+      : tPrf (idElimMotiveEq A x P)[x..]]).
+    { eapply ty_conv; [exact hd0|].
+      unfold idElimMotiveEq; rewrite idElim_eqM.
+      apply convty_term, convtm_prf, convtm_pall; [exact hExx| |exact hc].
+      exact hcE. }
+    pose proof (ty_eqtransp hA hx hM hy hq hd) as ht.
+    assert (eM : (idElimMotiveEq A x P)[y..] = tPall (tPrf (tEq A x y))
+      (tEqTy P[(reflAt A x) .: x..]⟨↑⟩ P[(tRefl A⟨↑⟩ x⟨↑⟩ y⟨↑⟩ (tRel 0)) .: (y⟨↑⟩ .: (↑ >> tRel))]))
+      by (unfold idElimMotiveEq; apply idElim_eqM).
+    rewrite eM in ht.
+    pose proof (ty_papp hExy (ty_eqty (wft_wk1 hExy hX) hZ) ht hq) as h.
+    rewrite idElim_eqP in h; exact h.
   Qed.
 
 End GenericObsTyping.

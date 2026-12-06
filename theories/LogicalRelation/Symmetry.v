@@ -227,8 +227,9 @@ Section Symmetry.
     pose proof (escapeEq (IA.(IdRedTy.tyRed))).
     pose proof (IA.(IdRedTy.eqPrf)) as hP.
     split; intros []; constructor; tea.
-    all: try (match goal with |- [_ |- _ : tPrf (tEq _ _ _)] =>
-      eapply ty_conv; [eassumption|first [exact hP|now symmetry]] end).
+    all: try (match goal with |- [_ |- ?q : tPrf (tEq _ _ _)] =>
+      match goal with h : [_ |- q : _] |- _ =>
+        eapply ty_conv; [exact h|first [exact hP|now symmetry]] end end).
     - etransitivity; tea; now symmetry.
     - etransitivity; tea; now symmetry.
     - eapply ihdom; etransitivity;[| eapply IdRedTy.lhsRed]; now symmetry.

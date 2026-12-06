@@ -728,7 +728,7 @@ Proof.
   2: exact (redtm_castIdSubst hAS hxS hyS hAT hxT hyT he (tmr_wf_red rL)).
   2: eapply redtm_castIdSubst; [exact hAS'|exact hxS'|exact hyS'|exact hAT'|exact hxT'|exact hyT'
        |exact he'|eapply redtm_conv; [exact (tmr_wf_red rR)|exact cIdS]].
-  destruct prop as [A A' x x' y y' p p' hA hA' hx hx' hy hy' hp hp' cA cA' Rx Rx' Ry Ry'|n n' Rn].
+  destruct prop as [A A' x x' y y' p p' hA hA' hx hx' hy hy' hp hp' _ _ cA cA' Rx Rx' Ry Ry'|n n' Rn].
   - cbn in *.
     change [RAS | Γ ||- xS ≅ x : _] in Rx; change [RAS | Γ ||- xS ≅ x' : _] in Rx'.
     change [RAS | Γ ||- yS ≅ y : _] in Ry; change [RAS | Γ ||- yS ≅ y' : _] in Ry'.

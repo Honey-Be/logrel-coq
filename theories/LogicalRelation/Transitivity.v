@@ -367,8 +367,9 @@ Section Transitivity.
     - intros ruv; inversion ruv as [| ?? [?? whr%convneu_whne] ]; subst.
       2: inversion whr.
       constructor; cbn in *; destruct IAB as [????? rhsR], IBC ; cbn in *; subst; tea.
-      all: try (match goal with |- [_ |- _ : tPrf (tEq _ _ _)] =>
-        eapply ty_conv; [eassumption|now symmetry] end).
+      all: try (match goal with |- [_ |- ?q : tPrf (tEq _ _ _)] =>
+        match goal with h : [_ |- q : _] |- _ =>
+          eapply ty_conv; [exact h|now symmetry] end end).
       2,4: now eapply irrLR.
       + etransitivity; [|tea]; now eapply escapeEq.
       + eapply ihty; [|tea]; tea.

@@ -1,6 +1,6 @@
 (** * LogRel.TypingProperties.SubstConsequences: consequences of stability by substitution. *)
 From Stdlib Require Import CRelationClasses.
-From LogRel Require Import Utils Syntax.All DeclarativeTyping GenericTyping.
+From LogRel Require Import Utils Syntax.All DeclarativeTyping GenericTyping GenericObsTyping.
 From LogRel.TypingProperties Require Import DeclarativeProperties PropertiesDefinition.
 
 (** Many lemmas in this file, prefixed by an underscore, have extraneous premises, which we cannot remove immediately because of circular dependencies. The stronger version which one wants to use is the one without underscore. *)
@@ -1109,30 +1109,6 @@ Section ObsTyping.
   Qed.
 
   (** J on a Forded reflexivity proof. *)
-  Lemma idElim_eqMot P r :
-    P[scons r (scons (tRel 1) (↑ >> (↑ >> tRel)))] = P⟨upRen_term_term ↑⟩[r..].
-  Proof. obs_leaf. Qed.
-
-  Lemma idElim_eqM A x Q P y :
-    (tPall (tPrf (tEq A⟨↑⟩ x⟨↑⟩ (tRel 0))) (tEqTy Q⟨↑⟩⟨↑⟩
-      P[scons (tRefl A⟨↑⟩⟨↑⟩ x⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0)) (scons (tRel 1) (↑ >> (↑ >> tRel)))]))[y..]
-    = tPall (tPrf (tEq A x y))
-        (tEqTy Q⟨↑⟩ P[(tRefl A⟨↑⟩ x⟨↑⟩ y⟨↑⟩ (tRel 0)) .: (y⟨↑⟩ .: (↑ >> tRel))]).
-  Proof.
-    cbn; f_equal; [f_equal; f_equal; now rewrite shift_subst1|f_equal; obs_leaf].
-  Qed.
-
-  Lemma idElim_eqP Q P A x y p :
-    (tEqTy Q⟨↑⟩ P[(tRefl A⟨↑⟩ x⟨↑⟩ y⟨↑⟩ (tRel 0)) .: (y⟨↑⟩ .: (↑ >> tRel))])[p..]
-    = tEqTy Q P[(tRefl A x y p) .: y..].
-  Proof. cbn; f_equal; [apply shift_subst1|obs_leaf]. Qed.
-
-  Lemma idElim_eqPr P r x : P[r .: x..]⟨↑⟩ = P[r⟨↑⟩ .: (x⟨↑⟩ .: (↑ >> tRel))].
-  Proof. obs_leaf. Qed.
-
-  Lemma idElim_eqId A x a : (tId A⟨↑⟩ x⟨↑⟩ (tRel 0))⟨upRen_term_term ↑⟩[a..] = tId A⟨↑⟩ x⟨↑⟩ a.
-  Proof. cbn; f_equal; obs_leaf. Qed.
-
   Lemma obs_reflAt Γ A x : [Γ |- A] -> [Γ |- x : A] -> [Γ |- reflAt A x : tId A x x].
   Proof. intros hA hx; unfold reflAt; exact (wfTermRefl hA hx hx (wfTermEqRefl hA hx)). Qed.
 
