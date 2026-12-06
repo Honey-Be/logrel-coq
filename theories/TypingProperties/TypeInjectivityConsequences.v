@@ -603,6 +603,367 @@ Section TermConstructors.
 
 End TermConstructors.
 
+(** ** Subject reduction of the stage OB reductions *)
+
+(** One lemma per reduction rule of [OneRedAlg] for [tEq], [tEqTy], [tCast] and J on a Forded
+    reflexivity proof. *)
+
+Section ObsSubjectReduction.
+
+  Context `{!TypingSubst de} `{!TypeConstructorsInj de}.
+
+  Lemma obs_red_ty_univ Γ A A' : [Γ |- A] -> [A ⤳ A'] -> [Γ |- A : U].
+  Proof. intros hA hr; inversion hA; subst; refold; try easy; inversion hr. Qed.
+
+  (** Congruences. *)
+  Lemma obs_sr_eqSubst Γ T A A' a b : [Γ |- tEq A a b : T] -> [A ⤳ A'] ->
+    (forall X, [Γ |- A : X] -> [Γ |- A ≅ A' : X]) -> [Γ |- tEq A a b ≅ tEq A' a b : T].
+  Proof.
+    intros H hr IH; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq].
+    eapply TermEqCong; [exact hA| |now eapply TermRefl|now eapply TermRefl].
+    eapply convUniv, IH, obs_red_ty_univ; tea.
+  Qed.
+
+  Lemma obs_sr_eqL Γ T A a a' b : [Γ |- tEq A a b : T] ->
+    (forall X, [Γ |- a : X] -> [Γ |- a ≅ a' : X]) -> [Γ |- tEq A a b ≅ tEq A a' b : T].
+  Proof.
+    intros H IH; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq].
+    eapply TermEqCong; [exact hA|now eapply TypeRefl|now eapply IH|now eapply TermRefl].
+  Qed.
+
+  Lemma obs_sr_eqR Γ T A a b b' : [Γ |- tEq A a b : T] ->
+    (forall X, [Γ |- b : X] -> [Γ |- b ≅ b' : X]) -> [Γ |- tEq A a b ≅ tEq A a b' : T].
+  Proof.
+    intros H IH; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq].
+    eapply TermEqCong; [exact hA|now eapply TypeRefl|now eapply TermRefl|now eapply IH].
+  Qed.
+
+  Lemma obs_sr_eqTyL Γ T A A' B : [Γ |- tEqTy A B : T] -> [A ⤳ A'] ->
+    (forall X, [Γ |- A : X] -> [Γ |- A ≅ A' : X]) -> [Γ |- tEqTy A B ≅ tEqTy A' B : T].
+  Proof.
+    intros H hr IH; apply termGen' in H as [? [[-> hA hB] Heq]].
+    eapply TermConv; [|exact Heq].
+    eapply TermEqTyCong; [exact hA|exact hB| |now eapply TypeRefl].
+    eapply convUniv, IH, obs_red_ty_univ; tea.
+  Qed.
+
+  Lemma obs_sr_eqTyR Γ T A B B' : [Γ |- tEqTy A B : T] -> [B ⤳ B'] ->
+    (forall X, [Γ |- B : X] -> [Γ |- B ≅ B' : X]) -> [Γ |- tEqTy A B ≅ tEqTy A B' : T].
+  Proof.
+    intros H hr IH; apply termGen' in H as [? [[-> hA hB] Heq]].
+    eapply TermConv; [|exact Heq].
+    eapply TermEqTyCong; [exact hA|exact hB|now eapply TypeRefl|].
+    eapply convUniv, IH, obs_red_ty_univ; tea.
+  Qed.
+
+  Lemma obs_sr_castL Γ T A A' B e t : [Γ |- tCast A B e t : T] -> [A ⤳ A'] ->
+    (forall X, [Γ |- A : X] -> [Γ |- A ≅ A' : X]) -> [Γ |- tCast A B e t ≅ tCast A' B e t : T].
+  Proof.
+    intros H hr IH; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    assert (hAA' : [Γ |- A ≅ A']) by (eapply convUniv, IH, obs_red_ty_univ; tea).
+    assert [Γ |- A'] by boundary.
+    eapply TermConv; [|exact Heq].
+    eapply TermCastCong; tea.
+    1: now eapply TypeRefl.
+    2: now eapply TermRefl.
+    exact (decl_eqTy_conv hA hB hAA' (TypeRefl hB) he).
+  Qed.
+
+  Lemma obs_sr_castR Γ T A B B' e t : [Γ |- tCast A B e t : T] -> [B ⤳ B'] ->
+    (forall X, [Γ |- B : X] -> [Γ |- B ≅ B' : X]) -> [Γ |- tCast A B e t ≅ tCast A B' e t : T].
+  Proof.
+    intros H hr IH; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    assert (hBB' : [Γ |- B ≅ B']) by (eapply convUniv, IH, obs_red_ty_univ; tea).
+    assert [Γ |- B'] by boundary.
+    eapply TermConv; [|exact Heq].
+    eapply TermCastCong; tea.
+    1: now eapply TypeRefl.
+    2: now eapply TermRefl.
+    exact (decl_eqTy_conv hA hB (TypeRefl hA) hBB' he).
+  Qed.
+
+  Lemma obs_sr_castT Γ T A B e t t' : [Γ |- tCast A B e t : T] ->
+    (forall X, [Γ |- t : X] -> [Γ |- t ≅ t' : X]) -> [Γ |- tCast A B e t ≅ tCast A B e t' : T].
+  Proof.
+    intros H IH; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    eapply TermConv; [|exact Heq].
+    eapply TermCastCong; tea.
+    1,2: now eapply TypeRefl.
+    now eapply IH.
+  Qed.
+
+  (** Computation of [tEq]. *)
+  Lemma obs_sr_eqUniv Γ T s a b : [Γ |- tEq (tSort s) a b : T] -> [Γ |- tEq (tSort s) a b ≅ tEqTy a b : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]]; destruct s.
+    eapply TermConv; [|exact Heq]; now eapply TermEqUnivRed.
+  Qed.
+
+  Lemma obs_sr_eqProp Γ T a b : [Γ |- tEq tProp a b : T] -> [Γ |- tEq tProp a b ≅ pIff a b : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq]; now eapply TermEqPropRed.
+  Qed.
+
+  Lemma obs_sr_eqPrf Γ T P a b : [Γ |- tEq (tPrf P) a b : T] -> [Γ |- tEq (tPrf P) a b ≅ pTrue : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq]; eapply TermEqPrfRed; tea; now eapply obs_prf_ty_inv.
+  Qed.
+
+  Lemma obs_sr_eqEmpty Γ T a b : [Γ |- tEq tEmpty a b : T] -> [Γ |- tEq tEmpty a b ≅ pTrue : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq]; now eapply TermEqEmptyRed.
+  Qed.
+
+  Lemma obs_sr_eqIdTy Γ T A x y a b : [Γ |- tEq (tId A x y) a b : T] ->
+    [Γ |- tEq (tId A x y) a b ≅ pTrue : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    apply id_ty_inv in hA as [].
+    eapply TermConv; [|exact Heq]; now eapply TermEqIdRed.
+  Qed.
+
+  Lemma obs_sr_eqPi Γ T gr A B f g : [Γ |- tEq (tProd gr A B) f g : T] ->
+    [Γ |- tEq (tProd gr A B) f g ≅ eqPi gr A B f g : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    apply prod_ty_inv in hA as [].
+    eapply TermConv; [|exact Heq]; now eapply TermEqPiRed.
+  Qed.
+
+  Lemma obs_sr_eqSig Γ T gr A B u v : [Γ |- tEq (tSig gr A B) u v : T] ->
+    [Γ |- tEq (tSig gr A B) u v ≅ eqSigLike A B (tFst gr u) (tSnd gr u) (tFst gr v) (tSnd gr v) : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    apply sig_ty_inv in hA as [].
+    eapply TermConv; [|exact Heq]; now eapply TermEqSigRed.
+  Qed.
+
+  Lemma obs_sr_eqNatZZ Γ T : [Γ |- tEq tNat tZero tZero : T] -> [Γ |- tEq tNat tZero tZero ≅ pTrue : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq]; eapply TermEqNatZZ; now eapply wfc_wft.
+  Qed.
+
+  Lemma obs_sr_eqNatZS Γ T n : [Γ |- tEq tNat tZero (tSucc n) : T] ->
+    [Γ |- tEq tNat tZero (tSucc n) ≅ pFalse : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    apply termGen' in hb as [? [[-> hn] _]].
+    eapply TermConv; [|exact Heq]; now eapply TermEqNatZS.
+  Qed.
+
+  Lemma obs_sr_eqNatSZ Γ T m : [Γ |- tEq tNat (tSucc m) tZero : T] ->
+    [Γ |- tEq tNat (tSucc m) tZero ≅ pFalse : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    apply termGen' in ha as [? [[-> hm] _]].
+    eapply TermConv; [|exact Heq]; now eapply TermEqNatSZ.
+  Qed.
+
+  Lemma obs_sr_eqNatSS Γ T m n : [Γ |- tEq tNat (tSucc m) (tSucc n) : T] ->
+    [Γ |- tEq tNat (tSucc m) (tSucc n) ≅ tEq tNat m n : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    apply termGen' in ha as [? [[-> hm] _]].
+    apply termGen' in hb as [? [[-> hn] _]].
+    eapply TermConv; [|exact Heq]; now eapply TermEqNatSS.
+  Qed.
+
+  Lemma obs_sr_eqListNN Γ T A A1 A2 : [Γ |- tEq (tList A) (tNil A1) (tNil A2) : T] ->
+    [Γ |- tEq (tList A) (tNil A1) (tNil A2) ≅ pTrue : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq]; eapply TermEqListNN; tea; now eapply list_ty_inv.
+  Qed.
+
+  Lemma obs_sr_eqListNC Γ T A A1 A2 h t : [Γ |- tEq (tList A) (tNil A1) (tCons A2 h t) : T] ->
+    [Γ |- tEq (tList A) (tNil A1) (tCons A2 h t) ≅ pFalse : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq]; eapply TermEqListNC; tea; now eapply list_ty_inv.
+  Qed.
+
+  Lemma obs_sr_eqListCN Γ T A A1 A2 h t : [Γ |- tEq (tList A) (tCons A1 h t) (tNil A2) : T] ->
+    [Γ |- tEq (tList A) (tCons A1 h t) (tNil A2) ≅ pFalse : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    eapply TermConv; [|exact Heq]; eapply TermEqListCN; tea; now eapply list_ty_inv.
+  Qed.
+
+  Lemma obs_cons_inv Γ A A1 h t : [Γ |- tCons A1 h t : tList A] ->
+    [× [Γ |- A1], [Γ |- A ≅ A1], [Γ |- h : A] & [Γ |- t : tList A]].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA1 hh ht] Heq]].
+    pose proof (list_ty_inj Heq) as e.
+    split; tea.
+    - now eapply TypeSym.
+    - now eapply wfTermConv.
+    - now eapply wfTermConv.
+  Qed.
+
+  Lemma obs_nil_inv Γ A A1 : [Γ |- tNil A1 : tList A] -> [Γ |- A1] × [Γ |- A ≅ A1].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA1] Heq]].
+    split; [exact hA1|]; now eapply TypeSym, list_ty_inj.
+  Qed.
+
+  Lemma obs_sr_eqListCC Γ T A A1 A2 h t h' t' :
+    [Γ |- tEq (tList A) (tCons A1 h t) (tCons A2 h' t') : T] ->
+    [Γ |- tEq (tList A) (tCons A1 h t) (tCons A2 h' t') ≅ pAnd (tEq A h h') (tEq (tList A) t t') : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    apply obs_cons_inv in ha as [], hb as [].
+    eapply TermConv; [|exact Heq]; eapply TermEqListCC; tea; now eapply list_ty_inv.
+  Qed.
+
+  Lemma obs_pairW_inv Γ gr A B g A1 B1 a b : [Γ |- tPairW g A1 B1 a b : tSigW gr A B] ->
+    [× g = gr, [Γ |- A1], [Γ,, A1 |- B1], [Γ |- tSigW gr A B ≅ tSigW gr A1 B1],
+      [Γ |- a : A1], [Γ |- b : B1[a..]], [Γ |- a : A] & [Γ |- b : B[a..]]].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA1 hB1 ha hb] Heq]].
+    pose proof (sigW_ty_inj_grade _ _ _ _ _ Heq); subst g.
+    destruct (sigW_ty_inj _ _ _ _ _ Heq) as [eA eB].
+    split; tea.
+    - reflexivity.
+    - now eapply TypeSym.
+    - now eapply wfTermConv.
+    - exact (wfTermConv hb (fst (snd (snd (typing_subst1 Γ A1))) a a (TermRefl ha) B1 B eB)).
+  Qed.
+
+  Lemma obs_sr_eqSigWPair Γ T gr A B g1 A1 B1 a1 a2 g2 A2 B2 b1 b2 :
+    [Γ |- tEq (tSigW gr A B) (tPairW g1 A1 B1 a1 a2) (tPairW g2 A2 B2 b1 b2) : T] ->
+    [Γ |- tEq (tSigW gr A B) (tPairW g1 A1 B1 a1 a2) (tPairW g2 A2 B2 b1 b2)
+      ≅ eqSigLike A B a1 a2 b1 b2 : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA ha hb] Heq]].
+    apply obs_pairW_inv in ha as [-> ?????? ?], hb as [-> ?????? ?].
+    apply sigW_ty_inv in hA as [].
+    eapply TermConv; [|exact Heq]; now eapply TermEqSigWRed.
+  Qed.
+
+  Lemma obs_sr_eqTyHead Γ T A B : isHeadType A -> isHeadType B -> [Γ |- tEqTy A B : T] ->
+    [Γ |- tEqTy A B ≅ eqTyRed A B : T].
+  Proof.
+    intros h1 h2 H; apply termGen' in H as [? [[-> hA hB] Heq]].
+    eapply TermConv; [|exact Heq]; now eapply TermEqTyRed.
+  Qed.
+
+  (** Computation of [tCast]. *)
+  Lemma obs_sr_castRefl Γ T A e t : [Γ |- tCast A A e t : T] -> [Γ |- tCast A A e t ≅ t : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    eapply TermConv; [|exact Heq]; eapply TermCastRefl; tea; now eapply TypeRefl.
+  Qed.
+
+  Lemma obs_sr_castUniv Γ T s s' e t : [Γ |- tCast (tSort s) (tSort s') e t : T] ->
+    [Γ |- tCast (tSort s) (tSort s') e t ≅ t : T].
+  Proof. destruct s, s'; apply obs_sr_castRefl. Qed.
+
+  Lemma obs_sr_castPrf Γ T P Q e t : [Γ |- tCast (tPrf P) (tPrf Q) e t : T] ->
+    [Γ |- tCast (tPrf P) (tPrf Q) e t ≅ tPapp (pFst (pImp P Q) (pImp Q P) e) t : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    pose proof (obs_prf_ty_inv _ _ hA) as hP; pose proof (obs_prf_ty_inv _ _ hB) as hQ.
+    pose proof (obs_eqTy_conv _ _ _ HeadPrf HeadPrf hA hB _ he) as he'.
+    cbn in he'; unfold pIff in he'.
+    pose proof (obs_pFst _ _ _ _ (obs_pImp _ _ _ hP hQ) (obs_pImp _ _ _ hQ hP) he') as hf.
+    pose proof (obs_papp_imp _ _ _ _ _ hP hQ hf ht) as hr.
+    eapply TermConv; [|exact Heq].
+    eapply TermProofIrr; tea.
+    now eapply wfTermCast.
+  Qed.
+
+  Lemma obs_sr_castPi Γ T gr A B A' B' e f : [Γ |- tCast (tProd gr A B) (tProd gr A' B') e f : T] ->
+    [Γ |- tCast (tProd gr A B) (tProd gr A' B') e f ≅ castPi gr A B A' B' e f : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    apply prod_ty_inv in hA as [], hB as [].
+    eapply TermConv; [|exact Heq]; now eapply TermCastPiRed.
+  Qed.
+
+  Lemma obs_sr_castSig Γ T gr A B A' B' e t : [Γ |- tCast (tSig gr A B) (tSig gr A' B') e t : T] ->
+    [Γ |- tCast (tSig gr A B) (tSig gr A' B') e t ≅ castSig gr A B A' B' e t : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    apply sig_ty_inv in hA as [], hB as [].
+    eapply TermConv; [|exact Heq]; now eapply TermCastSigRed.
+  Qed.
+
+  Lemma obs_sr_castSigWPair Γ T gr A B A' B' e g0 A0 B0 a b :
+    [Γ |- tCast (tSigW gr A B) (tSigW gr A' B') e (tPairW g0 A0 B0 a b) : T] ->
+    [Γ |- tCast (tSigW gr A B) (tSigW gr A' B') e (tPairW g0 A0 B0 a b) ≅ castSigW gr A B A' B' e a b : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    apply obs_pairW_inv in ht as [-> ?????? ?].
+    apply sigW_ty_inv in hA as [], hB as [].
+    eapply TermConv; [|exact Heq]; now eapply TermCastSigWRed.
+  Qed.
+
+  Lemma obs_sr_castListNil Γ T A A' e A0 : [Γ |- tCast (tList A) (tList A') e (tNil A0) : T] ->
+    [Γ |- tCast (tList A) (tList A') e (tNil A0) ≅ tNil A' : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    apply obs_nil_inv in ht as [].
+    apply list_ty_inv in hA, hB.
+    eapply TermConv; [|exact Heq]; now eapply TermCastListNilRed.
+  Qed.
+
+  Lemma obs_sr_castListCons Γ T A A' e A0 h tl : [Γ |- tCast (tList A) (tList A') e (tCons A0 h tl) : T] ->
+    [Γ |- tCast (tList A) (tList A') e (tCons A0 h tl)
+      ≅ tCons A' (tCast A A' e h) (tCast (tList A) (tList A') e tl) : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    apply obs_cons_inv in ht as [].
+    apply list_ty_inv in hA, hB.
+    eapply TermConv; [|exact Heq]; now eapply TermCastListConsRed.
+  Qed.
+
+  Lemma obs_refl_inv Γ A x y A0 x0 y0 p : [Γ |- tRefl A0 x0 y0 p : tId A x y] ->
+    [× [Γ |- A0], [Γ |- x0 : A], [Γ |- y0 : A], [Γ |- A ≅ A0], [Γ |- x ≅ x0 : A],
+      [Γ |- y ≅ y0 : A] & [Γ |- p : tPrf (tEq A x y)]].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA0 hx0 hy0 hp] Heq]].
+    apply id_ty_inj in Heq as [eA ex ey].
+    split; tea.
+    - now eapply wfTermConv.
+    - now eapply wfTermConv.
+    - now eapply TypeSym.
+    - eapply TermConv; [|exact eA]; now eapply TermSym.
+    - eapply TermConv; [|exact eA]; now eapply TermSym.
+    - eapply wfTermConv; [exact hp|].
+      eapply TypePrfCong, TermEqCong; tea.
+  Qed.
+
+  Lemma obs_sr_castIdRefl Γ T A x y A' x' y' e A0 x0 y0 p :
+    [Γ |- tCast (tId A x y) (tId A' x' y') e (tRefl A0 x0 y0 p) : T] ->
+    [Γ |- tCast (tId A x y) (tId A' x' y') e (tRefl A0 x0 y0 p)
+      ≅ tRefl A' x' y' (castIdProof A x y A' x' y' e p) : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA hB he ht] Heq]].
+    apply obs_refl_inv in ht as [].
+    apply id_ty_inv in hA as [], hB as [].
+    eapply TermConv; [|exact Heq]; now eapply TermCastIdReflRed.
+  Qed.
+
+  (** J on a Forded reflexivity proof. *)
+  Lemma obs_sr_idElimRefl Γ T A x P hr y A' x' y' p :
+    [Γ |- tIdElim A x P hr y (tRefl A' x' y' p) : T] ->
+    [Γ |- tIdElim A x P hr y (tRefl A' x' y' p) ≅ idElimFord A x P hr y A' x' y' p : T].
+  Proof.
+    intros H; apply termGen' in H as [? [[-> hA hx hP hhr hy he] Heq]].
+    apply obs_refl_inv in he as [].
+    assert [Γ |- A'] by boundary.
+    eapply TermConv; [|exact Heq]; eapply TermIdElimRefl; tea.
+  Qed.
+
+End ObsSubjectReduction.
+
 (** ** Subject reduction *)
 
 Section SubjectReduction.
@@ -669,15 +1030,7 @@ Section SubjectReduction.
       }
       eapply TermConv; tea; refold.
       now econstructor.
-    - apply termGen' in Hty as [? [[-> ????? h]]].
-      apply termGen' in h as [? [[->] h']].
-      pose proof h' as []%id_ty_inj.
-      econstructor; tea.
-      econstructor; tea.
-      + now econstructor. 
-      + now econstructor.
-      + eapply TermConv; refold; [etransitivity; tea|]; now symmetry.
-      + eapply TermConv; refold; now symmetry.
+    - (* idElimRefl *) now eapply obs_sr_idElimRefl.
     - apply termGen' in Hty as [? [[-> ????? h]]].
       econstructor; tea; econstructor; tea.
       all: now first [eapply TypeRefl |eapply TermRefl| eauto].
@@ -719,6 +1072,53 @@ Section SubjectReduction.
       + now eapply TypeSym.
       + now eapply wfTermConv.
       + now eapply wfTermConv.
+    - (* eqSubst *) now eapply obs_sr_eqSubst.
+    - (* eqUniv *) now eapply obs_sr_eqUniv.
+    - (* eqProp *) now eapply obs_sr_eqProp.
+    - (* eqPrf *) now eapply obs_sr_eqPrf.
+    - (* eqEmpty *) now eapply obs_sr_eqEmpty.
+    - (* eqIdTy *) now eapply obs_sr_eqIdTy.
+    - (* eqPiRed *) now eapply obs_sr_eqPi.
+    - (* eqSigRed *) now eapply obs_sr_eqSig.
+    - (* eqNatSubstL *) now eapply obs_sr_eqL.
+    - (* eqNatZeroSubstR *) now eapply obs_sr_eqR.
+    - (* eqNatSuccSubstR *) now eapply obs_sr_eqR.
+    - (* eqNatZZ *) now eapply obs_sr_eqNatZZ.
+    - (* eqNatZS *) now eapply obs_sr_eqNatZS.
+    - (* eqNatSZ *) now eapply obs_sr_eqNatSZ.
+    - (* eqNatSS *) now eapply obs_sr_eqNatSS.
+    - (* eqListSubstL *) now eapply obs_sr_eqL.
+    - (* eqListNilSubstR *) now eapply obs_sr_eqR.
+    - (* eqListConsSubstR *) now eapply obs_sr_eqR.
+    - (* eqListNN *) now eapply obs_sr_eqListNN.
+    - (* eqListNC *) now eapply obs_sr_eqListNC.
+    - (* eqListCN *) now eapply obs_sr_eqListCN.
+    - (* eqListCC *) now eapply obs_sr_eqListCC.
+    - (* eqSigWSubstL *) now eapply obs_sr_eqL.
+    - (* eqSigWSubstR *) now eapply obs_sr_eqR.
+    - (* eqSigWPair *) now eapply obs_sr_eqSigWPair.
+    - (* eqTySubstL *) now eapply obs_sr_eqTyL.
+    - (* eqTySubstR *) now eapply obs_sr_eqTyR.
+    - (* eqTyHead *) now eapply obs_sr_eqTyHead.
+    - (* castSubstL *) now eapply obs_sr_castL.
+    - (* castSubstR *) now eapply obs_sr_castR.
+    - (* castUniv *) now eapply obs_sr_castUniv.
+    - (* castNat *) now eapply obs_sr_castRefl.
+    - (* castEmpty *) now eapply obs_sr_castRefl.
+    - (* castProp *) now eapply obs_sr_castRefl.
+    - (* castPrf *) now eapply obs_sr_castPrf.
+    - (* castPiRed *) now eapply obs_sr_castPi.
+    - (* castSigRed *) now eapply obs_sr_castSig.
+    - (* castSigWSubst *) now eapply obs_sr_castT.
+    - (* castSigWPair *) now eapply obs_sr_castSigWPair.
+    - (* castListSubst *) now eapply obs_sr_castT.
+    - (* castListNil *) now eapply obs_sr_castListNil.
+    - (* castListCons *) now eapply obs_sr_castListCons.
+    - (* castIdSubst *) now eapply obs_sr_castT.
+    - (* castIdRefl *) now eapply obs_sr_castIdRefl.
+    - (* castSubstRNe *) now eapply obs_sr_castR.
+    - (* castSubstNeH *) now eapply obs_sr_castT.
+    - (* castSubstNeN *) now eapply obs_sr_castT.
   Qed.
 
   Theorem subject_reduction_one_type Γ A A' :
