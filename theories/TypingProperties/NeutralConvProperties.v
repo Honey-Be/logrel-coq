@@ -802,25 +802,180 @@ Section NeuConvProperties.
       now eapply conv_neu_typing.
   Qed.
 
-  Lemma conv_neu_trans Γ A n1 n2 n3 :
-    [Γ |- n1 ~ n2 : A] ->
-    [Γ |- n2 ~ n3 : A] ->
-    [Γ |- n1 ~ n3 : A].
+  (** Stage OB: tactics for the transitivity of the strong neutral comparison. *)
+  Definition obs_isType_of_head {A} (h : isHeadType A) : isType A :=
+    match h with
+    | HeadSort => UnivType | HeadProd => ProdType | HeadNat => NatType | HeadEmpty => EmptyType
+    | HeadSig => SigType | HeadId => IdType | HeadSigW => SigWType | HeadList => ListType
+    | HeadProp => PropSortType | HeadPrf => PrfType
+    end.
+
+  Lemma obs_head_ne_conv Γ A B : isHeadType A -> whne B -> [Γ |- A ≅ B] -> False.
   Proof.
-    intros H H'.
-    induction H in n3, H' |- *.
-    1-10: eapply neuConvGen in H' ; cbn in * ; refold ; prod_hyp_splitter ; subst.
+    intros hA hB e.
+    pose proof (ty_conv_inj _ _ _ (obs_isType_of_head hA) (NeType hB) e) as h.
+    destruct hA; exact h.
+  Qed.
+
+  Lemma obs_ne_head_conv Γ A B : whne A -> isHeadType B -> [Γ |- A ≅ B] -> False.
+  Proof.
+    intros hA hB e.
+    pose proof (ty_conv_inj _ _ _ (NeType hA) (obs_isType_of_head hB) e) as h.
+    destruct hB; exact h.
+  Qed.
+
+  Lemma obs_head_neq_conv Γ A B : isHeadType A -> isHeadType B -> head_eqb A B = false ->
+    [Γ |- A ≅ B] -> False.
+  Proof.
+    intros hA hB hn e.
+    pose proof (ty_conv_inj _ _ _ (obs_isType_of_head hA) (obs_isType_of_head hB) e) as h.
+    destruct hA, hB; cbn in h, hn; try discriminate; try exact h.
+    all: prod_hyp_splitter; subst; rewrite PeanoNat.Nat.eqb_refl in hn; discriminate.
+  Qed.
+
+  Ltac obs_raw :=
+    cbv delta [conv_neu_ty conv_type conv_term typing wf_type wf_context ConvNeuConv_Decl
+      ConvType_Decl ConvTerm_Decl Typing_Decl WfType_Decl WfContext_Decl] beta in *.
+
+  Ltac obs_sat_whne :=
+    repeat match goal with
+    | h : DeclNeutralConversion _ _ ?a ?b |- _ =>
+      lazymatch goal with
+      | _ : whne a, _ : whne b |- _ => fail
+      | _ => let w1 := fresh "wa" in let w2 := fresh "wb" in
+             destruct (conv_neu_ne _ _ _ _ h) as [w1 w2]
+      end
+    end.
+
+  Ltac obs_absurd :=
+    obs_sat_whne;
+    solve
+    [ match goal with h : whne _ |- _ => solve [inversion h] end
+    | match goal with h : whne ?t, hh : isHeadType ?t |- _ => exact (False_rect _ (isHeadType_whne hh h)) end
+    | match goal with h : ConvTypeDecl _ ?A ?B, hA : isHeadType ?A, hB : whne ?B |- _ =>
+        exact (False_rect _ (obs_head_ne_conv _ _ _ hA hB h)) end
+    | match goal with h : ConvTypeDecl _ ?A ?B, hA : whne ?A, hB : isHeadType ?B |- _ =>
+        exact (False_rect _ (obs_ne_head_conv _ _ _ hA hB h)) end
+    | match goal with h : ConvTypeDecl _ ?A ?B, hA : isHeadType ?A, hB : isHeadType ?B,
+        hn : head_eqb ?A ?B = false |- _ => exact (False_rect _ (obs_head_neq_conv _ _ _ hA hB hn h)) end
+    | match goal with hn : head_eqb _ _ = false |- _ =>
+        solve [cbn in hn; rewrite ?PeanoNat.Nat.eqb_refl in hn; discriminate] end ].
+
+  (** Conversion of types from hypotheses: a chain of at most three of them, each possibly
+      symmetric, and each a conversion or a neutral comparison at [U]. *)
+  Ltac obs_cv1 :=
+    multimatch goal with
+    | h : ConvTypeDecl _ _ _ |- _ => exact h
+    | h : ConvTypeDecl _ _ _ |- _ => exact (TypeSym h)
+    | h : DeclNeutralConversion _ U _ _ |- _ => exact (convUniv (conv_neu_sound _ _ _ _ h))
+    | h : DeclNeutralConversion _ U _ _ |- _ => exact (TypeSym (convUniv (conv_neu_sound _ _ _ _ h)))
+    end.
+
+  Ltac obs_cv :=
+    first
+    [ obs_cv1
+    | (eapply TypeRefl; obs_bdn)
+    | (eapply TypeTrans; [obs_cv1 | obs_cv1])
+    | (eapply TypeTrans; [obs_cv1 | eapply TypeTrans; [obs_cv1 | obs_cv1]]) ].
+
+  Ltac obs_eass := multimatch goal with h : DeclNeutralConversion _ _ _ _ |- _ => exact h end.
+
+  Ltac obs_ne_piece :=
+    first [ assumption | (eapply neuConvConv; [obs_eass | obs_cv]) ].
+
+  Ltac obs_tm_piece :=
+    first [ assumption | (eapply TermConv; [eassumption | obs_cv]) ].
+
+  Ltac obs_tc IHout :=
+    first
+    [ assumption
+    | obs_whne
+    | obs_cv
+    | (eapply IHout; [solve [eauto with subterm_relation] | obs_eass | obs_ne_piece])
+    | (eapply neuConvConv;
+        [eapply IHout; [solve [eauto with subterm_relation] | obs_eass | obs_ne_piece] | obs_cv])
+    | match goal with ih : DeclNeutralConversion _ _ _ _ -> DeclNeutralConversion _ _ _ _ ->
+          DeclNeutralConversion _ _ _ _ |- _ =>
+        eapply ih; [eassumption | obs_ne_piece] end
+    | (eapply TermTrans; [eassumption | obs_tm_piece]) ].
+
+  Ltac obs_trans_build IHout :=
+    first
+    [ (eapply neuConvEq; obs_tc IHout)
+    | (eapply neuConvEqNatL; obs_tc IHout)
+    | (eapply neuConvEqNatZeroR; obs_tc IHout)
+    | (eapply neuConvEqNatSuccR; obs_tc IHout)
+    | (eapply neuConvEqListL; obs_tc IHout)
+    | (eapply neuConvEqListNilR; obs_tc IHout)
+    | (eapply neuConvEqListConsR; obs_tc IHout)
+    | (eapply neuConvEqSigWL; obs_tc IHout)
+    | (eapply neuConvEqSigWR; obs_tc IHout)
+    | (eapply neuConvEqTyL; obs_tc IHout)
+    | (eapply neuConvEqTyR; obs_tc IHout)
+    | (eapply neuConvCastL; obs_tc IHout)
+    | (eapply neuConvCastR; obs_tc IHout)
+    | (eapply neuConvCastHead; obs_tc IHout)
+    | (eapply neuConvCastSigW; obs_tc IHout)
+    | (eapply neuConvCastList; obs_tc IHout)
+    | (eapply neuConvCastId; obs_tc IHout)
+    | (eapply neuConvCastReflL; obs_tc IHout)
+    | (eapply neuConvConv; [eapply neuConvCastReflR; obs_tc IHout | obs_cv])
+    | (eapply neuConvConv; [obs_tc IHout | obs_cv]) ].
+
+  Ltac obs_trans_case IHout :=
+    cbn in *; try (match goal with H' : _ + _ |- _ => destruct H' as [H'|H'] end);
+    prod_hyp_splitter; subst; obs_raw;
+    repeat match goal with
+      | h : EqNeuData _ _ _ _ _ _ _ |- _ => inversion h; subst; clear h
+      | h : EqTyNeuData _ _ _ _ _ |- _ => inversion h; subst; clear h
+      | h : CastNeuData _ _ _ _ _ _ _ _ _ |- _ => inversion h; subst; clear h
+    end; obs_raw;
+    first [ obs_absurd | (obs_sat_whne; obs_trans_build IHout) ].
+
+  (** Transitivity, by induction on the derivation of [n1 ~ n2], inside a well-founded induction on
+      [n3]: Cast-Refl on the right of the second derivation ([neuGenData], second component) recurses
+      on the argument of the cast, a subterm of [n3], with the same first derivation.  The first
+      derivation is also given whole ([Hc]) for that case. *)
+  Lemma conv_neu_trans_aux Γ n3 :
+    (forall n3', term_subterm n3' n3 -> forall n1 n2 A,
+      [Γ |- n1 ~ n2 : A] -> [Γ |- n2 ~ n3' : A] -> [Γ |- n1 ~ n3' : A]) ->
+    forall n1 n2 A, [Γ |- n1 ~ n2 : A] -> [Γ |- n1 ~ n2 : A] -> [Γ |- n2 ~ n3 : A] ->
+      [Γ |- n1 ~ n3 : A].
+  Proof.
+    intros IHout n1 n2 A H Hc H'.
+    induction H in Hc, H' |- *.
+    (* Conversion *)
+    30: { eapply neuConvConv; [|eassumption].
+          eapply IHDeclNeutralConversion; [exact H|].
+          eapply neuConvConv; [exact H'|now eapply TypeSym]. }
+    (* Cast-Refl on the left *)
+    28: { eapply neuConvCastReflL; [assumption|assumption|assumption|].
+          eapply IHDeclNeutralConversion; [exact H|].
+          eapply neuConvConv; [exact H'|now eapply TypeSym]. }
+    (* Cast-Refl on the right of the second derivation *)
+    all: apply neuConvGen in H' as [H'|(Ar&Br&er&ur&[-> wr hABr her Hr hBAr])];
+      [ | eapply neuConvConv; [eapply neuConvCastReflR; [exact wr|exact hABr|exact her|] | exact hBAr];
+          eapply neuConvConv;
+          [ eapply IHout; [eauto with subterm_relation | exact Hc
+                          | eapply neuConvConv; [exact Hr | exact (TypeTrans hABr hBAr)]]
+          | exact (TypeSym (TypeTrans hABr hBAr)) ] ].
+    11-28: obs_trans_case IHout.
+    1-10: cbn in H' ; refold ; prod_hyp_splitter ; subst.
     - now econstructor.
-    - eapply conv_neu_typing in H.
-      2: clear H ; eauto using conv_neu_sound with boundary.
+    - pose proof H as Hd.
+      eapply conv_neu_typing in H.
+      2: clear H Hd ; eauto using conv_neu_sound with boundary.
       econstructor ; eauto.
-      + eapply IHDeclNeutralConversion.
+      + eapply IHout; [eauto with subterm_relation | exact Hd |].
         econstructor ; eauto.
         now apply TypeSym.
       + eapply TermTrans ; eauto.
         econstructor ; tea.
         now eapply prod_ty_inj in H.
-    - econstructor ; eauto.
+    - match goal with h : [Γ |- n' ~ ?m : tNat] |- _ =>
+        assert [Γ |- n ~ m : tNat] by (eapply IHout; [eauto with subterm_relation | exact H | exact h])
+      end.
+      econstructor ; eauto.
       + now eapply TypeTrans.
       + eapply TermTrans ; tea.
         econstructor ; tea.
@@ -830,15 +985,18 @@ Section NeuConvProperties.
         econstructor ; tea.
         eapply TypeSym, elimSuccHypTy_conv ; tea.
         all: boundary.
-    - econstructor ; eauto.
+    - match goal with h : [Γ |- e' ~ ?m : tEmpty] |- _ =>
+        assert [Γ |- e ~ m : tEmpty] by (eapply IHout; [eauto with subterm_relation | exact H | exact h])
+      end.
+      econstructor ; eauto.
       now eapply TypeTrans.
     - econstructor ; eauto.
-      eapply IHDeclNeutralConversion.
+      eapply IHout; [eauto with subterm_relation | exact H |].
       econstructor ; tea.
       eapply TypeSym, conv_neu_typing ; tea.
       eauto using conv_neu_sound with boundary.
     - econstructor ; eauto.
-      eapply IHDeclNeutralConversion.
+      eapply IHout; [eauto with subterm_relation | exact H |].
       econstructor ; tea.
       eapply TypeSym, conv_neu_typing ; tea.
       eauto using conv_neu_sound with boundary.
@@ -870,14 +1028,13 @@ Section NeuConvProperties.
         * cbn.
           eapply TermSym ; refold.
           replace (tId _ _ _) with (tId A x x') by now bsimpl.
-          econstructor.
-          1: now econstructor.
+          eapply TermConv; [eapply obs_reflAt_conv; first [assumption | boundary] |].
           constructor ; tea.
           all: now constructor ; boundary.
       + eapply TermTrans ; eauto ; refold.
         econstructor ; tea.
         now apply TypeSym.
-      + eapply IHDeclNeutralConversion ; eauto.
+      + eapply IHout; [eauto with subterm_relation | exact H |].
         econstructor ; tea.
         eapply TypeSym.
         now econstructor.
@@ -901,7 +1058,7 @@ Section NeuConvProperties.
       eapply neuConvProdRec.
       + eapply TypeTrans; [exact c|].
         eapply stability1; tea.
-      + eapply IHDeclNeutralConversion.
+      + eapply IHout; [eauto with subterm_relation | exact H |].
         eapply neuConvConv; [exact hn2| now eapply TypeSym].
       + eapply TermTrans; [exact c0|].
         eapply TermConv; refold.
@@ -923,14 +1080,22 @@ Section NeuConvProperties.
       + eapply TermTrans; [eassumption|].
         eapply TermConv; refold; [eassumption|].
         eapply TypeSym, elimConsHypTy_conv; tea.
-      + eapply IHDeclNeutralConversion.
+      + eapply IHout; [eauto with subterm_relation | exact H |].
         eapply neuConvConv; [eassumption| now eapply TypeSym].
     - eapply neuConvPAbsurd; tea; now eapply TypeTrans.
-    - econstructor ; eauto.
-      eapply IHDeclNeutralConversion.
-      econstructor ; eauto.
-      now eapply TypeSym.
   Qed.
+
+  Lemma conv_neu_trans Γ A n1 n2 n3 :
+    [Γ |- n1 ~ n2 : A] ->
+    [Γ |- n2 ~ n3 : A] ->
+    [Γ |- n1 ~ n3 : A].
+  Proof.
+    revert n1 n2 A.
+    pattern n3; apply (well_founded_induction_type well_founded_term_subterm); clear n3.
+    intros n3 IH n1 n2 A H H'.
+    exact (conv_neu_trans_aux Γ n3 IH n1 n2 A H H H').
+  Qed.
+
 
 End NeuConvProperties.
 
