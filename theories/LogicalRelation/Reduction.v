@@ -266,4 +266,31 @@ Proof.
   + etransitivity;[|tea]; tea.
 Qed.
 
+(** Stage OB: reduction forwards.  A term is related to the weak-head normal form it reduces to,
+    and to anything a reduct of it is related to: by determinism of reduction, the reduct and the
+    term have the same weak-head normal form.  Only untyped reduction is needed. *)
+Lemma redTmWhnfFwd {Γ l A B t t' u} {RA : [Γ ||-<l> A ≅ B]}
+  (Rtt' : [Γ ||-<l> t ≅ t' : A | RA]) : [t ⤳* u] -> whnf u -> [Γ ||-<l> t ≅ u : A | RA].
+Proof.
+  intros r w.
+  pose proof (redTmFwd' Rtt') as [R1 _ _ _ _].
+  assert (e : (whredtmL Rtt').(tmred_whnf) = u).
+  { eapply whred_det; [eapply tmred_whnf_whnf|exact w| |exact r].
+    eapply redtm_sound, tmr_wf_red, tmred_whnf_red. }
+  rewrite e in R1; exact R1.
+Qed.
+
+Lemma redTmFwdRel {Γ l A B t t' u u'} {RA : [Γ ||-<l> A ≅ B]}
+  (Rtt' : [Γ ||-<l> t ≅ t' : A | RA]) (Ruu' : [Γ ||-<l> u ≅ u' : A | RA]) :
+  [t ⤳* u] -> [Γ ||-<l> t ≅ u' : A | RA].
+Proof.
+  intros r.
+  pose proof (redTmFwd' Ruu') as [_ R2 R3 _ _].
+  assert (rn : [u ⤳* (whredtmL Ruu').(tmred_whnf)])
+    by (eapply redtm_sound, tmr_wf_red, tmred_whnf_red).
+  assert (rtn : [t ⤳* (whredtmL Ruu').(tmred_whnf)]) by (etransitivity; [exact r|exact rn]).
+  pose proof (redTmWhnfFwd Rtt' rtn (tmred_whnf_whnf _)) as R1.
+  etransitivity; [exact R1|etransitivity; [exact R2|exact R3]].
+Qed.
+
 End Reduction.

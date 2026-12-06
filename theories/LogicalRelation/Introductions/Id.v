@@ -218,6 +218,83 @@ Proof.
   - exact (lrefl (eqPrfConv RA Rxx' Rxx')).
 Qed.
 
+(** The reduct of J on two related Forded reflexivity proofs: casts of the refl cases along the
+    motive.  The reflexivity proof on the right is described by the data of [IdPropEq.reflReq]. *)
+Lemma idElimFordCongRed {Γ l A A' x x' P P' hr hr' y y' B z w B' z' w' q q'}
+  (RA : [Γ ||-<l> A ≅ A'])
+  (Rxx' : [RA | _ ||- x ≅ x' : _])
+  (RIAxx : [Γ ||-<l> tId A x x ≅ tId A' x' x'])
+  (RP : forall {y y' e e'}
+    (Ryy' : [RA | _ ||- y ≅ y' : _])
+    {RIAxy : [Γ ||-<l> tId A x y ≅ tId A' x' y']}
+    (Ree' : [ RIAxy | _ ||- e ≅ e' : _]),
+    [Γ ||-<l> P[e .: y..] ≅ P'[e' .: y'..]])
+  (RPw : forall Δ (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) y y' e e'
+    (RAρ : [Δ ||-<l> A⟨ρ⟩ ≅ A'⟨ρ⟩])
+    (Ryy' : [RAρ | Δ ||- y ≅ y' : _])
+    (RIAxy : [Δ ||-<l> tId A⟨ρ⟩ x⟨ρ⟩ y ≅ tId A'⟨ρ⟩ x'⟨ρ⟩ y'])
+    (Ree' : [RIAxy | Δ ||- e ≅ e' : _]),
+    [Δ ||-<l> P[e .: (y .: (ρ >> tRel))] ≅ P'[e' .: (y' .: (ρ >> tRel))]])
+  (Rrfl := (reflAtCongRed RA Rxx' RIAxx))
+  (Rhrhr' : [RP Rxx' Rrfl | _ ||- hr ≅ hr' : _])
+  (Ryy' : [RA | _ ||- y ≅ y' : _])
+  (RIAxy : [Γ ||-<l> tId A x y ≅ tId A' x' y'])
+  (Ree' : [RIAxy | _ ||- tRefl B z w q ≅ tRefl B' z' w' q' : _])
+  (hB' : [Γ |- B']) (cB' : [Γ |- A ≅ B'])
+  (Rz'A : [RA | Γ ||- x ≅ z' : _]) (Rw'A : [RA | Γ ||- y ≅ w' : _])
+  (hq : [Γ |- q : tPrf (tEq A x y)]) (hqR : [Γ |- q' : tPrf (tEq A x y)])
+  (hqo' : [Γ |- q' : tPrf (tEq B' z' w')]) :
+  [RP Ryy' Ree' | _ ||- idElimFord A x P hr y B z w q ≅ idElimFord A' x' P' hr' y' B' z' w' q' : _].
+Proof.
+  pose (RX := RP _ _ _ _ Rxx' _ Rrfl).
+  pose (RC := RP _ _ _ _ Ryy' _ Ree').
+  pose proof (escape RA) as hA; pose proof (escape (urefl RA)) as hA'.
+  pose proof (escapeEq RA) as cA.
+  pose proof (escapeTm _ Rxx') as (hx & hx0 & _).
+  pose proof (escapeTm _ Ryy') as (hy & hy0 & _).
+  assert (hx' : [Γ |- x' : A']) by (eapply ty_conv; [exact hx0|exact cA]).
+  assert (hy' : [Γ |- y' : A']) by (eapply ty_conv; [exact hy0|exact cA]).
+  pose proof (eqPrfConv RA Rxx' Ryy') as cP.
+  assert (hq'R : [Γ |- q' : tPrf (tEq A' x' y')]) by (eapply ty_conv; [exact hqR|exact cP]).
+  (* the reflexivity proofs at the parameters of J *)
+  pose proof (reflCongRed0 RA hA' cA Rxx' Ryy' hq hqR hq'R RIAxy) as Rr1.
+  pose proof (reflCongRed0 RA hB' cB' Rz'A Rw'A hq hqR hqo' RIAxy) as Rr2.
+  pose proof (RP _ _ _ _ Ryy' _ Rr2) as R1.
+  pose proof (RP _ _ _ _ Ryy' _ Rr1) as R3.
+  assert (RYL : [Γ ||-<l> P[(tRefl A x y q) .: y..] ≅ P[(tRefl B z w q) .: y..]])
+    by (etransitivity; [exact R1|symmetry; exact RC]).
+  assert (RYR : [Γ ||-<l> P'[(tRefl A' x' y' q') .: y'..] ≅ P'[(tRefl B' z' w' q') .: y'..]])
+    by (etransitivity; [symmetry; exact R3|exact R1]).
+  (* the proofs in the two casts *)
+  pose proof (escape RX) as hX; pose proof (escape (urefl RX)) as hX'.
+  pose proof (idElimProofTy RA Rxx' RPw (lrefl Ryy') hq hX) as he0.
+  assert (RA' : [Γ ||-<l> A' ≅ A]) by (symmetry; exact RA).
+  assert (Rx'x : [RA' | Γ ||- x' ≅ x : _]) by (symmetry; exact (irrLRSym RA RA' Rxx')).
+  pose proof (irrLRSym RA RA' (urefl Ryy')) as Ry'y'.
+  assert (RPwS : forall Δ (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) y0 y0' e0 e0'
+    (RAρ : [Δ ||-<l> A'⟨ρ⟩ ≅ A⟨ρ⟩])
+    (Ry0 : [RAρ | Δ ||- y0 ≅ y0' : _])
+    (RI0 : [Δ ||-<l> tId A'⟨ρ⟩ x'⟨ρ⟩ y0 ≅ tId A⟨ρ⟩ x⟨ρ⟩ y0'])
+    (Re0 : [RI0 | Δ ||- e0 ≅ e0' : _]),
+    [Δ ||-<l> P'[e0 .: (y0 .: (ρ >> tRel))] ≅ P[e0' .: (y0' .: (ρ >> tRel))]]).
+  { intros Δ ρ wfΔ y0 y0' e0 e0' RAρ Ry0 RI0 Re0.
+    assert (RAρ' : [Δ ||-<l> A⟨ρ⟩ ≅ A'⟨ρ⟩]) by (symmetry; exact RAρ).
+    assert (RI0' : [Δ ||-<l> tId A⟨ρ⟩ x⟨ρ⟩ y0' ≅ tId A'⟨ρ⟩ x'⟨ρ⟩ y0]) by (symmetry; exact RI0).
+    symmetry.
+    exact (RPw Δ ρ wfΔ y0' y0 e0' e0 RAρ' (symmetry (irrLRSym RAρ RAρ' Ry0)) RI0'
+      (symmetry (irrLRSym RI0 RI0' Re0))). }
+  pose proof (idElimProofTy RA' Rx'x RPwS Ry'y' hq'R hX') as he0'.
+  destruct (escapeProp (eqTyRedLR _ _ _ _ _ (lrefl RX) RYL)) as (_ & _ & cL).
+  destruct (escapeProp (eqTyRedLR _ _ _ _ _ (urefl RX) RYR)) as (_ & _ & cR).
+  assert (he : [Γ |- idElimProof A x P y q
+    : tPrf (tEqTy P[(reflAt A x) .: x..] P[(tRefl B z w q) .: y..])])
+    by (eapply ty_conv; [exact he0|exact (convty_term (convtm_prf cL))]).
+  assert (he' : [Γ |- idElimProof A' x' P' y' q'
+    : tPrf (tEqTy P'[(reflAt A' x') .: x'..] P'[(tRefl B' z' w' q') .: y'..])])
+    by (eapply ty_conv; [exact he0'|exact (convty_term (convtm_prf cR))]).
+  exact (castRed RX RC _ _ _ _ he he' Rhrhr').
+Qed.
+
 Lemma idElimPropCongRed {Γ l A A' x x' P P' hr hr' y y' e e'}
   (RA : [Γ ||-<l> A ≅ A'])
   (Rxx' : [RA | _ ||- x ≅ x' : _])
@@ -260,43 +337,8 @@ Proof.
     assert (hy' : [Γ |- y' : A']) by (eapply ty_conv; [exact hy0|exact cA]).
     pose proof (eqPrfConv RA Rxx' Ryy') as cP.
     assert (hq'R : [Γ |- q' : tPrf (tEq A' x' y')]) by (eapply ty_conv; [exact hqR|exact cP]).
-    (* the reflexivity proofs at the parameters of J *)
-    pose proof (reflCongRed0 RA hA' cA Rxx' Ryy' hq hqR hq'R RIAxy) as Rr1.
-    pose proof (reflCongRed0 RA hB' cB' Rz'A Rw'A hq hqR hqo' RIAxy) as Rr2.
-    pose proof (RP _ _ _ _ Ryy' _ Rr2) as R1.
-    pose proof (RP _ _ _ _ Ryy' _ Rr1) as R3.
-    assert (RYL : [Γ ||-<l> P[(tRefl A x y q) .: y..] ≅ P[(tRefl B z w q) .: y..]])
-      by (etransitivity; [exact R1|symmetry; exact RC]).
-    assert (RYR : [Γ ||-<l> P'[(tRefl A' x' y' q') .: y'..] ≅ P'[(tRefl B' z' w' q') .: y'..]])
-      by (etransitivity; [symmetry; exact R3|exact R1]).
-    (* the proofs in the two casts *)
-    pose proof (escape RX) as hX; pose proof (escape (urefl RX)) as hX'.
-    pose proof (idElimProofTy RA Rxx' RPw (lrefl Ryy') hq hX) as he0.
-    assert (RA' : [Γ ||-<l> A' ≅ A]) by (symmetry; exact RA).
-    assert (Rx'x : [RA' | Γ ||- x' ≅ x : _]) by (symmetry; exact (irrLRSym RA RA' Rxx')).
-    pose proof (irrLRSym RA RA' (urefl Ryy')) as Ry'y'.
-    assert (RPwS : forall Δ (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) y0 y0' e0 e0'
-      (RAρ : [Δ ||-<l> A'⟨ρ⟩ ≅ A⟨ρ⟩])
-      (Ry0 : [RAρ | Δ ||- y0 ≅ y0' : _])
-      (RI0 : [Δ ||-<l> tId A'⟨ρ⟩ x'⟨ρ⟩ y0 ≅ tId A⟨ρ⟩ x⟨ρ⟩ y0'])
-      (Re0 : [RI0 | Δ ||- e0 ≅ e0' : _]),
-      [Δ ||-<l> P'[e0 .: (y0 .: (ρ >> tRel))] ≅ P[e0' .: (y0' .: (ρ >> tRel))]]).
-    { intros Δ ρ wfΔ y0 y0' e0 e0' RAρ Ry0 RI0 Re0.
-      assert (RAρ' : [Δ ||-<l> A⟨ρ⟩ ≅ A'⟨ρ⟩]) by (symmetry; exact RAρ).
-      assert (RI0' : [Δ ||-<l> tId A⟨ρ⟩ x⟨ρ⟩ y0' ≅ tId A'⟨ρ⟩ x'⟨ρ⟩ y0]) by (symmetry; exact RI0).
-      symmetry.
-      exact (RPw Δ ρ wfΔ y0' y0 e0' e0 RAρ' (symmetry (irrLRSym RAρ RAρ' Ry0)) RI0'
-        (symmetry (irrLRSym RI0 RI0' Re0))). }
-    pose proof (idElimProofTy RA' Rx'x RPwS Ry'y' hq'R hX') as he0'.
-    destruct (escapeProp (eqTyRedLR _ _ _ _ _ (lrefl RX) RYL)) as (_ & _ & cL).
-    destruct (escapeProp (eqTyRedLR _ _ _ _ _ (urefl RX) RYR)) as (_ & _ & cR).
-    assert (he : [Γ |- idElimProof A x P y q
-      : tPrf (tEqTy P[(reflAt A x) .: x..] P[(tRefl B z w q) .: y..])])
-      by (eapply ty_conv; [exact he0|exact (convty_term (convtm_prf cL))]).
-    assert (he' : [Γ |- idElimProof A' x' P' y' q'
-      : tPrf (tEqTy P'[(reflAt A' x') .: x'..] P'[(tRefl B' z' w' q') .: y'..])])
-      by (eapply ty_conv; [exact he0'|exact (convty_term (convtm_prf cR))]).
-    pose proof (castRed RX RC _ _ _ _ he he' Rhrhr') as Rcast.
+    pose proof (idElimFordCongRed RA Rxx' RIAxx RP RPw Rhrhr' Ryy' RIAxy Ree' hB' cB' Rz'A Rw'A
+      hq hqR hqo') as Rcast.
     (* the two reductions *)
     pose proof (escapeTm _ Rhrhr') as (hhr & hhr0 & _).
     assert (hhr' : [Γ |- hr' : P'[(reflAt A' x') .: x'..]])
