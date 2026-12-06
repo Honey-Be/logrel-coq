@@ -5,6 +5,12 @@ From LogRel.Algorithmic Require Import Bundled TypedConvProperties.
 
 Import DeclarativeTypingProperties AlgorithmicTypedConvData BundledTypingData.
 
+#[local] Ltac sym_isType :=
+  eapply type_isType; [boundary|];
+  match goal with H : [_ |-[al] _ ~h _ ▹ _] |- _ => now eapply algo_conv_wh in H as [] end.
+#[local] Ltac sym_prop_refl :=
+  eapply TypeRefl; eapply wfTypeProp; eapply boundary_ctx_conv_l; eassumption.
+
 (** ** Symmetry *)
 
 Section Symmetry.
@@ -256,10 +262,12 @@ Section Symmetry.
              all: econstructor.
              all: boundary.
           -- eapply convtm_meta_conv.
-             1: econstructor.
-             4: reflexivity.
-             1-2: eassumption.
-             cbn; rewrite 2!wk1_ren_on, 2!shift_one_eq; now econstructor.
+             1: eapply obs_reflAt_conv.
+             8: reflexivity.
+             5-6: eassumption.
+             5: cbn; rewrite 2!wk1_ren_on, 2!shift_one_eq; reflexivity.
+             1-3: boundary.
+             eapply wfTermConv; refold; [boundary|eassumption].
         * eapply stability; [| now symmetry]; now boundary.
         * eapply stability; [| now symmetry]; now boundary.
       + eapply stability; tea;[| now symmetry].
@@ -356,6 +364,188 @@ Section Symmetry.
       eexists; split.
       1: eapply neuPAbsurdCongAlg; now eapply ihA.
       eapply stability; [exact hA|now symmetry].
+    (* Stage OB: stuck equalities and casts. *)
+    - intros * wA wA' ? [ihA dA] ? [iha da] ? [ihb db] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      assert [Γ |-[de] A ≅ A'] as eAA' by (eapply convUniv; now eapply conv_neu_sound).
+      edestruct ihA as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as ->%conv_univ_l; tea.
+      eexists; split.
+      1: eapply neuEqCongAlg; [exact wA'|exact wA|exact hT| |].
+      3: sym_prop_refl.
+      + eapply algo_conv_conv; [now eapply iha|now eapply conv_ctx_refl_r|..].
+        * eapply stability; [exact eAA'|exact HΔ'].
+        * eapply stability; [|exact HΔ']; boundary.
+        * eapply stability; [|exact HΔ']; boundary.
+      + eapply algo_conv_conv; [now eapply ihb|now eapply conv_ctx_refl_r|..].
+        * eapply stability; [exact eAA'|exact HΔ'].
+        * eapply stability; [|exact HΔ']; boundary.
+        * eapply stability; [|exact HΔ']; boundary.
+    - intros * ? [iha da] ? [ihb db] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct iha as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as ->%conv_nat_l; tea.
+      eexists; split; [eapply neuEqNatLAlg; [exact hT|now eapply ihb]|sym_prop_refl].
+    - intros * ? [ihb db] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct ihb as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as ->%conv_nat_l; tea.
+      eexists; split; [now eapply neuEqNatZeroRAlg|sym_prop_refl].
+    - intros * ? [ihm dm] ? [ihb db] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct ihb as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as ->%conv_nat_l; tea.
+      eexists; split; [eapply neuEqNatSuccRAlg; [now eapply ihm|exact hT]|sym_prop_refl].
+    - intros * ? [ihA dA] ? [iha da] ? [ihb db] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct iha as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as [Ax [-> _]]%conv_list_l; tea.
+      eexists; split.
+      1: eapply neuEqListLAlg; [now eapply ihA|exact hT|].
+      2: sym_prop_refl.
+      eapply algo_conv_conv; [now eapply ihb|now eapply conv_ctx_refl_r|..].
+      + eapply stability; [|exact HΔ']; now eapply TypeListCong.
+      + eapply stability; [|exact HΔ']; boundary.
+      + eapply stability; [|exact HΔ']; boundary.
+    - intros * ? [ihA dA] ? [ihb db] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct ihb as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as [Ax [-> _]]%conv_list_l; tea.
+      eexists; split; [eapply neuEqListNilRAlg; [now eapply ihA|exact hT]|sym_prop_refl].
+    - intros * ? [ihA dA] ? [ihh dh] ? [iht dt] ? [ihb db] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct ihb as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as [Ax [-> _]]%conv_list_l; tea.
+      eexists; split.
+      1: eapply neuEqListConsRAlg; [now eapply ihA| | |exact hT].
+      3: sym_prop_refl.
+      + eapply algo_conv_conv; [now eapply ihh|now eapply conv_ctx_refl_r|..].
+        * eapply stability; [exact dA|exact HΔ'].
+        * eapply stability; [|exact HΔ']; boundary.
+        * eapply stability; [|exact HΔ']; boundary.
+      + eapply algo_conv_conv; [now eapply iht|now eapply conv_ctx_refl_r|..].
+        * eapply stability; [|exact HΔ']; now eapply TypeListCong.
+        * eapply stability; [|exact HΔ']; boundary.
+        * eapply stability; [|exact HΔ']; boundary.
+    - intros * ? [ihA dA] ? [ihB dB] ? [iha da] ? [ihb db] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      assert [Γ |-[de] A] by boundary.
+      assert [|-[de] Γ,, A ≅ Δ,, A'] by (eapply conv_ccons; tea).
+      edestruct iha as [Tx [hT eT]]; tea.
+      eexists; split.
+      1: eapply neuEqSigWLAlg; [now eapply ihA|now eapply ihB|exact hT|].
+      2: sym_prop_refl.
+      eapply algo_conv_conv; [now eapply ihb|now eapply conv_ctx_refl_r|..].
+      + eapply stability; [|exact HΔ']; now eapply TypeSigWCong.
+      + eapply stability; [|exact HΔ']; boundary.
+      + eapply stability; [|exact HΔ']; boundary.
+    - intros * ? [ihA dA] ? [ihB dB] ? [iha1 da1] ? [iha2 da2] ? [ihb db] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      assert [Γ |-[de] A] by boundary.
+      assert [|-[de] Γ,, A ≅ Δ,, A'] by (eapply conv_ccons; tea).
+      assert [Γ |-[de] B[a1..] ≅ B'[a1'..]] by (eapply typing_subst1; tea).
+      edestruct ihb as [Tx [hT eT]]; tea.
+      eexists; split.
+      1: eapply neuEqSigWRAlg; [now eapply ihA|now eapply ihB| | |exact hT].
+      3: sym_prop_refl.
+      + eapply algo_conv_conv; [now eapply iha1|now eapply conv_ctx_refl_r|..].
+        * eapply stability; [exact dA|exact HΔ'].
+        * eapply stability; [|exact HΔ']; boundary.
+        * eapply stability; [|exact HΔ']; boundary.
+      + eapply algo_conv_conv; [now eapply iha2|now eapply conv_ctx_refl_r|..].
+        * eapply stability; [eassumption|exact HΔ'].
+        * eapply stability; [|exact HΔ']; boundary.
+        * eapply stability; [|exact HΔ']; boundary.
+    - intros * wA wA' ? [ihA dA] ? [ihB dB] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct ihA as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as ->%conv_univ_l; tea.
+      eexists; split; [eapply neuEqTyLAlg; [exact wA'|exact wA|exact hT|now eapply ihB]|sym_prop_refl].
+    - intros * hA hA' ? [ihA dA] wB wB' ? [ihB dB] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct ihB as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as ->%conv_univ_l; tea.
+      eexists; split.
+      1: eapply neuEqTyRAlg; [exact hA'|exact hA|now eapply ihA|exact wB'|exact wB|exact hT].
+      sym_prop_refl.
+    - intros * w w' wA wA' ? [ihA dA] ? [ihB dB] ? [iht dt] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct ihA as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as ->%conv_univ_l; tea.
+      edestruct iht as [Tx' [hT' eT']]; tea.
+      eexists; split.
+      1: eapply neuCastLAlg; [exact w'|exact w|exact wA'|exact wA|exact hT|now eapply ihB|exact hT'].
+      eapply stability; [exact dB|exact HΔ'].
+    - intros * hA hA' ? [ihA dA] wB wB' ? [ihB dB] ? [iht dt] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct ihB as [Tx [hT eT]]; tea.
+      assert (isType Tx) by sym_isType.
+      pose proof eT as ->%conv_univ_l; tea.
+      eexists; split.
+      1: eapply neuCastRAlg; [exact hA'|exact hA|now eapply ihA|exact wB'|exact wB|exact hT|].
+      + eapply algo_conv_conv; [now eapply iht|now eapply conv_ctx_refl_r|..].
+        * eapply stability; [exact dA|exact HΔ'].
+        * eapply stability; [|exact HΔ']; boundary.
+        * eapply stability; [|exact HΔ']; boundary.
+      + eapply stability; [|exact HΔ']; eapply convUniv; now eapply conv_neu_sound.
+    - intros * hA hB eAB hA' hB' eA'B' ? [ihA dA] ? [ihB dB] ? [iht dt] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      eexists; split.
+      1: eapply neuCastHeadAlg; [exact hA'|exact hB'|exact eA'B'|exact hA|exact hB|exact eAB
+        |now eapply ihA|now eapply ihB|].
+      + eapply algo_conv_conv; [now eapply iht|now eapply conv_ctx_refl_r|..].
+        * eapply stability; [exact dA|exact HΔ'].
+        * eapply stability; [|exact HΔ']; boundary.
+        * eapply stability; [|exact HΔ']; boundary.
+      + eapply stability; [exact dB|exact HΔ'].
+    - intros * ? [ihA dA] ? [ihC dC] ? [iht dt] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct iht as [Tx [hT eT]]; tea.
+      eexists; split.
+      1: eapply neuCastSigWAlg; [now eapply ihA|now eapply ihC|exact hT].
+      eapply stability; [exact dC|exact HΔ'].
+    - intros * ? [ihA dA] ? [ihC dC] ? [iht dt] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct iht as [Tx [hT eT]]; tea.
+      eexists; split.
+      1: eapply neuCastListAlg; [now eapply ihA|now eapply ihC|exact hT].
+      eapply stability; [exact dC|exact HΔ'].
+    - intros * ? [ihA dA] ? [ihC dC] ? [iht dt] _ Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      edestruct iht as [Tx [hT eT]]; tea.
+      eexists; split.
+      1: eapply neuCastIdAlg; [now eapply ihA|now eapply ihC|exact hT].
+      eapply stability; [exact dC|exact HΔ'].
+    - intros * w hAB [ihAB dAB] ? [iht dt] [hm hn] Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      pose proof hm as [? (?&[-> HA HB ? Ht]&?)%termGen'].
+      edestruct iht as [Tx' [hT' eT']]; tea.
+      pose proof dt as [_ hu _]%conv_neu_typing_unique.
+      eexists; split.
+      1: eapply neuCastReflRAlg; [exact w|eapply algo_conv_ty_ctx; tea|exact hT'].
+      eapply TypeTrans; [|exact eT'].
+      eapply stability; [|exact HΔ'].
+      eapply TypeTrans; [eapply TypeSym; exact dAB|].
+      eapply TypeSym; now eapply hu.
+    - intros * w hAB [ihAB dAB] ? [iht dt] [hm hn] Δ HΔ.
+      assert [|-[de] Δ ≅ Γ] as HΔ' by now symmetry.
+      pose proof hn as [? (?&[-> HA HB ? Ht]&?)%termGen'].
+      edestruct iht as [Tx' [hT' eT']]; tea.
+      pose proof dt as [_ _ hu]%conv_neu_typing_unique.
+      eexists; split.
+      1: eapply neuCastReflLAlg; [exact w|eapply algo_conv_ty_ctx; tea|exact hT'].
+      eapply stability; [|exact HΔ'].
+      eapply TypeTrans; [now eapply hu|exact dAB].
     - intros * ? IHm  **.
       edestruct IHm as [[A'' [IHm' Hconv]] ?] ; tea ; clear IHm.
       assert [Δ |-[de] A' ≅ A''] as Hconv'.

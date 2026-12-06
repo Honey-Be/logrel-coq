@@ -1008,6 +1008,20 @@ Section AlgoConvConv.
     all: now boundary.
   Qed.
 
+  (** Context conversion for algorithmic type conversion (the corollary above drops it). *)
+  Corollary algo_conv_ty_ctx Γ Γ' A B :
+    [Γ |-[al] A ≅ B] -> [|-[de] Γ' ≅ Γ] -> [Γ |-[de] A] -> [Γ |-[de] B] -> [Γ' |-[al] A ≅ B].
+  Proof.
+    intros Hconv HΓ hA hB.
+    pose proof bundled_conv_conv as Hind.
+    subst PTyEq' PTyRedEq' PNeEq' PNeRedEq' PTmEq' PTmRedEq'.
+    unfold BundledConvInductionConcl in Hind.
+    destruct Hind as [Hind _].
+    eapply Hind; tea.
+    split; tea.
+    symmetry in HΓ; now eapply boundary_ctx_conv_l in HΓ.
+  Qed.
+
 End AlgoConvConv.
 
 (** ** Lifting of algorithmic conversion from terms at the universe to types *)
