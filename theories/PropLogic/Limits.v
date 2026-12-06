@@ -10,6 +10,10 @@
        reduction is untyped.  [KLoop.v] shows what that rule does together with proofs
        that compute (as in Rocq): a well-typed term without weak-head normal form.  In J
        proofs do not compute (a proof application is a weak-head normal form, [whnf_tPapp]).
+       Stage OB changes this decision to "data move along equalities in [Prop] only by the
+       type-directed [tCast]": a cast reduces on the heads of its two types, never on its
+       proof, and its rule on convertible types (Cast-Refl, [cast A A e t ≡ t]) is a typed
+       conversion rule, not a reduction, which avoids the problem above.
 
     2. Consistency of J is proved in J's own truth model, not transferred from the
        lightweight system [DTTProp] of stages A–I by erasing the type annotations: J has η
@@ -81,21 +85,21 @@ Theorem sp_conv g :
 Proof. exact (TermPairEta (ty_var0 (wft_nat_nat_sig g))). Qed.
 
 Theorem eta_refl_typed g :
-  [ε,, tProd g tNat tNat |- tRefl (tProd g tNat tNat) (tRel 0) :
+  [ε,, tProd g tNat tNat |- tRefl (tProd g tNat tNat) (tRel 0) (tRel 0) (tEqRefl (tProd g tNat tNat) (tRel 0)) :
      tId (tProd g tNat tNat) (tRel 0) (tLambda g tNat (tApp g (tRel 1) (tRel 0)))].
 Proof.
   pose proof (wft_nat_nat_prod g) as hK.
   pose proof (wft_wk1 hK hK) as hK1; pose proof (ty_var0 hK) as h0.
-  exact (wfTermConv (wfTermRefl hK1 h0) (TypeIdCong (TypeRefl hK1) (TermRefl h0) (TermSym (eta_conv g)))).
+  exact (wfTermConv (wfTermRefl hK1 h0 h0 (wfTermEqRefl hK1 h0)) (TypeIdCong (TypeRefl hK1) (TermRefl h0) (TermSym (eta_conv g)))).
 Qed.
 
 Theorem sp_refl_typed g :
-  [ε,, tSig g tNat tNat |- tRefl (tSig g tNat tNat) (tRel 0) :
+  [ε,, tSig g tNat tNat |- tRefl (tSig g tNat tNat) (tRel 0) (tRel 0) (tEqRefl (tSig g tNat tNat) (tRel 0)) :
      tId (tSig g tNat tNat) (tRel 0) (tPair g tNat tNat (tFst g (tRel 0)) (tSnd g (tRel 0)))].
 Proof.
   pose proof (wft_nat_nat_sig g) as hK.
   pose proof (wft_wk1 hK hK) as hK1; pose proof (ty_var0 hK) as h0.
-  exact (wfTermConv (wfTermRefl hK1 h0) (TypeIdCong (TypeRefl hK1) (TermRefl h0) (TermSym (sp_conv g)))).
+  exact (wfTermConv (wfTermRefl hK1 h0 h0 (wfTermEqRefl hK1 h0)) (TypeIdCong (TypeRefl hK1) (TermRefl h0) (TermSym (sp_conv g)))).
 Qed.
 
 Section Translation.
