@@ -433,6 +433,14 @@ Section GenericTyping.
       [Γ |- e : tPrf (tEqTy A B)] ->
       [Γ |- t : A] ->
       [Γ |- tCast A B e t : B] ;
+    (** Stage OB: the type of a proof follows its proposition along reduction.  Casts reduce their
+      type arguments, and the proof they carry must then be typed at the reduced equality; there is
+      no generic congruence for [tEqTy] (it is not a weak-head normal form), so this is the form in
+      which the typing instances provide the conversion [tPrf P ≅ tPrf P']. *)
+    ty_prf_red {Γ e P P'} :
+      [Γ |- e : tPrf P] ->
+      [Γ |- P ⤳* P' : tProp] ->
+      [Γ |- e : tPrf P'] ;
   }.
 
   Class ConvTypeProperties :=

@@ -971,6 +971,9 @@ Module WeakDeclarativeTypingProperties.
     - intros.
       econstructor ; tea.
       now apply TypeSym, RedConvTyC.
+    - intros * he hr.
+      eapply wfTermConv; [exact he|].
+      now eapply TypePrfCong, RedConvTeC.
   Qed.
 
   #[export, refine] Instance ConvTypeDeclProperties : ConvTypeProperties (ta := de) := {}.

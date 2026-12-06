@@ -21,6 +21,7 @@ theories/Syntax/Sections.v
 theories/Syntax/All.v
 
 theories/GenericTyping.v
+theories/GenericObsTyping.v
 theories/DeclarativeTyping.v
 
 theories/TypingProperties/DeclarativeProperties.v
