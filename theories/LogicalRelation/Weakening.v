@@ -233,6 +233,7 @@ Section Weakenings.
     - eapply wkRedTm; now destruct IA.
     - eapply wkRedTm; now destruct IA.
     - apply perLRTm.
+    - exact (convty_wk ρ wfΔ IA.(IdRedTy.eqPrf)).
   Defined.
 
   Lemma wkList@{i j k l} {Γ l A B} (LA : ListRedTy@{i j k l} Γ l A B)

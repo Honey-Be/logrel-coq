@@ -30,6 +30,11 @@ Module IdRedTyPack.
     rhsRed : [ tyRed | Γ ||- rhsL ≅ rhsR : _ ] ;
     (* Bake in PER property for reducible conversion at ty  to cut dependency cycles *)
     tyPER : PER tyRed.(LRPack.eqTm) ;
+    (** Stage OB: the propositions [Eq] of the two sides are convertible.  Reflexivity proofs are
+        typed at the parameters of the left side, and this moves them to the right side; it is
+        baked in, like [tyPER], because the congruence of [tEq] is a theorem about the logical
+        relation (it needs the reducibility of casts), not a rule of the generic interface. *)
+    eqPrf : [Γ |- tPrf (tEq tyL lhsL rhsL) ≅ tPrf (tEq tyR lhsR rhsR)] ;
   }.
 
   Record IdRedTyAdequate@{i j} `{ta : tag} `{WfContext ta} `{WfType ta} `{RedType ta} `{ConvType ta}
@@ -60,7 +65,9 @@ Section IdRedTmEq.
 
   Inductive IdPropEq : term -> term -> Type :=
   (** Stage OB: [tRefl] is Forded, [tRefl A x y p : Id A x y] with [p : Prf (Eq A x y)], so its
-      endpoints are related to the two endpoints of the identity type separately. *)
+      endpoints are related to the two endpoints of the identity type separately.  Both proofs
+      are typed at the parameters of the identity type (its left side), where the reductions of
+      cast and J on a reflexivity proof need them; [eqPrf] moves them to the right side. *)
   | reflReq {A A' x x' y y' p p'} :
     [Γ |- A] ->
     [Γ |- A'] ->
@@ -68,8 +75,8 @@ Section IdRedTmEq.
     [Γ |- x' : A'] ->
     [Γ |- y : A] ->
     [Γ |- y' : A'] ->
-    [Γ |- p : tPrf (tEq A x y)] ->
-    [Γ |- p' : tPrf (tEq A' x' y')] ->
+    [Γ |- p : tPrf (tEq IA.(IdRedTyPack.tyL) IA.(IdRedTyPack.lhsL) IA.(IdRedTyPack.rhsL))] ->
+    [Γ |- p' : tPrf (tEq IA.(IdRedTyPack.tyL) IA.(IdRedTyPack.lhsL) IA.(IdRedTyPack.rhsL))] ->
     [Γ |- IA.(IdRedTyPack.tyL) ≅ A] ->
     [Γ |- IA.(IdRedTyPack.tyL) ≅ A'] ->
     [IA.(IdRedTyPack.tyRed) | _ ||- IA.(IdRedTyPack.lhsL) ≅ x : _ ] ->

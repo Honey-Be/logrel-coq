@@ -291,6 +291,7 @@ Proof.
   - intros [] IHPar ?; cbn in *.
     eapply LRId'; unshelve econstructor.
     8-10: tea.
+    all: try (match goal with |- [_ |- tPrf (tEq _ _ _) ≅ tPrf (tEq _ _ _)] => exact eqPrf end).
     1: now eapply IHPar.
     1,2: now apply  (irrLR_rec (fun l lt _ => ih l lt) tyRed).
     constructor.

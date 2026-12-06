@@ -358,6 +358,7 @@ Section Transitivity.
     - cbn; constructor.
       + intros ?? ?%(irrLR tyRed) ; eapply (irrLR _ tyRed); now symmetry.
       + intros ??? ?%(irrLR tyRed) ?%(irrLR tyRed); eapply (irrLR _ tyRed); now etransitivity.
+    - now etransitivity.
   Defined.
 
   Definition transIdPropEq {t u v} : IdPropEq IAB t u -> IdPropEq IBC u v -> IdPropEq transId t v.
@@ -366,6 +367,8 @@ Section Transitivity.
     - intros ruv; inversion ruv as [| ?? [?? whr%convneu_whne] ]; subst.
       2: inversion whr.
       constructor; cbn in *; destruct IAB as [????? rhsR], IBC ; cbn in *; subst; tea.
+      all: try (match goal with |- [_ |- _ : tPrf (tEq _ _ _)] =>
+        eapply ty_conv; [eassumption|now symmetry] end).
       2,4: now eapply irrLR.
       + etransitivity; [|tea]; now eapply escapeEq.
       + eapply ihty; [|tea]; tea.

@@ -216,6 +216,7 @@ Section Symmetry.
     * constructor.
       1: intros ?? ?%ihdom; eapply ihdom; cbn in *; now symmetry.
       intros ??? ?%ihdom ?%ihdom; eapply ihdom; cbn in *; now etransitivity.
+    * now symmetry.
   Defined.
 
   #[local] Instance : PER _ := IA.(IdRedTy.tyPER).
@@ -224,7 +225,10 @@ Section Symmetry.
   Lemma symIdPropEq {t u} : IdPropEq IA t u <≈> IdPropEq symId u t.
   Proof.
     pose proof (escapeEq (IA.(IdRedTy.tyRed))).
+    pose proof (IA.(IdRedTy.eqPrf)) as hP.
     split; intros []; constructor; tea.
+    all: try (match goal with |- [_ |- _ : tPrf (tEq _ _ _)] =>
+      eapply ty_conv; [eassumption|first [exact hP|now symmetry]] end).
     - etransitivity; tea; now symmetry.
     - etransitivity; tea; now symmetry.
     - eapply ihdom; etransitivity;[| eapply IdRedTy.lhsRed]; now symmetry.

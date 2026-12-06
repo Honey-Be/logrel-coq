@@ -301,6 +301,7 @@ Section IdRedTy.
     rhsRed : [ tyRed | Γ ||- rhsL ≅ rhsR : _ ] ;
     (* Bake in PER property for reducible conversion at ty  to cut dependency cycles *)
     tyPER : PER tyRed.(LRPack.eqTm) ;
+    eqPrf : [Γ |- tPrf (tEq tyL lhsL rhsL) ≅ tPrf (tEq tyR lhsR rhsR)] ;
   }.
 
 
@@ -314,6 +315,7 @@ Section IdRedTy.
     - exact IA.(IdRedTyPack.lhsRed).
     - exact IA.(IdRedTyPack.rhsRed).
     - exact IA.(IdRedTyPack.tyPER).
+    - exact IA.(IdRedTyPack.eqPrf).
   Defined.
 
   Definition toPack@{i j k l} {Γ l A B} (IA : @IdRedTy@{i j k l} Γ l A B) : IdRedTyPack@{k} Γ A B.
@@ -324,6 +326,7 @@ Section IdRedTy.
     - exact IA.(lhsRed).
     - exact IA.(rhsRed).
     - exact IA.(IdRedTy.tyPER).
+    - exact IA.(IdRedTy.eqPrf).
   Defined.
 
   Definition to@{i j k l} {Γ l A B} (IA : @IdRedTy@{i j k l} Γ l A B) : IdRedTyAdequate@{k l} (LogRel@{i j k l} l) (toPack IA).
