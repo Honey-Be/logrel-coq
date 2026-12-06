@@ -454,4 +454,162 @@ Qed.
 
 End EqSigW.
 
+(** ** Natural numbers: the equality follows the two terms to their constructors *)
+Lemma natTmEsc {Γ a a'} : NatRedTmEq Γ a a' ->
+  [Γ |- a : tNat] × [Γ |- a' : tNat] × [Γ |- a ≅ a' : tNat].
+Proof.
+  intros [? ? nL nR rL rR e _].
+  pose proof (wfc_ty (tmr_wf_l rL)) as hΓ.
+  split; [exact (tmr_wf_l rL)|split; [exact (tmr_wf_l rR)|]].
+  exact (convtm_wfexp (redtywf_refl (wft_term (ty_nat hΓ))) rL rR e (convty_term (convtm_nat hΓ))).
+Qed.
+
+Lemma natEqRed {Γ} (hΓ : [|- Γ]) :
+  (forall a a', NatRedTmEq Γ a a' -> forall b b', NatRedTmEq Γ b b' ->
+    [Γ ||-Prop tEq tNat a b ≅ tEq tNat a' b' :Prop]) ×
+  (forall a a', NatPropEq Γ a a' -> forall b b', NatRedTmEq Γ b b' ->
+    [Γ ||-Prop tEq tNat a b ≅ tEq tNat a' b' :Prop]).
+Proof.
+  pose proof (wft_term (ty_nat hΓ)) as hN.
+  apply NatRedEqInduction.
+  - intros a a' nL nR rL rR e p ih b b' Rb.
+    destruct (natTmEsc Rb) as (hb & hb' & _).
+    eapply propRed_red; [exact (redtm_eqNatL (tmr_wf_red rL) hb)
+      |exact (redtm_eqNatL (tmr_wf_red rR) hb')|exact (ih b b' Rb)].
+  - intros b b' [? ? mL mR sL sR e p].
+    eapply propRed_red; [exact (redtm_eqNatZeroR (tmr_wf_red sL))
+      |exact (redtm_eqNatZeroR (tmr_wf_red sR))|].
+    destruct p as [|m m' Rm|n n' [hn hn' cn]].
+    + exact (propRed_red (redtm_eqNatZZ hΓ) (redtm_eqNatZZ hΓ) (propRed_pTrue hΓ)).
+    + destruct (natTmEsc Rm) as (hm & hm' & _).
+      exact (propRed_red (redtm_eqNatZS hm) (redtm_eqNatZS hm') (propRed_pFalse hΓ)).
+    + apply propRed_ne.
+      * exact (ty_eq hN (ty_zero hΓ) hn).
+      * exact (ty_eq hN (ty_zero hΓ) hn').
+      * exact (convneu_eqNatZeroR cn).
+  - intros n n' Rn ihn b b' [? ? mL mR sL sR e p].
+    destruct (natTmEsc Rn) as (hn & hn' & cn).
+    eapply propRed_red; [exact (redtm_eqNatSuccR hn (tmr_wf_red sL))
+      |exact (redtm_eqNatSuccR hn' (tmr_wf_red sR))|].
+    destruct p as [|m m' Rm|k k' [hk hk' ck]].
+    + exact (propRed_red (redtm_eqNatSZ hn) (redtm_eqNatSZ hn') (propRed_pFalse hΓ)).
+    + destruct (natTmEsc Rm) as (hm & hm' & _).
+      exact (propRed_red (redtm_eqNatSS hn hm) (redtm_eqNatSS hn' hm') (ihn m m' Rm)).
+    + apply propRed_ne.
+      * exact (ty_eq hN (ty_succ hn) hk).
+      * exact (ty_eq hN (ty_succ hn') hk').
+      * exact (convneu_eqNatSuccR cn ck).
+  - intros n n' [hn hn' cn] b b' Rb.
+    destruct (natTmEsc Rb) as (hb & hb' & cb).
+    apply propRed_ne.
+    + exact (ty_eq hN hn hb).
+    + exact (ty_eq hN hn' hb').
+    + exact (convneu_eqNatL cn cb).
+Qed.
+
+Lemma eqRedNat {Γ l A A'} (NA : [Γ ||-Nat A ≅ A']) : eqRedStmt (LRNat_ l NA).
+Proof.
+  intros a a' b b' Ra Rb.
+  apply (eqRed_wh _ Ra Rb); cbn.
+  intros rA rA' cA cA' cAA ha hb ha' hb' ca cb.
+  exact (fst (natEqRed (wfc_ty ha)) a a' Ra b b' Rb).
+Qed.
+
+(** ** Lists: the equality follows the two terms; two conses give a conjunction *)
+Section EqList.
+Context {Γ l A A'} (LA : [Γ ||-List<l> A ≅ A']) (ihpar : eqRedStmt (ListRedTy.parRed LA)).
+
+Notation P := (ListRedTy.parL LA).
+Notation P' := (ListRedTy.parR LA).
+
+Lemma listTmEsc {a a'} : ListRedTmEq LA a a' ->
+  [Γ |- a : tList P] × [Γ |- a' : tList P] × [Γ |- a ≅ a' : tList P].
+Proof.
+  intros [? ? nL nR rL rR e _].
+  pose proof (ListRedTy.eq LA) as cL.
+  split; [exact (tmr_wf_l rL)|split; [exact (tmr_wf_l rR)|]].
+  exact (convtm_wfexp (redtywf_refl (wft_list (escape (ListRedTy.parRed LA)))) rL rR e (lrefl cL)).
+Qed.
+
+Lemma eqListAux :
+  (forall a a', ListRedTmEq LA a a' -> forall b b', ListRedTmEq LA b b' ->
+    [Γ ||-Prop tEq (tList P) a b ≅ tEq (tList P') a' b' :Prop]) ×
+  (forall a a', ListPropEq LA a a' ->
+    [Γ |- a : tList P] -> [Γ |- a' : tList P] -> [Γ |- a ≅ a' : tList P] ->
+    forall b b', ListRedTmEq LA b b' ->
+    [Γ ||-Prop tEq (tList P) a b ≅ tEq (tList P') a' b' :Prop]).
+Proof.
+  pose proof (escape (ListRedTy.parRed LA)) as hP.
+  pose proof (escape (urefl (ListRedTy.parRed LA))) as hP'.
+  pose proof (escapeEq (ListRedTy.parRed LA)) as cP.
+  pose proof (ListRedTy.eq LA) as cL.
+  pose proof (wfc_wft hP) as hΓ.
+  pose proof (wft_list hP) as hL; pose proof (wft_list hP') as hL'.
+  apply ListRedEqInduction.
+  - intros a a' nL nR rL rR e p ih b b' Rb.
+    destruct (listTmEsc Rb) as (hb & hb0 & _).
+    assert (hb' : [Γ |- b' : tList P']) by (eapply ty_conv; [exact hb0|exact cL]).
+    eapply propRed_red; [exact (redtm_eqListL hP (tmr_wf_red rL) hb)
+      |exact (redtm_eqListL hP' (redtm_conv (tmr_wf_red rR) cL) hb')|].
+    exact (ih (tmr_wf_r rL) (tmr_wf_r rR) e b b' Rb).
+  - intros P0 P0' wfP0 wfP0' eqP0 eqP0' ha ha0 ea b b' [? ? mL mR sL sR eb pb]; cbn in * |-.
+    assert (ha' : [Γ |- tNil P0' : tList P']) by (eapply ty_conv; [exact ha0|exact cL]).
+    eapply propRed_red; [exact (redtm_eqListNilR hP ha (tmr_wf_red sL))
+      |exact (redtm_eqListNilR hP' ha' (redtm_conv (tmr_wf_red sR) cL))|].
+    pose proof (tmr_wf_r sL) as hm; pose proof (tmr_wf_r sR) as hm0.
+    assert (hm' : [Γ |- mR : tList P']) by (eapply ty_conv; [exact hm0|exact cL]).
+    destruct pb as [Q Q' wfQ wfQ' eqQ eqQ'|Q Q' h2 h2' t2 t2' wfQ wfQ' eqQ eqQ' Rh Rt|n n' [hn hn0 cn]].
+    + exact (propRed_red (redtm_eqListNN hP ha hm) (redtm_eqListNN hP' ha' hm') (propRed_pTrue hΓ)).
+    + exact (propRed_red (redtm_eqListNC hP ha hm) (redtm_eqListNC hP' ha' hm') (propRed_pFalse hΓ)).
+    + apply propRed_ne.
+      * exact (ty_eq hL ha hn).
+      * exact (ty_eq hL' ha' hm').
+      * exact (convneu_eqListNilR hP cL ea cn).
+  - intros P0 P0' h h' t t' wfP0 wfP0' eqP0 eqP0' Rh Rt iht ha ha0 ea b b' [? ? mL mR sL sR eb pb];
+      cbn in * |-.
+    assert (ha' : [Γ |- tCons P0' h' t' : tList P']) by (eapply ty_conv; [exact ha0|exact cL]).
+    eapply propRed_red; [exact (redtm_eqListConsR hP ha (tmr_wf_red sL))
+      |exact (redtm_eqListConsR hP' ha' (redtm_conv (tmr_wf_red sR) cL))|].
+    pose proof (tmr_wf_r sL) as hm; pose proof (tmr_wf_r sR) as hm0.
+    assert (hm' : [Γ |- mR : tList P']) by (eapply ty_conv; [exact hm0|exact cL]).
+    destruct pb as [Q Q' wfQ wfQ' eqQ eqQ'|Q Q' h2 h2' t2 t2' wfQ wfQ' eqQ eqQ' Rh2 Rt2
+      |n n' [hn hn0 cn]].
+    + exact (propRed_red (redtm_eqListCN hP ha hm) (redtm_eqListCN hP' ha' hm') (propRed_pFalse hΓ)).
+    + pose proof (escapeTm _ Rh) as (hh & hh0 & _).
+      pose proof (escapeTm _ Rh2) as (hh2 & hh20 & _).
+      destruct (listTmEsc Rt) as (ht & ht0 & _).
+      destruct (listTmEsc Rt2) as (ht2 & ht20 & _).
+      assert (hh' : [Γ |- h' : P']) by (eapply ty_conv; [exact hh0|exact cP]).
+      assert (hh2' : [Γ |- h2' : P']) by (eapply ty_conv; [exact hh20|exact cP]).
+      assert (ht' : [Γ |- t' : tList P']) by (eapply ty_conv; [exact ht0|exact cL]).
+      assert (ht2' : [Γ |- t2' : tList P']) by (eapply ty_conv; [exact ht20|exact cL]).
+      assert (eqP0'' : [Γ |- P' ≅ P0']) by (etransitivity; [symmetry; exact cP|exact eqP0']).
+      assert (eqQ'' : [Γ |- P' ≅ Q']) by (etransitivity; [symmetry; exact cP|exact eqQ']).
+      eapply propRed_red; [exact (redtm_eqListCC hP wfP0 eqP0 hh ht wfQ eqQ hh2 ht2)
+        |exact (redtm_eqListCC hP' wfP0' eqP0'' hh' ht' wfQ' eqQ'' hh2' ht2')|].
+      destruct (escapeProp (ihpar h h' h2 h2' Rh Rh2)) as (e1 & e1' & c1).
+      destruct (escapeProp (iht t2 t2' Rt2)) as (e2 & e2' & c2).
+      exact (propRed_pAnd e1 e1' e2 e2' c1 c2).
+    + apply propRed_ne.
+      * exact (ty_eq hL ha hn).
+      * exact (ty_eq hL' ha' hm').
+      * exact (convneu_eqListConsR hP cL ea cn).
+  - intros n n' [hn hn0 cn] _ _ _ b b' Rb.
+    destruct (listTmEsc Rb) as (hb & hb0 & cb).
+    apply propRed_ne.
+    + exact (ty_eq hL hn hb).
+    + eapply ty_eq; [exact hL'|eapply ty_conv; [exact hn0|exact cL]|eapply ty_conv; [exact hb0|exact cL]].
+    + exact (convneu_eqListL hP cL cn cb).
+Qed.
+
+Lemma eqRedList : eqRedStmt (LRList' LA).
+Proof.
+  intros a a' b b' Ra Rb.
+  apply (eqRed_wh _ Ra Rb); cbn.
+  intros _ _ _ _ _ _ _ _ _ _ _.
+  exact (fst eqListAux a a' Ra b b' Rb).
+Qed.
+
+End EqList.
+
 End EqRed.
