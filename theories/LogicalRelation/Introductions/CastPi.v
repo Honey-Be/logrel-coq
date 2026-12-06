@@ -7,6 +7,7 @@
 From LogRel Require Import Utils Syntax.All GenericTyping GenericObsTyping LogicalRelation.
 From LogRel.LogicalRelation Require Import Properties.
 From LogRel.LogicalRelation.Introductions Require Import Cast.
+From Stdlib Require Import PeanoNat.
 
 Set Universe Polymorphism.
 Set Printing Primitive Projection Parameters.
@@ -176,6 +177,20 @@ Qed.
 Lemma wk_step_ren_on {Γ Δ} (ρ : Δ ≤ Γ) A t : t⟨wk_step A ρ⟩ = t⟨ρ⟩⟨↑⟩.
 Proof. now bsimpl. Qed.
 
+Lemma upRen_subst1 (X a : term) (ξ : nat -> nat) : X⟨upRen_term_term ξ⟩[a..] = X[a .: ξ >> tRel].
+Proof. rsimpl. Qed.
+
+Lemma ty_eqTyPi_red {Γ e A B FA GA FB GB g} :
+  [Γ |- A :⤳*: tProd g FA GA] -> [Γ |- B :⤳*: tProd g FB GB] ->
+  [Γ |- e : tPrf (tEqTy A B)] -> [Γ |- e : tPrf (eqTyPi FA GA FB GB)].
+Proof.
+  intros hA hB he.
+  pose proof (ty_eqTy_red_head hA hB HeadProd HeadProd he) as h.
+  change (eqTyRed (tProd g FA GA) (tProd g FB GB))
+    with (if Nat.eqb g g then eqTyPi FA GA FB GB else pFalse) in h.
+  now rewrite Nat.eqb_refl in h.
+Qed.
+
 Section Pi.
 Context {Γ : context} {l : TypeLevel} {S S' T T' : term}
   (ΠS : [Γ ||-Π<l> S ≅ S']) (ΠT : [Γ ||-Π<l> T ≅ T']).
@@ -285,5 +300,81 @@ Proof.
   now bsimpl.
 Qed.
 
+Notation gS := (ParamRedTy.grd ΠS).
+
+Lemma redS : [Γ |- S :⤳*: tProd gS FS GS].
+Proof. exact (ParamRedTyPack.red (ParamRedTy.redL ΠS)). Qed.
+Lemma redS' : [Γ |- S' :⤳*: tProd gS FS' GS'].
+Proof. exact (ParamRedTyPack.red (ParamRedTy.redR ΠS)). Qed.
+Lemma redT : [Γ |- T :⤳*: tProd gS FT GT].
+Proof. rewrite eqg; exact (ParamRedTyPack.red (ParamRedTy.redL ΠT)). Qed.
+Lemma redT' : [Γ |- T' :⤳*: tProd gS FT' GT'].
+Proof. rewrite eqg; exact (ParamRedTyPack.red (ParamRedTy.redR ΠT)). Qed.
+
+Lemma convS : [Γ |- S ≅ tProd gS FS GS].
+Proof. pose proof (whredL_conv (LRPi' ΠS)) as h; cbn in h; exact h. Qed.
+Lemma convT : [Γ |- T ≅ tProd gS FT GT].
+Proof. pose proof (whredL_conv (LRPi' ΠT)) as h; cbn in h; now rewrite eqg. Qed.
+Lemma convPiS : [Γ |- tProd gS FS GS ≅ tProd gS FS' GS'].
+Proof. exact (ParamRedTy.eq ΠS). Qed.
+Lemma convPiT : [Γ |- tProd gS FT GT ≅ tProd gS FT' GT'].
+Proof. rewrite eqg; exact (ParamRedTy.eq ΠT). Qed.
+Lemma convS' : [Γ |- S' ≅ tProd gS FS' GS'].
+Proof.
+  etransitivity; [symmetry; exact (escapeEq (LRPi' ΠS))|].
+  etransitivity; [exact convS|exact convPiS].
+Qed.
+Lemma convT' : [Γ |- T' ≅ tProd gS FT GT].
+Proof. etransitivity; [symmetry; exact (escapeEq (LRPi' ΠT))|exact convT]. Qed.
+
+Section Terms.
+Context {e e' t t' : term}
+  (he : [Γ |- e : tPrf (tEqTy S T)]) (he' : [Γ |- e' : tPrf (tEqTy S' T')])
+  (Rt : [LRPi' ΠS | Γ ||- t ≅ t' : S]).
+
+Lemma heL : [Γ |- e : tPrf (eqTyPi FS GS FT GT)].
+Proof. exact (ty_eqTyPi_red redS redT he). Qed.
+Lemma heR : [Γ |- e' : tPrf (eqTyPi FS' GS' FT' GT')].
+Proof. exact (ty_eqTyPi_red redS' redT' he'). Qed.
+Lemma hdL : [Γ |- castPiDom FS GS FT GT e : tPrf (tEqTy FT FS)].
+Proof. exact (ty_castPiDom hFS hFT hGT hGL heL). Qed.
+Lemma hdR : [Γ |- castPiDom FS' GS' FT' GT' e' : tPrf (tEqTy FT' FS')].
+Proof. exact (ty_castPiDom hFS' hFT' hGT' hGR heR). Qed.
+Lemma hsL : [Γ |- castPiRestPf FS GS FT GT e : tPrf (eqTyPiRest FS GS FT GT)].
+Proof. exact (ty_castPiRestPf hFS hFT hGT hGL heL). Qed.
+Lemma hsR : [Γ |- castPiRestPf FS' GS' FT' GT' e' : tPrf (eqTyPiRest FS' GS' FT' GT')].
+Proof. exact (ty_castPiRestPf hFS' hFT' hGT' hGR heR). Qed.
+
+(** The two λ bodies, at related arguments, are related. *)
+Lemma castPi_cross {Δ} (ρ : Δ ≤ Γ) (h : [|- Δ]) {a b}
+  (hab : [PolyRed.shpRed ΠT ρ h | Δ ||- a ≅ b : _]) :
+  [PolyRed.posRed ΠT ρ h hab | Δ ||- (castPiBody gS FS GS FT GT e t)[a .: ρ >> tRel]
+     ≅ (castPiBody gS FS' GS' FT' GT' e' t')[b .: ρ >> tRel] : _].
+Proof.
+  rewrite !castPiBody_subst.
+  pose proof (escapeTm _ hab) as (ha & hb & _).
+  assert (hb' : [Δ |- b : FT'⟨ρ⟩]) by (eapply ty_conv; [exact hb|exact (escapeEq (PolyRed.shpRed ΠT ρ h))]).
+  pose proof (ty_wk ρ h hdL) as hdLρ; pose proof (ty_wk ρ h hdR) as hdRρ.
+  pose proof (domCastLR ρ h hdLρ hdRρ hab) as hS.
+  pose proof (escapeTm _ hS) as (haS & hbS & _).
+  assert (happ : [PolyRed.posRed ΠS ρ h hS | Δ ||-
+      tApp gS t⟨ρ⟩ (tCast FT⟨ρ⟩ FS⟨ρ⟩ (castPiDom FS GS FT GT e)⟨ρ⟩ a)
+    ≅ tApp gS t'⟨ρ⟩ (tCast FT'⟨ρ⟩ FS'⟨ρ⟩ (castPiDom FS' GS' FT' GT' e')⟨ρ⟩ b) : _]).
+  { pose proof (PiRedTmEq.eqApp Rt ρ h hS) as happ0.
+    eapply redSubstTmEq; [exact happ0| |].
+    - eapply redtm_meta_conv; [eapply redtm_app; [|exact haS]| |reflexivity].
+      + exact (redtm_wk ρ h (tmr_wf_red (PiRedTmEq.red (PiRedTmEq.redL Rt)))).
+      + symmetry; apply upRen_subst1.
+    - eapply redtm_conv; [eapply redtm_meta_conv; [eapply redtm_app; [|exact hbS]| |reflexivity]|].
+      + exact (redtm_wk ρ h (tmr_wf_red (PiRedTmEq.red (PiRedTmEq.redR Rt)))).
+      + symmetry; apply upRen_subst1.
+      + exact (escapeEq (PolyRed.posRed ΠS ρ h (urefl hS))). }
+  pose proof (ty_castPiE2 hFS hFT hGT hGL ρ h hsL hdL ha) as he2L.
+  pose proof (ty_castPiE2 hFS' hFT' hGT' hGR ρ h hsR hdR hb') as he2R.
+  exact (hcod Δ ρ h _ _ a b hS hab _ _ _ _ (PolyRed.posRed ΠS ρ h hS) (PolyRed.posRed ΠT ρ h hab)
+    (lrefl _) (lrefl _) _ _ _ _ he2L he2R happ).
+Qed.
+
+End Terms.
 End Pi.
 End CastPiLR.
