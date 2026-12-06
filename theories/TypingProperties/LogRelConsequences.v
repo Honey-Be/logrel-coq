@@ -355,9 +355,12 @@ Section TermConstructors.
    (Rt : IdPropEq (normRedId IA) t t') (nftt' := IdPropEq_isId Rt) :
    id_hd_view Γ A x y (fst nftt') (snd nftt').
   Proof.
-    induction Rt as [| ?? []]; cbn in * ; [split|gtyping].
-    - etransitivity; tea; now symmetry.
-    - eapply convtm_conv; tea; etransitivity; [symmetry|]; now eapply escapeTm.
+    induction Rt as [?????????????????? cA cA' ex ex' ey ey'| ?? []]; cbn in * ; [split|gtyping].
+    - etransitivity; [symmetry; exact cA|exact cA'].
+    - eapply convtm_conv; [|exact cA].
+      etransitivity; [symmetry; eapply escapeTm; exact ex|eapply escapeTm; exact ex'].
+    - eapply convtm_conv; [|exact cA].
+      etransitivity; [symmetry; eapply escapeTm; exact ey|eapply escapeTm; exact ey'].
   Qed.
 
   Lemma _id_conv_inj Γ A x y t t' (nft : isId t) (nft' : isId t') :
@@ -696,11 +699,51 @@ Section Normalisation.
   + intros * ??? []; split; now constructor.
   + intros * ????? []; split; now constructor.
   + intros; split; constructor.
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
+  + intros; repeat match goal with H : conv_neu_ty _ _ _ _ |- _ => destruct H end;
+    split; first [assumption | solve [eauto using PeanoNat.Nat.eqb_refl with gen_typing]].
   Qed.
 
   #[local, refine] Instance RedTermNfProperties : RedTermProperties (ta := nf) := {}.
   Proof.
   all: try now (intros; apply redalg_one_step; constructor).
+  (** Stage OB: the congruences of the new reductions. *)
+  all: try (intros; first [solve [eapply redalg_eq; eassumption] | solve [eapply redalg_eqNatL; eassumption] | solve [eapply redalg_eqNatZeroR; eassumption] | solve [eapply redalg_eqNatSuccR; eassumption] | solve [eapply redalg_eqListL; eassumption] | solve [eapply redalg_eqListNilR; eassumption] | solve [eapply redalg_eqListConsR; eassumption] | solve [eapply redalg_eqSigWL; eassumption] | solve [eapply redalg_eqSigWR; eassumption] | solve [eapply redalg_eqTyL; eassumption] | solve [eapply redalg_eqTyR; eassumption] | solve [eapply redalg_castL; eassumption] | solve [eapply redalg_castR; eassumption] | solve [eapply redalg_castNe; eassumption] | solve [eapply redalg_castSigW; eassumption] | solve [eapply redalg_castList; eassumption] | solve [eapply redalg_castId; eassumption]]).
   + intros; now apply credalg_wk.
   + intros; eassumption.
   + now constructor.
