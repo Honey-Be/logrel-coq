@@ -688,7 +688,7 @@ Section Invariants.
     [(Γ,, A),, tId A⟨wk1 (Γ := Γ) A⟩ x⟨wk1 (Γ := Γ) A⟩ (tRel 0) |-[ de ] P ≅ P'] ->
     well_typed (ta := de) Γ (tIdElim A x P hr y e) ×
       well_typed (ta := de) Γ (tIdElim A' x' P' hr' y' e') ->
-    [Γ |-[ de ] hr : P[tRefl A x .: x..]] × [Γ |-[ de ] hr' : P[tRefl A x .: x..]].
+    [Γ |-[ de ] hr : P[(reflAt A x) .: x..]] × [Γ |-[ de ] hr' : P[(reflAt A x) .: x..]].
   Proof.
     intros * []%conv_neu_typing_unique HP [[Hwn Hwn'] [[? (?&[->]&?)%termGen'] [? (?&[->]&?)%termGen']]]%dup.
     split.
@@ -700,13 +700,13 @@ Section Invariants.
     symmetry.
     eapply typing_subst2 ; tea.
     1: boundary.
-    cbn; rewrite 2!wk1_ren_on, 2!shift_one_eq; now econstructor.
+    cbn; rewrite 2!wk1_ren_on, 2!shift_one_eq; now eapply obs_reflAt_conv.
   Qed.
 
   Lemma neuIdElimCong_concl (Γ : context) (A A' A'' x x' x'' P P' hr hr' y y' y'' e e' : term) :
     [Γ |-[ de ] e ~ e' : tId A'' x'' y''] ->
     [(Γ,, A),, tId A⟨wk1 (Γ := Γ) A⟩ x⟨wk1 (Γ := Γ) A⟩ (tRel 0) |-[ de ] P ≅ P'] ->
-    [Γ |-[ de ] hr ≅ hr' : P[tRefl A x .: x..]] ->
+    [Γ |-[ de ] hr ≅ hr' : P[(reflAt A x) .: x..]] ->
     well_typed (ta := de) Γ (tIdElim A x P hr y e) ×
       well_typed (ta := de) Γ (tIdElim A' x' P' hr' y' e') ->
     [Γ |-[ de ] tIdElim A x P hr y e ~ tIdElim A' x' P' hr' y' e' : P[e .: y..]].
@@ -1111,23 +1111,20 @@ Section Invariants.
     now econstructor.
   Qed.
 
-  Lemma termIdReflCong_concl (Γ : context) (A A' A'' x x' y y' : term) :
-    [Γ |-[ de ] tRefl A x : tId A'' y y'] × [Γ |-[ de ] tRefl A' x' : tId A'' y y'] ->
-    [Γ |-[ de ] tRefl A x ≅ tRefl A' x' : tId A'' y y'].
+  Lemma termIdReflCong_concl (Γ : context) (A A' A'' x x' y y' z z' p p' : term) :
+    [Γ |-[ de ] tRefl A x y p : tId A'' z z'] × [Γ |-[ de ] tRefl A' x' y' p' : tId A'' z z'] ->
+    [Γ |-[ de ] tRefl A x y p ≅ tRefl A' x' y' p' : tId A'' z z'].
   Proof.
-    intros * [[?[[-> ??] []%id_ty_inj]]%termGen' [?[[-> ??] []%id_ty_inj]]%termGen'].
-    assert [Γ |-[de] A ≅ A'] by
-        (etransitivity ; tea ; now symmetry).
-    econstructor.
-    1: econstructor.
-    3: econstructor.
-    + eassumption. 
-    + etransitivity ; tea.
-      symmetry.
-      now econstructor.
-    + now symmetry.
-    + eassumption.
-    + eassumption.
+    intros * [[? [[-> ? ? ? ?] Hid]]%termGen' [? [[-> ? ? ? ?] Hid']]%termGen'].
+    pose proof Hid as [eA ex ey]%id_ty_inj.
+    pose proof Hid' as [eA' ex' ey']%id_ty_inj.
+    assert (eAA' : [Γ |-[de] A ≅ A']) by (eapply TypeTrans; [exact eA|now eapply TypeSym]).
+    eapply TermConv; [|exact Hid].
+    eapply TermReflCong; tea.
+    - eapply TermTrans; [exact ex|].
+      eapply TermSym; eapply TermConv; [exact ex'|now eapply TypeSym].
+    - eapply TermTrans; [exact ey|].
+      eapply TermSym; eapply TermConv; [exact ey'|now eapply TypeSym].
   Qed.
 
   Lemma termSigWCongAlg_prem0 {gr} (Γ : context) (A B A' B' : term) :
@@ -1307,6 +1304,651 @@ Section Invariants.
     intros ? [[? (?&[-> ??]&?)%termGen'] [? (?&[-> ??]&?)%termGen']].
     now econstructor.
   Qed.
+
+  (** *** Stage OB: stuck equalities and casts *)
+
+  (** The pre-condition of the conclusion comes first in these lemmas: it fixes every variable,
+      so that [eauto] in the discipline below closes the remaining premises without guessing. *)
+
+  Lemma obs_neu_ty_conv (Γ : context) (A A' : term) :
+    [Γ |-[ de ] A ~ A' : U] -> [Γ |-[ de ] A ≅ A'].
+  Proof.
+    intros h; exact (convUniv (conv_neu_sound _ _ _ _ h)).
+  Qed.
+
+  Lemma obs_neu_retype_l (Γ : context) (T T' m n : term) :
+    [Γ |-[ de ] m ~ n : T] -> [Γ |-[ de ] m : T'] -> [Γ |-[ de ] m ~ n : T'].
+  Proof.
+    intros h hm; pose proof h as [_ hu _]%conv_neu_typing_unique.
+    eapply neuConvConv; [exact h|now eapply hu].
+  Qed.
+
+  Lemma obs_pairW_grade {Γ g0 gr A0 B0 a1 a2 A B} :
+    [Γ |-[ de ] tPairW g0 A0 B0 a1 a2 : tSigW gr A B] -> g0 = gr.
+  Proof.
+    intros [? [[->] e]]%termGen'; now eapply sigW_ty_inj_grade in e.
+  Qed.
+
+  Lemma obs_sigW_conv {gr} (Γ : context) (A A' B B' : term) :
+    [Γ |-[ de ] A ≅ A'] -> [Γ,, A |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] tSigW gr A B ≅ tSigW gr A' B'].
+  Proof.
+    intros; econstructor; tea; boundary.
+  Qed.
+
+  (** Pre-conditions of stuck equalities. *)
+
+  Lemma obs_eq_wt_ty (Γ : context) (A A' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq A a b) × well_typed (ta := de) Γ (tEq A' a' b') ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] A'].
+  Proof.
+    intros [[? (?&[-> ? ? ?]&?)%termGen'] [? (?&[-> ? ? ?]&?)%termGen']]; now split.
+  Qed.
+
+  Lemma obs_eq_wt_inv (Γ : context) (A A' a a' b b' : term) :
+    [Γ |-[ de ] A ≅ A'] ->
+    well_typed (ta := de) Γ (tEq A a b) × well_typed (ta := de) Γ (tEq A' a' b') ->
+    [× [Γ |-[ de ] a : A], [Γ |-[ de ] a' : A], [Γ |-[ de ] b : A] & [Γ |-[ de ] b' : A]].
+  Proof.
+    intros HA [[? (?&[-> ? ? ?]&?)%termGen'] [? (?&[-> ? ? ?]&?)%termGen']].
+    split; first [eassumption | eapply wfTermConv; [eassumption|now eapply TypeSym]].
+  Qed.
+
+  Lemma obs_eq_wt_left (Γ : context) (A A' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq A a b) × well_typed (ta := de) Γ (tEq A' a' b') ->
+    well_typed (ta := de) Γ a × well_typed (ta := de) Γ a'.
+  Proof.
+    intros [[? (?&[-> ? ha ?]&?)%termGen'] [? (?&[-> ? ha' ?]&?)%termGen']].
+    split; eexists; [exact ha|exact ha'].
+  Qed.
+
+  (** [H] is the post-condition of the previous premise, only there to be consumed. *)
+  Lemma obs_eq_wt_right {X : Type} (Γ : context) (A A' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq A a b) × well_typed (ta := de) Γ (tEq A' a' b') ->
+    X ->
+    well_typed (ta := de) Γ b × well_typed (ta := de) Γ b'.
+  Proof.
+    intros [[? (?&[-> ? ? hb]&?)%termGen'] [? (?&[-> ? ? hb']&?)%termGen']] _.
+    split; eexists; [exact hb|exact hb'].
+  Qed.
+
+  Lemma neuEqCongAlg_prem2 (Γ : context) (A A' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq A a b) × well_typed (ta := de) Γ (tEq A' a' b') ->
+    whne A -> whne A' ->
+    well_typed (ta := de) Γ A × well_typed (ta := de) Γ A'.
+  Proof.
+    intros []%obs_eq_wt_ty ??.
+    split; eexists; now eapply neutral_ty_inv.
+  Qed.
+
+  Lemma neuEqCongAlg_prem3 (Γ : context) (A A' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq A a b) × well_typed (ta := de) Γ (tEq A' a' b') ->
+    [Γ |-[ de ] A ~ A' : U] ->
+    [Γ |-[ de ] a : A] × [Γ |-[ de ] a' : A].
+  Proof.
+    intros Hw HA%obs_neu_ty_conv.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ HA Hw) as []; now split.
+  Qed.
+
+  Lemma neuEqCongAlg_prem4 (Γ : context) (A A' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq A a b) × well_typed (ta := de) Γ (tEq A' a' b') ->
+    [Γ |-[ de ] A ~ A' : U] ->
+    [Γ |-[ de ] a ≅ a' : A] ->
+    [Γ |-[ de ] b : A] × [Γ |-[ de ] b' : A].
+  Proof.
+    intros Hw HA%obs_neu_ty_conv _.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ HA Hw) as []; now split.
+  Qed.
+
+  Lemma neuEqCongAlg_concl (Γ : context) (A A' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq A a b) × well_typed (ta := de) Γ (tEq A' a' b') ->
+    [Γ |-[ de ] A ~ A' : U] ->
+    [Γ |-[ de ] a ≅ a' : A] ->
+    [Γ |-[ de ] b ≅ b' : A] ->
+    [Γ |-[ de ] tEq A a b ~ tEq A' a' b' : tProp].
+  Proof.
+    intros; now eapply neuConvEq.
+  Qed.
+
+  Lemma neuEqNatLAlg_prem1 (Γ : context) (a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq tNat a b) × well_typed (ta := de) Γ (tEq tNat a' b') ->
+    [Γ |-[ de ] a ~ a' : tNat] ->
+    [Γ |-[ de ] b : tNat] × [Γ |-[ de ] b' : tNat].
+  Proof.
+    intros [[? (?&[-> ? ? ?]&?)%termGen'] [? (?&[-> ? ? ?]&?)%termGen']] _; now split.
+  Qed.
+
+  Lemma neuEqNatLAlg_concl (Γ : context) (a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq tNat a b) × well_typed (ta := de) Γ (tEq tNat a' b') ->
+    [Γ |-[ de ] a ~ a' : tNat] ->
+    [Γ |-[ de ] b ≅ b' : tNat] ->
+    [Γ |-[ de ] tEq tNat a b ~ tEq tNat a' b' : tProp].
+  Proof.
+    intros; now eapply neuConvEqNatL.
+  Qed.
+
+  Lemma neuEqNatZeroRAlg_concl (Γ : context) (b b' : term) :
+    well_typed (ta := de) Γ (tEq tNat tZero b) × well_typed (ta := de) Γ (tEq tNat tZero b') ->
+    [Γ |-[ de ] b ~ b' : tNat] ->
+    [Γ |-[ de ] tEq tNat tZero b ~ tEq tNat tZero b' : tProp].
+  Proof.
+    intros; now eapply neuConvEqNatZeroR.
+  Qed.
+
+  Lemma neuEqNatSuccRAlg_prem0 (Γ : context) (m m' b b' : term) :
+    well_typed (ta := de) Γ (tEq tNat (tSucc m) b) × well_typed (ta := de) Γ (tEq tNat (tSucc m') b') ->
+    [Γ |-[ de ] m : tNat] × [Γ |-[ de ] m' : tNat].
+  Proof.
+    intros [[? (?&[-> ? hm ?]&?)%termGen'] [? (?&[-> ? hm' ?]&?)%termGen']].
+    split; eapply obs_succ_inv; eassumption.
+  Qed.
+
+  Lemma neuEqNatSuccRAlg_concl (Γ : context) (m m' b b' : term) :
+    well_typed (ta := de) Γ (tEq tNat (tSucc m) b) × well_typed (ta := de) Γ (tEq tNat (tSucc m') b') ->
+    [Γ |-[ de ] m ≅ m' : tNat] ->
+    [Γ |-[ de ] b ~ b' : tNat] ->
+    [Γ |-[ de ] tEq tNat (tSucc m) b ~ tEq tNat (tSucc m') b' : tProp].
+  Proof.
+    intros; now eapply neuConvEqNatSuccR.
+  Qed.
+
+  Lemma obs_eqList_wt_ty (Γ : context) (A A' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) a b) × well_typed (ta := de) Γ (tEq (tList A') a' b') ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] A'].
+  Proof.
+    intros [?%list_ty_inv ?%list_ty_inv]%obs_eq_wt_ty; now split.
+  Qed.
+
+  Lemma neuEqListLAlg_prem1 (Γ : context) (A A' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) a b) × well_typed (ta := de) Γ (tEq (tList A') a' b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    well_typed (ta := de) Γ a × well_typed (ta := de) Γ a'.
+  Proof.
+    intros Hw _; now eapply obs_eq_wt_left.
+  Qed.
+
+  Lemma neuEqListLAlg_prem2 (Γ : context) (A A' A'' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) a b) × well_typed (ta := de) Γ (tEq (tList A') a' b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] a ~ a' : tList A''] ->
+    [Γ |-[ de ] b : tList A] × [Γ |-[ de ] b' : tList A].
+  Proof.
+    intros Hw HA _.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ (TypeListCong HA) Hw) as []; now split.
+  Qed.
+
+  Lemma neuEqListLAlg_concl (Γ : context) (A A' A'' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) a b) × well_typed (ta := de) Γ (tEq (tList A') a' b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] a ~ a' : tList A''] ->
+    [Γ |-[ de ] b ≅ b' : tList A] ->
+    [Γ |-[ de ] tEq (tList A) a b ~ tEq (tList A') a' b' : tProp].
+  Proof.
+    intros Hw HA Ha Hb.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ (TypeListCong HA) Hw) as [].
+    eapply neuConvEqListL.
+    - now eapply TypeListCong.
+    - eapply obs_neu_retype_l; eassumption.
+    - exact Hb.
+  Qed.
+
+  Lemma neuEqListNilRAlg_prem1 (Γ : context) (A A' A0 A0' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) (tNil A0) b) ×
+      well_typed (ta := de) Γ (tEq (tList A') (tNil A0') b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    well_typed (ta := de) Γ b × well_typed (ta := de) Γ b'.
+  Proof.
+    now eapply obs_eq_wt_right.
+  Qed.
+
+  Lemma neuEqListNilRAlg_concl (Γ : context) (A A' A'' A0 A0' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) (tNil A0) b) ×
+      well_typed (ta := de) Γ (tEq (tList A') (tNil A0') b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] b ~ b' : tList A''] ->
+    [Γ |-[ de ] tEq (tList A) (tNil A0) b ~ tEq (tList A') (tNil A0') b' : tProp].
+  Proof.
+    intros Hw HA Hb.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ (TypeListCong HA) Hw) as [].
+    eapply neuConvEqListNilR.
+    - now eapply TypeListCong.
+    - eapply termNilCongAlg_concl; split; eassumption.
+    - eapply obs_neu_retype_l; eassumption.
+  Qed.
+
+  Lemma neuEqListConsRAlg_prem1 (Γ : context) (A A' A0 A0' h h' t t' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) (tCons A0 h t) b) ×
+      well_typed (ta := de) Γ (tEq (tList A') (tCons A0' h' t') b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] h : A] × [Γ |-[ de ] h' : A].
+  Proof.
+    intros Hw HA.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ (TypeListCong HA) Hw) as [].
+    eapply termConsCongAlg_prem0; split; eassumption.
+  Qed.
+
+  Lemma neuEqListConsRAlg_prem2 (Γ : context) (A A' A0 A0' h h' t t' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) (tCons A0 h t) b) ×
+      well_typed (ta := de) Γ (tEq (tList A') (tCons A0' h' t') b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] h ≅ h' : A] ->
+    [Γ |-[ de ] t : tList A] × [Γ |-[ de ] t' : tList A].
+  Proof.
+    intros Hw HA Hh.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ (TypeListCong HA) Hw) as [].
+    eapply termConsCongAlg_prem1; [exact Hh|split; eassumption].
+  Qed.
+
+  Lemma neuEqListConsRAlg_prem3 (Γ : context) (A A' A0 A0' h h' t t' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) (tCons A0 h t) b) ×
+      well_typed (ta := de) Γ (tEq (tList A') (tCons A0' h' t') b') ->
+    [Γ |-[ de ] t ≅ t' : tList A] ->
+    well_typed (ta := de) Γ b × well_typed (ta := de) Γ b'.
+  Proof.
+    now eapply obs_eq_wt_right.
+  Qed.
+
+  Lemma neuEqListConsRAlg_concl (Γ : context) (A A' A'' A0 A0' h h' t t' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tList A) (tCons A0 h t) b) ×
+      well_typed (ta := de) Γ (tEq (tList A') (tCons A0' h' t') b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] h ≅ h' : A] ->
+    [Γ |-[ de ] t ≅ t' : tList A] ->
+    [Γ |-[ de ] b ~ b' : tList A''] ->
+    [Γ |-[ de ] tEq (tList A) (tCons A0 h t) b ~ tEq (tList A') (tCons A0' h' t') b' : tProp].
+  Proof.
+    intros Hw HA Hh Ht Hb.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ (TypeListCong HA) Hw) as [].
+    eapply neuConvEqListConsR.
+    - now eapply TypeListCong.
+    - eapply termConsCongAlg_concl; [exact Hh|exact Ht|split; eassumption].
+    - eapply obs_neu_retype_l; eassumption.
+  Qed.
+
+  Lemma obs_eqSigW_wt_ty {gr} (Γ : context) (A A' B B' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tSigW gr A B) a b) ×
+      well_typed (ta := de) Γ (tEq (tSigW gr A' B') a' b') ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] A'].
+  Proof.
+    intros [[]%sigW_ty_inv []%sigW_ty_inv]%obs_eq_wt_ty; now split.
+  Qed.
+
+  Lemma obs_eqSigW_wt_ty1 {gr} (Γ : context) (A A' B B' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tSigW gr A B) a b) ×
+      well_typed (ta := de) Γ (tEq (tSigW gr A' B') a' b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ,, A |-[ de ] B] × [Γ,, A |-[ de ] B'].
+  Proof.
+    intros [[]%sigW_ty_inv []%sigW_ty_inv]%obs_eq_wt_ty ?.
+    split; [assumption|].
+    now eapply stability1.
+  Qed.
+
+  Lemma neuEqSigWLAlg_prem2 {gr} (Γ : context) (A A' B B' a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tSigW gr A B) a b) ×
+      well_typed (ta := de) Γ (tEq (tSigW gr A' B') a' b') ->
+    [Γ,, A |-[ de ] B ≅ B'] ->
+    well_typed (ta := de) Γ a × well_typed (ta := de) Γ a'.
+  Proof.
+    intros Hw _; now eapply obs_eq_wt_left.
+  Qed.
+
+  Lemma neuEqSigWLAlg_prem3 {gr} (Γ : context) (A A' B B' T a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tSigW gr A B) a b) ×
+      well_typed (ta := de) Γ (tEq (tSigW gr A' B') a' b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ,, A |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] a ~ a' : T] ->
+    [Γ |-[ de ] b : tSigW gr A B] × [Γ |-[ de ] b' : tSigW gr A B].
+  Proof.
+    intros Hw HA HB _.
+    assert (HS : [Γ |-[ de ] tSigW gr A B ≅ tSigW gr A' B']) by now eapply obs_sigW_conv.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ HS Hw) as []; now split.
+  Qed.
+
+  Lemma neuEqSigWLAlg_concl {gr} (Γ : context) (A A' B B' T a a' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tSigW gr A B) a b) ×
+      well_typed (ta := de) Γ (tEq (tSigW gr A' B') a' b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ,, A |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] a ~ a' : T] ->
+    [Γ |-[ de ] b ≅ b' : tSigW gr A B] ->
+    [Γ |-[ de ] tEq (tSigW gr A B) a b ~ tEq (tSigW gr A' B') a' b' : tProp].
+  Proof.
+    intros Hw HA HB Ha Hb.
+    assert (HS : [Γ |-[ de ] tSigW gr A B ≅ tSigW gr A' B']) by now eapply obs_sigW_conv.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ HS Hw) as [].
+    eapply neuConvEqSigWL.
+    - exact HS.
+    - eapply obs_neu_retype_l; eassumption.
+    - exact Hb.
+  Qed.
+
+  Lemma neuEqSigWRAlg_prem2 {gr g0 g0'} (Γ : context) (A A' B B' A0 A0' B0 B0' a1 a1' a2 a2' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b) ×
+      well_typed (ta := de) Γ (tEq (tSigW gr A' B') (tPairW g0' A0' B0' a1' a2') b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ,, A |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] a1 : A] × [Γ |-[ de ] a1' : A].
+  Proof.
+    intros Hw HA HB.
+    assert (HS : [Γ |-[ de ] tSigW gr A B ≅ tSigW gr A' B']) by now eapply obs_sigW_conv.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ HS Hw) as [h1 h2 _ _].
+    pose proof (obs_pairW_grade h1); pose proof (obs_pairW_grade h2); subst.
+    eapply termPairWCongAlg_prem0; split; eassumption.
+  Qed.
+
+  Lemma neuEqSigWRAlg_prem3 {gr g0 g0'} (Γ : context) (A A' B B' A0 A0' B0 B0' a1 a1' a2 a2' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b) ×
+      well_typed (ta := de) Γ (tEq (tSigW gr A' B') (tPairW g0' A0' B0' a1' a2') b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ,, A |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] a1 ≅ a1' : A] ->
+    [Γ |-[ de ] a2 : B[a1..]] × [Γ |-[ de ] a2' : B[a1..]].
+  Proof.
+    intros Hw HA HB Ha1.
+    assert (HS : [Γ |-[ de ] tSigW gr A B ≅ tSigW gr A' B']) by now eapply obs_sigW_conv.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ HS Hw) as [h1 h2 _ _].
+    pose proof (obs_pairW_grade h1); pose proof (obs_pairW_grade h2); subst.
+    eapply termPairWCongAlg_prem1; [exact Ha1|split; eassumption].
+  Qed.
+
+  Lemma neuEqSigWRAlg_prem4 {gr g0 g0'} (Γ : context) (A A' B B' A0 A0' B0 B0' a1 a1' a2 a2' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b) ×
+      well_typed (ta := de) Γ (tEq (tSigW gr A' B') (tPairW g0' A0' B0' a1' a2') b') ->
+    [Γ |-[ de ] a2 ≅ a2' : B[a1..]] ->
+    well_typed (ta := de) Γ b × well_typed (ta := de) Γ b'.
+  Proof.
+    now eapply obs_eq_wt_right.
+  Qed.
+
+  Lemma neuEqSigWRAlg_concl {gr g0 g0'} (Γ : context) (A A' B B' T A0 A0' B0 B0' a1 a1' a2 a2' b b' : term) :
+    well_typed (ta := de) Γ (tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b) ×
+      well_typed (ta := de) Γ (tEq (tSigW gr A' B') (tPairW g0' A0' B0' a1' a2') b') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ,, A |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] a1 ≅ a1' : A] ->
+    [Γ |-[ de ] a2 ≅ a2' : B[a1..]] ->
+    [Γ |-[ de ] b ~ b' : T] ->
+    [Γ |-[ de ] tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b
+      ~ tEq (tSigW gr A' B') (tPairW g0' A0' B0' a1' a2') b' : tProp].
+  Proof.
+    intros Hw HA HB Ha1 Ha2 Hb.
+    assert (HS : [Γ |-[ de ] tSigW gr A B ≅ tSigW gr A' B']) by now eapply obs_sigW_conv.
+    pose proof (obs_eq_wt_inv _ _ _ _ _ _ _ HS Hw) as [h1 h2 ? ?].
+    pose proof (obs_pairW_grade h1); pose proof (obs_pairW_grade h2); subst.
+    eapply neuConvEqSigWR.
+    - exact HS.
+    - eapply termPairWCongAlg_concl; [exact Ha1|exact Ha2|split; eassumption].
+    - eapply obs_neu_retype_l; eassumption.
+  Qed.
+
+  (** Pre-conditions of stuck type equalities. *)
+
+  Lemma obs_eqTy_wt (Γ : context) (A A' B B' : term) :
+    well_typed (ta := de) Γ (tEqTy A B) × well_typed (ta := de) Γ (tEqTy A' B') ->
+    [× [Γ |-[ de ] A], [Γ |-[ de ] A'], [Γ |-[ de ] B] & [Γ |-[ de ] B']].
+  Proof.
+    intros [[? (?&[-> ? ?]&?)%termGen'] [? (?&[-> ? ?]&?)%termGen']]; now split.
+  Qed.
+
+  Lemma neuEqTyLAlg_prem2 (Γ : context) (A A' B B' : term) :
+    well_typed (ta := de) Γ (tEqTy A B) × well_typed (ta := de) Γ (tEqTy A' B') ->
+    whne A -> whne A' ->
+    well_typed (ta := de) Γ A × well_typed (ta := de) Γ A'.
+  Proof.
+    intros []%obs_eqTy_wt ??.
+    split; eexists; now eapply neutral_ty_inv.
+  Qed.
+
+  Lemma neuEqTyLAlg_prem3 (Γ : context) (A A' B B' : term) :
+    well_typed (ta := de) Γ (tEqTy A B) × well_typed (ta := de) Γ (tEqTy A' B') ->
+    [Γ |-[ de ] A ~ A' : U] ->
+    [Γ |-[ de ] B] × [Γ |-[ de ] B'].
+  Proof.
+    intros []%obs_eqTy_wt _; now split.
+  Qed.
+
+  Lemma neuEqTyLAlg_concl (Γ : context) (A A' B B' : term) :
+    well_typed (ta := de) Γ (tEqTy A B) × well_typed (ta := de) Γ (tEqTy A' B') ->
+    [Γ |-[ de ] A ~ A' : U] ->
+    [Γ |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] tEqTy A B ~ tEqTy A' B' : tProp].
+  Proof.
+    intros; now eapply neuConvEqTyL.
+  Qed.
+
+  Lemma neuEqTyRAlg_prem2 (Γ : context) (A A' B B' : term) :
+    well_typed (ta := de) Γ (tEqTy A B) × well_typed (ta := de) Γ (tEqTy A' B') ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] A'].
+  Proof.
+    intros []%obs_eqTy_wt; now split.
+  Qed.
+
+  Lemma neuEqTyRAlg_prem5 (Γ : context) (A A' B B' : term) :
+    well_typed (ta := de) Γ (tEqTy A B) × well_typed (ta := de) Γ (tEqTy A' B') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    whne B -> whne B' ->
+    well_typed (ta := de) Γ B × well_typed (ta := de) Γ B'.
+  Proof.
+    intros []%obs_eqTy_wt _ ??.
+    split; eexists; now eapply neutral_ty_inv.
+  Qed.
+
+  Lemma neuEqTyRAlg_concl (Γ : context) (A A' B B' : term) :
+    well_typed (ta := de) Γ (tEqTy A B) × well_typed (ta := de) Γ (tEqTy A' B') ->
+    isHeadType A -> isHeadType A' ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] B ~ B' : U] ->
+    [Γ |-[ de ] tEqTy A B ~ tEqTy A' B' : tProp].
+  Proof.
+    intros; now eapply neuConvEqTyR.
+  Qed.
+
+  (** Pre-conditions of stuck casts. *)
+
+  Lemma obs_cast_wt1 (Γ : context) (A B e t : term) :
+    well_typed (ta := de) Γ (tCast A B e t) ->
+    [× [Γ |-[ de ] A], [Γ |-[ de ] B], [Γ |-[ de ] e : tPrf (tEqTy A B)] & [Γ |-[ de ] t : A]].
+  Proof.
+    intros [? (?&[-> ? ? ? ?]&?)%termGen']; now split.
+  Qed.
+
+  Lemma obs_castA_wt (Γ : context) (A A' B B' e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ (tCast A' B' e' t') ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] A'].
+  Proof.
+    intros [[]%obs_cast_wt1 []%obs_cast_wt1]; now split.
+  Qed.
+
+  Lemma obs_castA_wt_whne (Γ : context) (A A' B B' e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ (tCast A' B' e' t') ->
+    whne A -> whne A' ->
+    well_typed (ta := de) Γ A × well_typed (ta := de) Γ A'.
+  Proof.
+    intros [[]%obs_cast_wt1 []%obs_cast_wt1] ??.
+    split; eexists; now eapply neutral_ty_inv.
+  Qed.
+
+  Lemma obs_castB_wt {X : Type} (Γ : context) (A A' B B' e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ (tCast A' B' e' t') ->
+    X ->
+    [Γ |-[ de ] B] × [Γ |-[ de ] B'].
+  Proof.
+    intros [[]%obs_cast_wt1 []%obs_cast_wt1] _; now split.
+  Qed.
+
+  Lemma obs_castB_wt_whne (Γ : context) (A A' B B' e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ (tCast A' B' e' t') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    whne B -> whne B' ->
+    well_typed (ta := de) Γ B × well_typed (ta := de) Γ B'.
+  Proof.
+    intros [[]%obs_cast_wt1 []%obs_cast_wt1] _ ??.
+    split; eexists; now eapply neutral_ty_inv.
+  Qed.
+
+  Lemma obs_castt_wt {X : Type} (Γ : context) (A A' B B' e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ (tCast A' B' e' t') ->
+    X ->
+    well_typed (ta := de) Γ t × well_typed (ta := de) Γ t'.
+  Proof.
+    intros [[? ? ? ht]%obs_cast_wt1 [? ? ? ht']%obs_cast_wt1] _.
+    split; eexists; [exact ht|exact ht'].
+  Qed.
+
+  Lemma obs_castt_conv {X : Type} (Γ : context) (A A' B B' e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ (tCast A' B' e' t') ->
+    [Γ |-[ de ] A ≅ A'] ->
+    X ->
+    [Γ |-[ de ] t : A] × [Γ |-[ de ] t' : A].
+  Proof.
+    intros [[? ? ? ht]%obs_cast_wt1 [? ? ? ht']%obs_cast_wt1] HA _.
+    split; [exact ht|].
+    eapply wfTermConv; [exact ht'|now eapply TypeSym].
+  Qed.
+
+  Lemma neuCastLAlg_concl (Γ : context) (A A' B B' T e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ (tCast A' B' e' t') ->
+    whne (tCast A B e t) -> whne (tCast A' B' e' t') ->
+    [Γ |-[ de ] A ~ A' : U] ->
+    [Γ |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] t ~ t' : T] ->
+    [Γ |-[ de ] tCast A B e t ~ tCast A' B' e' t' : B].
+  Proof.
+    intros [[? ? ? ?]%obs_cast_wt1 [? ? ? ?]%obs_cast_wt1] ?? HA HB Ht.
+    eapply neuConvCastL; tea.
+    eapply obs_neu_retype_l; eassumption.
+  Qed.
+
+  Lemma neuCastRAlg_concl (Γ : context) (A A' B B' e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ (tCast A' B' e' t') ->
+    isHeadType A -> isHeadType A' ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] B ~ B' : U] ->
+    [Γ |-[ de ] t ≅ t' : A] ->
+    [Γ |-[ de ] tCast A B e t ~ tCast A' B' e' t' : B].
+  Proof.
+    intros [[? ? ? ?]%obs_cast_wt1 [? ? ? ?]%obs_cast_wt1] ?????.
+    now eapply neuConvCastR.
+  Qed.
+
+  Lemma neuCastHeadAlg_concl (Γ : context) (A A' B B' e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ (tCast A' B' e' t') ->
+    isHeadType A -> isHeadType B -> head_eqb A B = false ->
+    isHeadType A' -> isHeadType B' -> head_eqb A' B' = false ->
+    [Γ |-[ de ] A ≅ A'] ->
+    [Γ |-[ de ] B ≅ B'] ->
+    [Γ |-[ de ] t ≅ t' : A] ->
+    [Γ |-[ de ] tCast A B e t ~ tCast A' B' e' t' : B].
+  Proof.
+    intros [[? ? ? ?]%obs_cast_wt1 [? ? ? ?]%obs_cast_wt1] ?????????.
+    now eapply neuConvCastHead.
+  Qed.
+
+  Lemma neuCastSigWAlg_concl {gr} (Γ : context) (A A' B B' C C' D D' T e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast (tSigW gr A B) (tSigW gr C D) e t) ×
+      well_typed (ta := de) Γ (tCast (tSigW gr A' B') (tSigW gr C' D') e' t') ->
+    [Γ |-[ de ] tSigW gr A B ≅ tSigW gr A' B'] ->
+    [Γ |-[ de ] tSigW gr C D ≅ tSigW gr C' D'] ->
+    [Γ |-[ de ] t ~ t' : T] ->
+    [Γ |-[ de ] tCast (tSigW gr A B) (tSigW gr C D) e t
+      ~ tCast (tSigW gr A' B') (tSigW gr C' D') e' t' : tSigW gr C D].
+  Proof.
+    intros [[? ? ? ?]%obs_cast_wt1 [? ? ? ?]%obs_cast_wt1] ?? Ht.
+    eapply neuConvCastSigW; tea.
+    eapply obs_neu_retype_l; eassumption.
+  Qed.
+
+  Lemma neuCastListAlg_concl (Γ : context) (A A' C C' T e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast (tList A) (tList C) e t) ×
+      well_typed (ta := de) Γ (tCast (tList A') (tList C') e' t') ->
+    [Γ |-[ de ] tList A ≅ tList A'] ->
+    [Γ |-[ de ] tList C ≅ tList C'] ->
+    [Γ |-[ de ] t ~ t' : T] ->
+    [Γ |-[ de ] tCast (tList A) (tList C) e t ~ tCast (tList A') (tList C') e' t' : tList C].
+  Proof.
+    intros [[? ? ? ?]%obs_cast_wt1 [? ? ? ?]%obs_cast_wt1] ?? Ht.
+    eapply neuConvCastList; tea.
+    eapply obs_neu_retype_l; eassumption.
+  Qed.
+
+  Lemma neuCastIdAlg_concl (Γ : context) (A A' x x' y y' C C' u u' v v' T e e' t t' : term) :
+    well_typed (ta := de) Γ (tCast (tId A x y) (tId C u v) e t) ×
+      well_typed (ta := de) Γ (tCast (tId A' x' y') (tId C' u' v') e' t') ->
+    [Γ |-[ de ] tId A x y ≅ tId A' x' y'] ->
+    [Γ |-[ de ] tId C u v ≅ tId C' u' v'] ->
+    [Γ |-[ de ] t ~ t' : T] ->
+    [Γ |-[ de ] tCast (tId A x y) (tId C u v) e t ~ tCast (tId A' x' y') (tId C' u' v') e' t'
+      : tId C u v].
+  Proof.
+    intros [[? ? ? ?]%obs_cast_wt1 [? ? ? ?]%obs_cast_wt1] ?? Ht.
+    eapply neuConvCastId; tea.
+    eapply obs_neu_retype_l; eassumption.
+  Qed.
+
+  (** Cast-Refl. *)
+
+  Lemma neuCastReflLAlg_prem1 (Γ : context) (A B e t u : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ u ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] B].
+  Proof.
+    intros [[]%obs_cast_wt1 _]; now split.
+  Qed.
+
+  Lemma neuCastReflLAlg_prem2 (Γ : context) (A B e t u : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ u ->
+    [Γ |-[ de ] A ≅ B] ->
+    well_typed (ta := de) Γ t × well_typed (ta := de) Γ u.
+  Proof.
+    intros [[? ? ? ht]%obs_cast_wt1 ?] _.
+    split; [eexists; exact ht|assumption].
+  Qed.
+
+  Lemma neuCastReflLAlg_concl (Γ : context) (A B T e t u : term) :
+    well_typed (ta := de) Γ (tCast A B e t) × well_typed (ta := de) Γ u ->
+    whne (tCast A B e t) ->
+    [Γ |-[ de ] A ≅ B] ->
+    [Γ |-[ de ] t ~ u : T] ->
+    [Γ |-[ de ] tCast A B e t ~ u : B].
+  Proof.
+    intros [[? ? ? ?]%obs_cast_wt1 _] ? ? Ht.
+    eapply neuConvCastReflL; tea.
+    eapply obs_neu_retype_l; eassumption.
+  Qed.
+
+  Lemma neuCastReflRAlg_prem1 (Γ : context) (A B e t u : term) :
+    well_typed (ta := de) Γ u × well_typed (ta := de) Γ (tCast A B e t) ->
+    [Γ |-[ de ] A] × [Γ |-[ de ] B].
+  Proof.
+    intros [_ []%obs_cast_wt1]; now split.
+  Qed.
+
+  Lemma neuCastReflRAlg_prem2 (Γ : context) (A B e t u : term) :
+    well_typed (ta := de) Γ u × well_typed (ta := de) Γ (tCast A B e t) ->
+    [Γ |-[ de ] A ≅ B] ->
+    well_typed (ta := de) Γ u × well_typed (ta := de) Γ t.
+  Proof.
+    intros [? [? ? ? ht]%obs_cast_wt1] _.
+    split; [assumption|eexists; exact ht].
+  Qed.
+
+  Lemma neuCastReflRAlg_concl (Γ : context) (A B T e t u : term) :
+    well_typed (ta := de) Γ u × well_typed (ta := de) Γ (tCast A B e t) ->
+    whne (tCast A B e t) ->
+    [Γ |-[ de ] A ≅ B] ->
+    [Γ |-[ de ] u ~ t : T] ->
+    [Γ |-[ de ] u ~ tCast A B e t : T].
+  Proof.
+    intros [_ [? ? ? ht]%obs_cast_wt1] ? HAB Hu.
+    pose proof Hu as [_ _ hu]%conv_neu_typing_unique.
+    assert (HT : [Γ |-[ de ] T ≅ A]) by now eapply hu.
+    eapply neuConvConv.
+    - eapply neuConvCastReflR; tea.
+      eapply neuConvConv; [exact Hu|exact HT].
+    - eapply TypeTrans; eapply TypeSym; [exact HAB|exact HT].
+  Qed.
+
 
   Lemma termPrfCongAlg_prem0 (Γ : context) (P P' : term) :
     [Γ |-[ de ] tPrf P : U] × [Γ |-[ de ] tPrf P' : U] ->
@@ -1552,6 +2194,96 @@ Section BundledConv.
     - intros * ? IHA [? Hconcl]%dup.
       eapply neuPAbsurdCongAlg_prem0, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
       eapply neuPAbsurdCongAlg_concl in Hpre0 ; eauto.
+    - intros * ?? ? IHA ? IHa ? IHb [? Hconcl]%dup.
+      eapply neuEqCongAlg_prem2, IHA in Hconcl as [? [? Hpre2]%dup] ; eauto.
+      eapply neuEqCongAlg_prem3, IHa in Hpre2 as [? [? Hpre3]%dup] ; eauto.
+      eapply neuEqCongAlg_prem4, IHb in Hpre3 as [? [? Hpre4]%dup] ; eauto.
+      eapply neuEqCongAlg_concl in Hpre4 ; eauto 20.
+    - intros * ? IHa ? IHb [? Hconcl]%dup.
+      eapply obs_eq_wt_left, IHa in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply neuEqNatLAlg_prem1, IHb in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply neuEqNatLAlg_concl in Hpre1 ; eauto 20.
+    - intros * ? IHb [? Hconcl]%dup.
+      eapply obs_eq_wt_right, IHb in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply neuEqNatZeroRAlg_concl in Hpre0 ; eauto 20.
+    - intros * ? IHm ? IHb [? Hconcl]%dup.
+      eapply neuEqNatSuccRAlg_prem0, IHm in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply obs_eq_wt_right, IHb in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply neuEqNatSuccRAlg_concl in Hpre1 ; eauto 20.
+    - intros * ? IHA ? IHa ? IHb [? Hconcl]%dup.
+      eapply obs_eqList_wt_ty, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply neuEqListLAlg_prem1, IHa in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply neuEqListLAlg_prem2, IHb in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuEqListLAlg_concl in Hpre2 ; eauto 20.
+    - intros * ? IHA ? IHb [? Hconcl]%dup.
+      eapply obs_eqList_wt_ty, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply neuEqListNilRAlg_prem1, IHb in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply neuEqListNilRAlg_concl in Hpre1 ; eauto 20.
+    - intros * ? IHA ? IHh ? IHt ? IHb [? Hconcl]%dup.
+      eapply obs_eqList_wt_ty, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply neuEqListConsRAlg_prem1, IHh in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply neuEqListConsRAlg_prem2, IHt in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuEqListConsRAlg_prem3, IHb in Hpre2 as [? [? Hpre3]%dup] ; eauto.
+      eapply neuEqListConsRAlg_concl in Hpre3 ; eauto 20.
+    - intros * ? IHA ? IHB ? IHa ? IHb [? Hconcl]%dup.
+      eapply obs_eqSigW_wt_ty, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply obs_eqSigW_wt_ty1, IHB in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply neuEqSigWLAlg_prem2, IHa in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuEqSigWLAlg_prem3, IHb in Hpre2 as [? [? Hpre3]%dup] ; eauto.
+      eapply neuEqSigWLAlg_concl in Hpre3 ; eauto 20.
+    - intros * ? IHA ? IHB ? IHa1 ? IHa2 ? IHb [? Hconcl]%dup.
+      eapply obs_eqSigW_wt_ty, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply obs_eqSigW_wt_ty1, IHB in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply neuEqSigWRAlg_prem2, IHa1 in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuEqSigWRAlg_prem3, IHa2 in Hpre2 as [? [? Hpre3]%dup] ; eauto.
+      eapply neuEqSigWRAlg_prem4, IHb in Hpre3 as [? [? Hpre4]%dup] ; eauto.
+      eapply neuEqSigWRAlg_concl in Hpre4 ; eauto 20.
+    - intros * ?? ? IHA ? IHB [? Hconcl]%dup.
+      eapply neuEqTyLAlg_prem2, IHA in Hconcl as [? [? Hpre2]%dup] ; eauto.
+      eapply neuEqTyLAlg_prem3, IHB in Hpre2 as [? [? Hpre3]%dup] ; eauto.
+      eapply neuEqTyLAlg_concl in Hpre3 ; eauto 20.
+    - intros * ?? ? IHA ?? ? IHB [? Hconcl]%dup.
+      eapply neuEqTyRAlg_prem2, IHA in Hconcl as [? [? Hpre2]%dup] ; eauto.
+      eapply neuEqTyRAlg_prem5, IHB in Hpre2 as [? [? Hpre5]%dup] ; eauto.
+      eapply neuEqTyRAlg_concl in Hpre5 ; eauto 20.
+    - intros * ???? ? IHA ? IHB ? IHt [? Hconcl]%dup.
+      eapply obs_castA_wt_whne, IHA in Hconcl as [? [? Hpre4]%dup] ; eauto.
+      eapply obs_castB_wt, IHB in Hpre4 as [? [? Hpre5]%dup] ; eauto.
+      eapply obs_castt_wt, IHt in Hpre5 as [? [? Hpre6]%dup] ; eauto.
+      eapply neuCastLAlg_concl in Hpre6 ; eauto 20.
+    - intros * ?? ? IHA ?? ? IHB ? IHt [? Hconcl]%dup.
+      eapply obs_castA_wt, IHA in Hconcl as [? [? Hpre2]%dup] ; eauto.
+      eapply obs_castB_wt_whne, IHB in Hpre2 as [? [? Hpre5]%dup] ; eauto.
+      eapply obs_castt_conv, IHt in Hpre5 as [? [? Hpre6]%dup] ; eauto.
+      eapply neuCastRAlg_concl in Hpre6 ; eauto 20.
+    - intros * ?????? ? IHA ? IHB ? IHt [? Hconcl]%dup.
+      eapply obs_castA_wt, IHA in Hconcl as [? [? Hpre6]%dup] ; eauto.
+      eapply obs_castB_wt, IHB in Hpre6 as [? [? Hpre7]%dup] ; eauto.
+      eapply obs_castt_conv, IHt in Hpre7 as [? [? Hpre8]%dup] ; eauto.
+      eapply neuCastHeadAlg_concl in Hpre8 ; eauto 20.
+    - intros * ? IHA ? IHC ? IHt [? Hconcl]%dup.
+      eapply obs_castA_wt, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply obs_castB_wt, IHC in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply obs_castt_wt, IHt in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuCastSigWAlg_concl in Hpre2 ; eauto 20.
+    - intros * ? IHA ? IHC ? IHt [? Hconcl]%dup.
+      eapply obs_castA_wt, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply obs_castB_wt, IHC in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply obs_castt_wt, IHt in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuCastListAlg_concl in Hpre2 ; eauto 20.
+    - intros * ? IHA ? IHC ? IHt [? Hconcl]%dup.
+      eapply obs_castA_wt, IHA in Hconcl as [? [? Hpre0]%dup] ; eauto.
+      eapply obs_castB_wt, IHC in Hpre0 as [? [? Hpre1]%dup] ; eauto.
+      eapply obs_castt_wt, IHt in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuCastIdAlg_concl in Hpre2 ; eauto 20.
+    - intros * ? ? IHAB ? IHt [? Hconcl]%dup.
+      eapply neuCastReflLAlg_prem1, IHAB in Hconcl as [? [? Hpre1]%dup] ; eauto.
+      eapply neuCastReflLAlg_prem2, IHt in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuCastReflLAlg_concl in Hpre2 ; eauto 20.
+    - intros * ? ? IHAB ? IHt [? Hconcl]%dup.
+      eapply neuCastReflRAlg_prem1, IHAB in Hconcl as [? [? Hpre1]%dup] ; eauto.
+      eapply neuCastReflRAlg_prem2, IHt in Hpre1 as [? [? Hpre2]%dup] ; eauto.
+      eapply neuCastReflRAlg_concl in Hpre2 ; eauto 20.
     - intros * ? IHm ?? [? Hconcl]%dup.
       eapply IHm in Hconcl as [? [? Hpre0]]%dup.
       eapply neuConvRed_concl in Hpre0 as [? Hconcl]%dup ; eauto.
@@ -1934,19 +2666,22 @@ Section BundledTyping.
       split.
       1: econstructor; [now eapply ihA | now eapply ihx | now eapply ihy].
       now intros ? (?&[->]&?)%termGen'.
-    - intros * ? ihA ? ihx ?.
+    - intros * ? ihA ? ihx ? ihy ? ihp ?.
       assert [Γ |-[de] A] by now eapply ihA.
-      split; [eauto|].
-      split ; [econstructor; tea; now eapply ihx|..].
+      assert [Γ |-[de] x : A] by now eapply ihx.
+      assert [Γ |-[de] y : A] by now eapply ihy.
+      assert [Γ |-[de] tPrf (tEq A x y)] by (econstructor; now econstructor).
+      split; [eauto 10|].
+      split ; [econstructor; tea; now eapply ihp|..].
       now intros ? (?&[->]&?)%termGen'.
     - intros * ? ihA ? ihx ? ihP ? ihhr ? ihy ? ihe ?.
       assert [Γ |-[de] A] by now eapply ihA.
       assert [Γ |-[de] x : A] by now eapply ihx.
       assert [ |-[ de ] (Γ,, A),, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)] by now eapply idElimMotiveCtx.
-      assert [Γ |-[de] P[tRefl A x .: x..]].
+      assert [Γ |-[de] P[(reflAt A x) .: x..]].
       1:{
           eapply typing_subst2; tea;[| now eapply ihP].
-          cbn;rewrite 2!wk1_ren_on, 2!shift_one_eq; now econstructor.
+          cbn;rewrite 2!wk1_ren_on, 2!shift_one_eq; now eapply obs_reflAt.
       }
       assert [Γ |-[de] tId A x y] by now econstructor.
       split. 1:eauto 10.
@@ -2064,6 +2799,55 @@ Section BundledTyping.
       edestruct ihe as []; tea.
       1: now econstructor; eapply pFalse_wf.
       split; [eauto|..].
+      split ; [now econstructor|..].
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ? iha ? ihb ?.
+      assert [Γ |-[de] A] by now eapply ihA.
+      assert [Γ |-[de] a : A] by now eapply iha.
+      assert [Γ |-[de] b : A] by now eapply ihb.
+      split; [eauto 10|].
+      split ; [now econstructor|..].
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ? ihB ?.
+      assert [Γ |-[de] A] by now eapply ihA.
+      assert [Γ |-[de] B] by now eapply ihB.
+      split; [eauto 10|].
+      split ; [now econstructor|..].
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ? iha ?.
+      assert [Γ |-[de] A] by now eapply ihA.
+      assert [Γ |-[de] a : A] by now eapply iha.
+      split; [eauto 10|].
+      split ; [now econstructor|..].
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ?.
+      assert [Γ |-[de] A] by now eapply ihA.
+      split; [eauto 10|].
+      split ; [now econstructor|..].
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ? iha ? ihP ? ihb ? ihe ? ihd ?.
+      assert [Γ |-[de] A] by now eapply ihA.
+      assert [|-[de] Γ,, A] by now econstructor.
+      assert [Γ,, A |-[de] tProp] by now econstructor.
+      assert [Γ |-[de] a : A] by now eapply iha.
+      assert [Γ,, A |-[de] P : tProp] by now eapply ihP.
+      assert [Γ |-[de] b : A] by now eapply ihb.
+      assert [Γ |-[de] tPrf (tEq A a b)] by (econstructor; now econstructor).
+      assert [Γ |-[de] e : tPrf (tEq A a b)] by now eapply ihe.
+      assert [Γ |-[de] P[a..] : tProp]
+        by (replace tProp with tProp[a..] by reflexivity; now eapply typing_subst1).
+      assert [Γ |-[de] tPrf P[a..]] by now econstructor.
+      assert [Γ |-[de] d : tPrf P[a..]] by now eapply ihd.
+      split; [eauto 15|].
+      split ; [now econstructor|..].
+      now intros ? (?&[->]&?)%termGen'.
+    - intros * ? ihA ? ihB ? ihe ? iht ?.
+      assert [Γ |-[de] A] by now eapply ihA.
+      assert [Γ |-[de] B] by now eapply ihB.
+      assert [Γ |-[de] tPrf (tEqTy A B)] by (econstructor; now econstructor).
+      assert [Γ |-[de] e : tPrf (tEqTy A B)] by now eapply ihe.
+      assert [Γ |-[de] t : A] by now eapply iht.
+      split; [eauto 10|].
       split ; [now econstructor|..].
       now intros ? (?&[->]&?)%termGen'.
     - eintros * ? IH [HA ?]%dup ? ?.
