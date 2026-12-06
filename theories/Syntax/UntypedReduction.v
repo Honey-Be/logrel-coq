@@ -163,6 +163,20 @@ Inductive OneRedAlg : term -> term -> Type :=
 | castIdRefl {A x y A' x' y' e A0 x0 y0 p} :
   [ tCast (tId A x y) (tId A' x' y') e (tRefl A0 x0 y0 p) ⤳
     tRefl A' x' y' (castIdProof A x y A' x' y' e p) ]
+(** Casts out of a neutral type: the target type, then the argument, are put in weak-head normal
+    form (see [whne_tCastLH], [whne_tCastLN]). *)
+| castSubstRNe {A B B' e t} :
+  whne A ->
+  [ B ⤳ B' ] ->
+  [ tCast A B e t ⤳ tCast A B' e t ]
+| castSubstNeH {A B e t t'} :
+  whne A -> isHeadType B ->
+  [ t ⤳ t' ] ->
+  [ tCast A B e t ⤳ tCast A B e t' ]
+| castSubstNeN {A B e t t'} :
+  whne A -> whne B ->
+  [ t ⤳ t' ] ->
+  [ tCast A B e t ⤳ tCast A B e t' ]
 
 where "[ t ⤳ t' ]" := (OneRedAlg t t') : typing_scope.
 
@@ -220,6 +234,7 @@ Proof.
   all: try solve [exfalso; eauto using isHeadType_nored].
   all: try solve [exfalso; eauto using isHeadType_whne].
   all: try solve [cbn in *; rewrite ?PeanoNat.Nat.eqb_refl in *; discriminate].
+  all: match goal with H : whne _ |- _ => solve [inversion H] end.
 Qed.
 
 Lemma whnf_nored n u :
@@ -243,9 +258,12 @@ Proof.
   all: try reflexivity.
   all: try solve [f_equal; eauto].
   all: try solve [exfalso; eauto using isHeadType_nored].
+  all: try solve [exfalso; eauto using isHeadType_whne].
   all: exfalso.
+  all: try match goal with H : whne _ |- _ => solve [inversion H] end.
   all: match goal with H : [?n ⤳ _] |- _ =>
-         solve [eapply (whnf_nored n); [apply can_whnf; constructor | exact H]] end.
+         first [ solve [eapply (whnf_nored n); [apply can_whnf; constructor | exact H]]
+               | solve [eapply (whne_nored n); [eassumption | exact H]] ] end.
 Qed.
 
 Lemma red_whne t u : [t ⤳* u] -> whne t -> t = u.
@@ -478,6 +496,12 @@ Proof. intros []; constructor. Qed.
 Lemma isHeadType_ren_bwd (ρ : nat -> nat) A : isHeadType A⟨ρ⟩ -> isHeadType A.
 Proof. destruct A; cbn; inversion 1; constructor. Qed.
 
+Lemma whne_ren_fwd (ρ : nat -> nat) A : whne A -> whne A⟨ρ⟩.
+Proof. intros h; destruct (whne_ren ρ A) as [_ f]; exact (f h). Qed.
+
+Lemma whne_ren_bwd (ρ : nat -> nat) A : whne A⟨ρ⟩ -> whne A.
+Proof. intros h; destruct (whne_ren ρ A) as [f _]; exact (f h). Qed.
+
 #[global] Hint Rewrite eqTyRed_ren eqPi_ren eqSigLike_ren castPi_ren castSig_ren castSigW_ren
   castIdProof_ren idElimFord_ren pTrue_ren : obs_ren.
 
@@ -491,7 +515,7 @@ Proof.
   induction Hred in ρ |- *.
   2-10,12-13,15-17: cbn; asimpl; now econstructor.
   all: try solve [cbn; autorewrite with obs_ren; econstructor; eauto;
-                  now apply isHeadType_ren_fwd].
+                  first [now apply isHeadType_ren_fwd | now apply whne_ren_fwd]].
   - cbn ; asimpl.
     evar (t' : term).
     replace (subst_term _ t) with t'.
@@ -517,6 +541,7 @@ Proof.
         inversion eq ; subst ; clear eq
   end.
   all: repeat match goal with H : isHeadType (_⟨_⟩) |- _ => apply isHeadType_ren_bwd in H end.
+  all: repeat match goal with H : whne (_⟨_⟩) |- _ => apply whne_ren_bwd in H end.
   all: try (edestruct IHHred as [? [->]]; [reflexivity|..]).
   all: eexists ; split ; cycle -1 ; [now econstructor | ].
   all: first [reflexivity | (cbn; autorewrite with obs_ren; reflexivity) | now bsimpl].

@@ -93,7 +93,10 @@ with whne : term -> Type :=
   (** [tEqTy A B] and [tCast A B e t] reduce on the head of [A], then of [B]. *)
   | whne_tEqTyL {A B} : whne A -> whne (tEqTy A B)
   | whne_tEqTyR {A B} : isHeadType A -> whne B -> whne (tEqTy A B)
-  | whne_tCastL {A B e t} : whne A -> whne (tCast A B e t)
+  (** A cast between a neutral type and a type in weak-head normal form reduces its argument
+      (so that Cast-Refl on neutrals compares neutral arguments); it is stuck once that is neutral. *)
+  | whne_tCastLH {A B e t} : whne A -> isHeadType B -> whne t -> whne (tCast A B e t)
+  | whne_tCastLN {A B e t} : whne A -> whne B -> whne t -> whne (tCast A B e t)
   | whne_tCastR {A B e t} : isHeadType A -> whne B -> whne (tCast A B e t)
   (** A cast between different heads only exists in an inconsistent context, like [tPAbsurd]. *)
   | whne_tCastHead {A B e t} :
