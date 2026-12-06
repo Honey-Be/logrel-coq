@@ -298,7 +298,9 @@ Section Weakenings.
         1,2: now eapply redtmwf_wk.
         1: now eapply convtm_wk.
         destruct prop; constructor; refold; cbn; rewrite ?wk_Id.
-        1-4: gtyping.
+        7,8: match goal with |- [_ |- ?q⟨_⟩ : _] =>
+          match goal with h : [_ |- q : _] |- _ => exact (ty_wk ρ wfΔ h) end end.
+        1-6: gtyping.
         1,2: now eapply convty_wk.
         5: now eapply wkNeNfEq.
         all: now eapply ihty.
