@@ -612,4 +612,28 @@ Qed.
 
 End EqList.
 
+(** ** The main theorem: given the reducibility of equalities of types at the lower levels *)
+Theorem eqRed_gen {Γ l A A'} (RA : [Γ ||-<l> A ≅ A']) :
+  (forall l', l' << l -> eqTyRedStmt l') -> eqRedStmt RA.
+Proof.
+  indLR RA.
+  - intros h hT; exact (eqRedU h hT).
+  - intros neA _; exact (eqRedNe neA).
+  - intros ΠA _ ihc hT; exact (eqRedPi ΠA (fun Δ a b ρ h ha => @ihc Δ a b ρ h ha hT)).
+  - intros NA _; exact (eqRedNat NA).
+  - intros NA _; exact (eqRedEmpty NA).
+  - intros ΣA ihd ihc hT.
+    exact (eqRedSig ΣA (fun Δ ρ h => @ihd Δ ρ h hT) (fun Δ a b ρ h ha => @ihc Δ a b ρ h ha hT)).
+  - intros IA _ _; exact (eqRedId IA).
+  - intros ΣA ihd ihc hT.
+    exact (eqRedSigW ΣA (fun Δ ρ h => @ihd Δ ρ h hT) (fun Δ a b ρ h ha => @ihc Δ a b ρ h ha hT)).
+  - intros LA ih hT; exact (eqRedList LA (ih hT)).
+  - intros PA _; exact (eqRedPropSort PA).
+  - intros PA _; exact (eqRedPrf PA).
+Qed.
+
+(** At level [zero] there is no lower level. *)
+Corollary eqRed0 {Γ A A'} (RA : [Γ ||-<zero> A ≅ A']) : eqRedStmt RA.
+Proof. apply eqRed_gen; intros l' h; destruct (elim h). Qed.
+
 End EqRed.
