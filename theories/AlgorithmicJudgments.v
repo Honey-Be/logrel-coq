@@ -111,6 +111,8 @@ Section Definitions.
         declarative neutral comparison), and Cast-Refl on neutrals.  The proofs [e] are never
         compared (proof irrelevance), nor the annotations of [nil] and pairs. *)
     | neuEqCongAlg {Γ A A' a a' b b'} :
+      whne A ->
+      whne A' ->
       [Γ |- A ~h A' ▹ U] ->
       [Γ |- a ≅ a' : A] ->
       [Γ |- b ≅ b' : A] ->
@@ -156,6 +158,8 @@ Section Definitions.
       [Γ |- tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b
         ~ tEq (tSigW gr A' B') (tPairW g0' A0' B0' a1' a2') b' ▹ tProp]
     | neuEqTyLAlg {Γ A A' B B'} :
+      whne A ->
+      whne A' ->
       [Γ |- A ~h A' ▹ U] ->
       [Γ |- B ≅ B'] ->
       [Γ |- tEqTy A B ~ tEqTy A' B' ▹ tProp]
@@ -163,9 +167,15 @@ Section Definitions.
       isHeadType A ->
       isHeadType A' ->
       [Γ |- A ≅ A'] ->
+      whne B ->
+      whne B' ->
       [Γ |- B ~h B' ▹ U] ->
       [Γ |- tEqTy A B ~ tEqTy A' B' ▹ tProp]
     | neuCastLAlg {Γ A A' B B' T e e' t t'} :
+      whne (tCast A B e t) ->
+      whne (tCast A' B' e' t') ->
+      whne A ->
+      whne A' ->
       [Γ |- A ~h A' ▹ U] ->
       [Γ |- B ≅ B'] ->
       [Γ |- t ~h t' ▹ T] ->
@@ -174,6 +184,8 @@ Section Definitions.
       isHeadType A ->
       isHeadType A' ->
       [Γ |- A ≅ A'] ->
+      whne B ->
+      whne B' ->
       [Γ |- B ~h B' ▹ U] ->
       [Γ |- t ≅ t' : A] ->
       [Γ |- tCast A B e t ~ tCast A' B' e' t' ▹ B]
@@ -718,6 +730,8 @@ with UConvNeuAlg : term  -> term -> Type :=
     [tPAbsurd A e ~ tPAbsurd A' e']
   (** Stage OB: stuck equalities and casts, as in typed conversion. *)
   | EqCongUAlg {A A' a a' b b'} :
+    whne A ->
+    whne A' ->
     [A ~ A'] ->
     [a ≅ a'] ->
     [b ≅ b'] ->
@@ -762,6 +776,8 @@ with UConvNeuAlg : term  -> term -> Type :=
     [b ~ b'] ->
     [tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b ~ tEq (tSigW gr A' B') (tPairW g0' A0' B0' a1' a2') b']
   | EqTyLUAlg {A A' B B'} :
+    whne A ->
+    whne A' ->
     [A ~ A'] ->
     [B ≅ B'] ->
     [tEqTy A B ~ tEqTy A' B']
@@ -769,9 +785,15 @@ with UConvNeuAlg : term  -> term -> Type :=
     isHeadType A ->
     isHeadType A' ->
     [A ≅ A'] ->
+    whne B ->
+    whne B' ->
     [B ~ B'] ->
     [tEqTy A B ~ tEqTy A' B']
   | CastLUAlg {A A' B B' e e' t t'} :
+    whne (tCast A B e t) ->
+    whne (tCast A' B' e' t') ->
+    whne A ->
+    whne A' ->
     [A ~ A'] ->
     [B ≅ B'] ->
     [t ~ t'] ->
@@ -780,6 +802,8 @@ with UConvNeuAlg : term  -> term -> Type :=
     isHeadType A ->
     isHeadType A' ->
     [A ≅ A'] ->
+    whne B ->
+    whne B' ->
     [B ~ B'] ->
     [t ≅ t'] ->
     [tCast A B e t ~ tCast A' B' e' t']
