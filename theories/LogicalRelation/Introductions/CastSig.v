@@ -582,4 +582,183 @@ Proof.
 Qed.
 
 End List.
+
+(** ** Identity types
+
+  A cast between identity types computes on a (Forded) reflexivity proof, where [castIdProof]
+  moves the proof along the equality of the parameters, and is neutral on a neutral.  The relation
+  at an identity type only asks the proof of a reflexivity to be typed, so this case needs no cast
+  at the parameter types. *)
+Lemma ty_eqTyId_red {Γ e A x y B u v} :
+  [Γ |- e : tPrf (tEqTy (tId A x y) (tId B u v))] -> [Γ |- tId A x y] -> [Γ |- tId B u v] ->
+  [Γ |- e : tPrf (eqTyId A x y B u v)].
+Proof.
+  intros he hA hB.
+  exact (ty_eqTy_red_head (redtywf_refl hA) (redtywf_refl hB) HeadId HeadId he).
+Qed.
+
+Lemma castIdRest_inst A x y A' x' y' q :
+  (pAnd (tEq A'⟨↑⟩ (tCast A⟨↑⟩ A'⟨↑⟩ (tRel 0) x⟨↑⟩) x'⟨↑⟩)
+        (tEq A'⟨↑⟩ (tCast A⟨↑⟩ A'⟨↑⟩ (tRel 0) y⟨↑⟩) y'⟨↑⟩))[q..]
+  = pAnd (tEq A' (tCast A A' q x) x') (tEq A' (tCast A A' q y) y').
+Proof. rewrite pAnd_subst; cbn; now rewrite !shift_subst1. Qed.
+
+Lemma ty_eqTyIdRest {Γ A x y A' x' y'} : [Γ |- A] -> [Γ |- x : A] -> [Γ |- y : A] ->
+  [Γ |- A'] -> [Γ |- x' : A'] -> [Γ |- y' : A'] ->
+  [Γ |- eqTyIdRest A x y A' x' y' : tProp].
+Proof.
+  intros hA hx hy hA' hx' hy'; unfold eqTyIdRest.
+  pose proof (gobs_wft_prf (ty_eqty hA hA')) as hE.
+  pose proof (wft_wk1 hE hA) as hA1; pose proof (wft_wk1 hE hA') as hA'1.
+  eapply ty_pall; [exact hE|].
+  apply gobs_pAnd; apply ty_eq; try exact hA'1.
+  - exact (ty_cast hA1 hA'1 (ty_var0 hE) (gobs_wk1 hE hx)).
+  - exact (gobs_wk1 hE hx').
+  - exact (ty_cast hA1 hA'1 (ty_var0 hE) (gobs_wk1 hE hy)).
+  - exact (gobs_wk1 hE hy').
+Qed.
+
+Lemma ty_castIdProof {Γ A x y A' x' y' e p} : [Γ |- A] -> [Γ |- x : A] -> [Γ |- y : A] ->
+  [Γ |- A'] -> [Γ |- x' : A'] -> [Γ |- y' : A'] ->
+  [Γ |- e : tPrf (eqTyId A x y A' x' y')] -> [Γ |- p : tPrf (tEq A x y)] ->
+  [Γ |- castIdProof A x y A' x' y' e p : tPrf (tEq A' x' y')].
+Proof.
+  intros hA hx hy hA' hx' hy' he hp; unfold castIdProof; cbv zeta.
+  pose proof (ty_eqty hA hA') as hE.
+  pose proof (gobs_wft_prf hE) as hE'.
+  pose proof (ty_eqTyIdRest hA hx hy hA' hx' hy') as hR.
+  pose proof (gobs_pFst hE hR he) as hq.
+  pose proof (gobs_pSnd hE hR he) as hsnd.
+  generalize (pFst (tEqTy A A') (eqTyIdRest A x y A' x' y') e) hq; clear hq; intros q hq.
+  generalize (pSnd (tEqTy A A') (eqTyIdRest A x y A' x' y') e) hsnd; clear hsnd; intros snd hsnd.
+  unfold eqTyIdRest in hsnd.
+  pose proof (wft_wk1 hE' hA) as hA1; pose proof (wft_wk1 hE' hA') as hA'1.
+  assert (hbody : [Γ,, tPrf (tEqTy A A') |-
+    pAnd (tEq A'⟨↑⟩ (tCast A⟨↑⟩ A'⟨↑⟩ (tRel 0) x⟨↑⟩) x'⟨↑⟩)
+         (tEq A'⟨↑⟩ (tCast A⟨↑⟩ A'⟨↑⟩ (tRel 0) y⟨↑⟩) y'⟨↑⟩) : tProp]).
+  { apply gobs_pAnd; apply ty_eq; try exact hA'1.
+    - exact (ty_cast hA1 hA'1 (ty_var0 hE') (gobs_wk1 hE' hx)).
+    - exact (gobs_wk1 hE' hx').
+    - exact (ty_cast hA1 hA'1 (ty_var0 hE') (gobs_wk1 hE' hy)).
+    - exact (gobs_wk1 hE' hy'). }
+  pose proof (ty_papp hE' hbody hsnd hq) as hh.
+  rewrite castIdRest_inst in hh.
+  pose proof (ty_cast hA hA' hq hx) as hcx; pose proof (ty_cast hA hA' hq hy) as hcy.
+  pose proof (ty_eq hA' hcx hx') as hP1; pose proof (ty_eq hA' hcy hy') as hP2.
+  pose proof (gobs_pFst hP1 hP2 hh) as hhx.
+  pose proof (gobs_pSnd hP1 hP2 hh) as hhy.
+  assert (hf : [Γ,, A |- tCast A⟨↑⟩ A'⟨↑⟩ q⟨↑⟩ (tRel 0) : A'⟨↑⟩])
+    by exact (ty_cast (wft_wk1 hA hA) (wft_wk1 hA hA') (gobs_wk1 hA hq) (ty_var0 hA)).
+  assert (hfx : [Γ |- (tCast A⟨↑⟩ A'⟨↑⟩ q⟨↑⟩ (tRel 0))[x..] : A'])
+    by (cbn; rewrite !shift_subst1; exact hcx).
+  pose proof (gobs_eqAp hA hA' hf hfx hx hy hp) as hap.
+  cbn in hap; rewrite !shift_subst1 in hap.
+  eapply gobs_eqTrans; [exact hA'|exact hx'|exact hcx|exact hy'| |].
+  - exact (gobs_eqSym hA' hcx hx' hhx).
+  - exact (gobs_eqTrans hA' hcx hcy hy' hap hhy).
+Qed.
+
+Section Id.
+Context {Γ : context} {l : TypeLevel} {AS xS yS AS' xS' yS' AT xT yT AT' xT' yT' : term}
+  (RS : [Γ ||-<l> tId AS xS yS ≅ tId AS' xS' yS'])
+  (RT : [Γ ||-<l> tId AT xT yT ≅ tId AT' xT' yT']).
+
+Notation IS := (normRedId RS).
+Notation IT := (normRedId RT).
+
+Let RAS : [Γ ||-<l> AS ≅ AS'] := IdRedTy.tyRed IS.
+Let RAT : [Γ ||-<l> AT ≅ AT'] := IdRedTy.tyRed IT.
+
+(** The reflexivity at the target, with proofs typed at each side's parameters. *)
+Lemma castIdReflT {q q'} :
+  [Γ |- q : tPrf (tEq AT xT yT)] -> [Γ |- q' : tPrf (tEq AT' xT' yT')] ->
+  [RT | Γ ||- tRefl AT xT yT q ≅ tRefl AT' xT' yT' q' : _].
+Proof.
+  intros hq hq'.
+  pose proof (escape RAT) as hAT; pose proof (escape (urefl RAT)) as hAT'.
+  pose proof (escapeEq RAT) as cAT.
+  pose proof (escapeEq RT) as cIdT.
+  pose proof (IdRedTy.lhsRed IT : [RAT | Γ ||- xT ≅ xT' : _]) as RxT.
+  pose proof (IdRedTy.rhsRed IT : [RAT | Γ ||- yT ≅ yT' : _]) as RyT.
+  pose proof (escapeTm _ RxT) as (hxT & hxT0 & cxT).
+  pose proof (escapeTm _ RyT) as (hyT & hyT0 & cyT).
+  assert (hxT' : [Γ |- xT' : AT']) by (eapply ty_conv; [exact hxT0|exact cAT]).
+  assert (hyT' : [Γ |- yT' : AT']) by (eapply ty_conv; [exact hyT0|exact cAT]).
+  assert (hq'L : [Γ |- q' : tPrf (tEq AT xT yT)])
+    by (eapply ty_conv; [exact hq'|symmetry; exact (IdRedTy.eqPrf IT)]).
+  pose proof (ty_refl hAT hxT hyT hq) as hrL.
+  assert (hrR : [Γ |- tRefl AT' xT' yT' q' : tId AT xT yT])
+    by (eapply ty_conv; [exact (ty_refl hAT' hxT' hyT' hq')|symmetry; exact cIdT]).
+  enough (h : [LRId' IT | Γ ||- tRefl AT xT yT q ≅ tRefl AT' xT' yT' q' : _])
+    by exact (fst (irrLR (LRId' IT) RT _ _) h).
+  exists (tRefl AT xT yT q) (tRefl AT' xT' yT' q'); cbn.
+  - exact (redtmwf_refl hrL).
+  - exact (redtmwf_refl hrR).
+  - exact (convtm_refl cAT cxT cyT hq hq').
+  - eapply IdRedTmEq.reflReq; cbn; tea.
+    all: first [exact RxT|exact RyT|exact (lrefl RxT)|exact (lrefl RyT)|now eapply lrefl].
+Qed.
+
+Lemma castIdWh : castRedStmt RS RT.
+Proof.
+  intros e e' t t' he he' Rt.
+  pose proof (escape RS) as hIdS; pose proof (escape (urefl RS)) as hIdS'.
+  pose proof (escape RT) as hIdT; pose proof (escape (urefl RT)) as hIdT'.
+  pose proof (escapeEq RS) as cIdS; pose proof (escapeEq RT) as cIdT.
+  pose proof (escape RAS) as hAS; pose proof (escape (urefl RAS)) as hAS'.
+  pose proof (escape RAT) as hAT; pose proof (escape (urefl RAT)) as hAT'.
+  pose proof (escapeEq RAS) as cAS; pose proof (escapeEq RAT) as cAT.
+  pose proof (IdRedTy.lhsRed IS : [RAS | Γ ||- xS ≅ xS' : _]) as RxS.
+  pose proof (IdRedTy.rhsRed IS : [RAS | Γ ||- yS ≅ yS' : _]) as RyS.
+  pose proof (IdRedTy.lhsRed IT : [RAT | Γ ||- xT ≅ xT' : _]) as RxT.
+  pose proof (IdRedTy.rhsRed IT : [RAT | Γ ||- yT ≅ yT' : _]) as RyT.
+  pose proof (escapeTm _ RxS) as (hxS & hxS0 & _).
+  pose proof (escapeTm _ RyS) as (hyS & hyS0 & _).
+  pose proof (escapeTm _ RxT) as (hxT & hxT0 & _).
+  pose proof (escapeTm _ RyT) as (hyT & hyT0 & _).
+  assert (hxS' : [Γ |- xS' : AS']) by (eapply ty_conv; [exact hxS0|exact cAS]).
+  assert (hyS' : [Γ |- yS' : AS']) by (eapply ty_conv; [exact hyS0|exact cAS]).
+  assert (hxT' : [Γ |- xT' : AT']) by (eapply ty_conv; [exact hxT0|exact cAT]).
+  assert (hyT' : [Γ |- yT' : AT']) by (eapply ty_conv; [exact hyT0|exact cAT]).
+  pose proof (ty_eqTyId_red he hIdS hIdT) as heE.
+  pose proof (ty_eqTyId_red he' hIdS' hIdT') as heE'.
+  pose proof (fst (irrLR RS (LRId' IS) _ _) Rt) as Rtn.
+  destruct Rtn as [nL nR rL rR eqn prop]; cbn in rL, rR.
+  eapply redSubstTmEq; [| |].
+  2: exact (redtm_castIdSubst hAS hxS hyS hAT hxT hyT he (tmr_wf_red rL)).
+  2: eapply redtm_castIdSubst; [exact hAS'|exact hxS'|exact hyS'|exact hAT'|exact hxT'|exact hyT'
+       |exact he'|eapply redtm_conv; [exact (tmr_wf_red rR)|exact cIdS]].
+  destruct prop as [A A' x x' y y' p p' hA hA' hx hx' hy hy' hp hp' cA cA' Rx Rx' Ry Ry'|n n' Rn].
+  - cbn in *.
+    change [RAS | Γ ||- xS ≅ x : _] in Rx; change [RAS | Γ ||- xS ≅ x' : _] in Rx'.
+    change [RAS | Γ ||- yS ≅ y : _] in Ry; change [RAS | Γ ||- yS ≅ y' : _] in Ry'.
+    pose proof (escapeTm _ Rx) as (_ & _ & cx).
+    pose proof (escapeTm _ Ry) as (_ & _ & cy).
+    assert (Rx'' : [RAS | Γ ||- xS' ≅ x' : _]) by (etransitivity; [symmetry; exact RxS|exact Rx']).
+    assert (Ry'' : [RAS | Γ ||- yS' ≅ y' : _]) by (etransitivity; [symmetry; exact RyS|exact Ry']).
+    pose proof (escapeTm _ Rx'') as (_ & _ & cx').
+    pose proof (escapeTm _ Ry'') as (_ & _ & cy').
+    assert (hp'' : [Γ |- p' : tPrf (tEq AS' xS' yS')])
+      by (eapply ty_conv; [exact hp'|exact (IdRedTy.eqPrf IS)]).
+    pose proof (ty_castIdProof hAS hxS hyS hAT hxT hyT heE hp) as hq.
+    pose proof (ty_castIdProof hAS' hxS' hyS' hAT' hxT' hyT' heE' hp'') as hq'.
+    eapply redSubstTmEq; [exact (castIdReflT hq hq')| |].
+    + eapply redtm_castIdRefl; tea.
+      * eapply ty_conv; [exact hx|symmetry; exact cA].
+      * eapply ty_conv; [exact hy|symmetry; exact cA].
+    + eapply redtm_castIdRefl; tea.
+      * eapply ty_conv; [exact hx'|etransitivity; [symmetry; exact cA'|exact cAS]].
+      * eapply ty_conv; [exact hy'|etransitivity; [symmetry; exact cA'|exact cAS]].
+      * etransitivity; [symmetry; exact cAS|exact cA'].
+      * eapply convtm_conv; [exact cx'|exact cAS].
+      * eapply convtm_conv; [exact cy'|exact cAS].
+  - cbn in Rn; destruct Rn as [hn hn0 hnc].
+    assert (hn' : [Γ |- n' : tId AS' xS' yS']) by (eapply ty_conv; [exact hn0|exact cIdS]).
+    eapply reflectLR.
+    + exact (ty_cast hIdS hIdT he hn).
+    + eapply ty_conv; [exact (ty_cast hIdS' hIdT' he' hn')|symmetry; exact cIdT].
+    + exact (convneu_castId hIdS hIdT cIdS cIdT he he' hnc).
+Qed.
+
+End Id.
 End CastSigLR.
