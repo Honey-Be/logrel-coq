@@ -59,18 +59,24 @@ Section IdRedTmEq.
     `{RedTerm ta} {Γ : context} {A B: term} {IA : IdRedTyPack@{i} Γ A B}.
 
   Inductive IdPropEq : term -> term -> Type :=
-  | reflReq {A A' x x'} :
+  (** Stage OB: [tRefl] is Forded, [tRefl A x y p : Id A x y] with [p : Prf (Eq A x y)], so its
+      endpoints are related to the two endpoints of the identity type separately. *)
+  | reflReq {A A' x x' y y' p p'} :
     [Γ |- A] ->
     [Γ |- A'] ->
     [Γ |- x : A] ->
     [Γ |- x' : A'] ->
+    [Γ |- y : A] ->
+    [Γ |- y' : A'] ->
+    [Γ |- p : tPrf (tEq A x y)] ->
+    [Γ |- p' : tPrf (tEq A' x' y')] ->
     [Γ |- IA.(IdRedTyPack.tyL) ≅ A] ->
     [Γ |- IA.(IdRedTyPack.tyL) ≅ A'] ->
     [IA.(IdRedTyPack.tyRed) | _ ||- IA.(IdRedTyPack.lhsL) ≅ x : _ ] ->
     [IA.(IdRedTyPack.tyRed) | _ ||- IA.(IdRedTyPack.lhsL) ≅ x' : _ ] ->
-    [IA.(IdRedTyPack.tyRed) | _ ||- IA.(IdRedTyPack.rhsL) ≅ x : _ ] ->
-    [IA.(IdRedTyPack.tyRed) | _ ||- IA.(IdRedTyPack.rhsL) ≅ x' : _ ] ->
-    IdPropEq (tRefl A x) (tRefl A' x')
+    [IA.(IdRedTyPack.tyRed) | _ ||- IA.(IdRedTyPack.rhsL) ≅ y : _ ] ->
+    [IA.(IdRedTyPack.tyRed) | _ ||- IA.(IdRedTyPack.rhsL) ≅ y' : _ ] ->
+    IdPropEq (tRefl A x y p) (tRefl A' x' y' p')
   | neReq {ne ne'} : [Γ ||-NeNf ne ≅ ne' : IdRedTyPack.outTy IA] -> IdPropEq ne ne'.
 
 
