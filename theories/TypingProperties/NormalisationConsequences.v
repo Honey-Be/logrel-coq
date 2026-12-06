@@ -9,6 +9,76 @@ Section ConvPosNormalising.
   Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de}
     `{!Strengthening de} `{!ConvNeutralConvPos de} `{!DeepNormalisation de}.
 
+  (** Stage OB: tactics for strengthening the observational neutral rules. *)
+  Lemma obs_whne_ren_bwd (ρ : nat -> nat) t : whne t⟨ρ⟩ -> whne t.
+  Proof. apply whne_ren. Qed.
+
+  Ltac obs_str_push :=
+    repeat match goal with
+    | eq : ?c = ?t⟨_⟩ |- _ => is_var t; assert_fails (is_var c);
+        destruct t ; cbn in eq ; try solve [congruence] ;
+        inversion eq ; subst ; clear eq
+    end.
+
+  Ltac obs_str_ih HΔ :=
+    repeat match goal with
+    | ih : forall Δ : context, _ |- _ =>
+        let T := fresh "T" in let hne := fresh "hne" in let hT := fresh "hT" in
+        edestruct ih as (T & hne & hT); [exact HΔ | reflexivity | reflexivity |]; clear ih
+    end.
+
+  Ltac obs_str_close ρ HΔ :=
+    cbv delta [conv_neu_ty conv_type conv_term typing wf_type wf_context ConvNeuConv_Decl
+      ConvType_Decl ConvTerm_Decl Typing_Decl WfType_Decl WfContext_Decl] beta;
+    lazymatch goal with
+    | |- whne _ => eapply obs_whne_ren_bwd; eassumption
+    | |- isHeadType _ => eapply isHeadType_ren_bwd; eassumption
+    | |- head_eqb _ _ = _ =>
+        match goal with h : head_eqb _ _ = _ |- _ => rewrite head_eqb_ren in h; exact h end
+    | |- ConvTypeDecl _ _ _ => eapply (ty_conv_str (ta := de) ρ HΔ); eassumption
+    | |- ConvTermDecl _ _ _ _ => eapply (tm_conv_str (ta := de) ρ HΔ); eassumption
+    | |- TypingDecl _ _ _ => eapply (tm_str (ta := de) ρ HΔ); eassumption
+    | |- WfTypeDecl _ _ => eapply (ty_str (ta := de) ρ HΔ); eassumption
+    | |- DeclNeutralConversion _ _ _ _ =>
+        eapply neuConvConv; [eassumption | eapply (ty_conv_str (ta := de) ρ HΔ); eassumption]
+    end.
+
+  Ltac obs_str_rule ρ HΔ :=
+    first
+    [ (eapply neuConvEq; obs_str_close ρ HΔ)
+    | (eapply neuConvEqNatL; obs_str_close ρ HΔ)
+    | (eapply neuConvEqNatZeroR; obs_str_close ρ HΔ)
+    | (eapply neuConvEqNatSuccR; obs_str_close ρ HΔ)
+    | (eapply neuConvEqListL; obs_str_close ρ HΔ)
+    | (eapply neuConvEqListNilR; obs_str_close ρ HΔ)
+    | (eapply neuConvEqListConsR; obs_str_close ρ HΔ)
+    | (eapply neuConvEqSigWL; obs_str_close ρ HΔ)
+    | (eapply neuConvEqSigWR; obs_str_close ρ HΔ)
+    | (eapply neuConvEqTyL; obs_str_close ρ HΔ)
+    | (eapply neuConvEqTyR; obs_str_close ρ HΔ)
+    | (eapply neuConvCastL; obs_str_close ρ HΔ)
+    | (eapply neuConvCastR; obs_str_close ρ HΔ)
+    | (eapply neuConvCastHead; obs_str_close ρ HΔ)
+    | (eapply neuConvCastSigW; obs_str_close ρ HΔ)
+    | (eapply neuConvCastList; obs_str_close ρ HΔ)
+    | (eapply neuConvCastId; obs_str_close ρ HΔ)
+    | (eapply neuConvCastReflL; obs_str_close ρ HΔ)
+    | (eapply neuConvCastReflR; obs_str_close ρ HΔ) ].
+
+  Ltac obs_str_case ρ HΔ :=
+    obs_str_push; subst; obs_str_ih HΔ;
+    eexists; split;
+    [ obs_str_rule ρ HΔ
+    | eapply TypeRefl;
+      first
+      [ (eapply boundary_ty_conv_l; eassumption)
+      | (eapply boundary_ty_conv_r; eassumption)
+      | (eapply wfTypeProp; eapply boundary_ty_conv_ctx; eassumption)
+      | (eapply wfTypeProp; eapply boundary_tm_ctx; eassumption)
+      | (eapply wfTypeUniv; eapply boundary_neu_conv_l; eassumption)
+      | (eapply wfTypeUniv; eapply boundary_neu_conv_r; eassumption)
+      | boundary ] ].
+
   Lemma ne_conv_str_ex (Γ Δ : context) (A t u : term) (ρ : Γ ≤ Δ) :
     [ |-[ de ] Δ] ->
     [Γ |-[ de ] t⟨ρ⟩ ~ u⟨ρ⟩ : A] ->
@@ -18,6 +88,7 @@ Section ConvPosNormalising.
     remember t⟨_⟩ as t' in Hconv.
     remember u⟨_⟩ as u' in Hconv.
     induction Hconv in Δ, HΔ, ρ, t, Heqt', u, Hequ' |- * ; refold.
+    11-29: obs_str_case ρ HΔ.
 
     - destruct t ; cbn in * ; try solve [congruence].
       destruct u ; cbn in * ; try solve [congruence].
@@ -353,9 +424,41 @@ Section Consistency.
     `{!PropConsistency de}.
 
 
+  (** Stage OB: [tEqTy] between type formers with different heads computes to [pFalse], so a
+      closed proof of it would be a closed proof of [pFalse]. *)
+  Lemma obs_eqTyRed_false A B : isHeadType A -> isHeadType B -> head_eqb A B = false ->
+    eqTyRed A B = pFalse.
+  Proof.
+    intros hA hB hn; destruct hA, hB; cbn in *; try discriminate; try reflexivity.
+    all: now rewrite hn.
+  Qed.
+
+  Lemma obs_no_closed_eqTy_head {A B e} : isHeadType A -> isHeadType B -> head_eqb A B = false ->
+    [ε |-[de] A] -> [ε |-[de] B] -> [ε |-[de] e : tPrf (tEqTy A B)] -> False.
+  Proof.
+    intros hA hB hn wA wB he.
+    eapply (prop_consistency (e := e)).
+    eapply wfTermConv; [exact he|].
+    eapply TypePrfCong.
+    rewrite <- (obs_eqTyRed_false A B hA hB hn).
+    now eapply TermEqTyRed.
+  Qed.
+
+  Ltac obs_nn_case :=
+    let h := fresh "h" in
+    intros h; eapply termGen' in h as [? [h ?]]; cbn in h; prod_hyp_splitter; subst;
+    first
+    [ match goal with ih : forall _ : term, [ε |-[de] ?t : _] -> False, ht : [ε |-[de] ?t : _] |- _ =>
+        exact (ih _ ht) end
+    | match goal with ih : forall _ : term, [ε |-[de] ?t : _] -> False, ht : [ε |-[de] ?t],
+        w : whne ?t |- _ => exact (ih _ (neutral_ty_inv _ _ ht w)) end
+    | match goal with hA : isHeadType ?A, hB : isHeadType ?B, hn : head_eqb ?A ?B = false |- _ =>
+        eapply (obs_no_closed_eqTy_head hA hB hn); eassumption end ].
+
   Lemma no_neutral_empty_ctx {A t} : whne t -> [ε |-[de] t : A] -> False.
   Proof.
     intros wh; induction wh in A |- *.
+    11-28: obs_nn_case.
     - intros [? [[? [?? h]]]]%termGen'; inversion h.
     - intros [? [[? [? []]]]]%termGen'; eauto.
     - intros [? [[? []]]]%termGen'; eauto.
