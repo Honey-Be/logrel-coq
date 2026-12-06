@@ -2,7 +2,8 @@
 From LogRel Require Import Utils Syntax.All GenericTyping DeclarativeTyping LogicalRelation.
 From LogRel.LogicalRelation Require Import Properties.
 From LogRel.Validity Require Import Validity Irrelevance Properties ValidityTactics.
-From LogRel.Validity.Introductions Require Import Application Universe Pi Lambda Var Nat Empty SimpleArr Sigma Id SigmaW List PropSort.
+From LogRel.Syntax Require Import ObsSubst.
+From LogRel.Validity.Introductions Require Import Application Universe Pi Lambda Var Nat Empty SimpleArr Sigma Id SigmaW List PropSort Obs.
 
 Set Primitive Projections.
 Set Universe Polymorphism.
@@ -605,19 +606,24 @@ Section Fundamental.
       unshelve eapply IdValidU ; cycle 1; first [exact one| irrValid].
   Qed.
 
-  Lemma FundTmRefl : forall (Γ : context) (A x : term),
-    FundTy Γ A -> FundTm Γ A x -> FundTm Γ (tId A x x) (tRefl A x).
+  Lemma FundTmRefl : forall (Γ : context) (A x y p : term),
+    FundTy Γ A -> FundTm Γ A x -> FundTm Γ A y -> FundTm Γ (tPrf (tEq A x y)) p ->
+    FundTm Γ (tId A x y) (tRefl A x y p).
   Proof.
-    intros * [] []; unshelve econstructor.
-    3: now eapply reflValid.
-    now eapply IdValid.
+    intros * [VΓ VA] [? ? Vx] [? ? Vy] [? VE Vp].
+    assert (Vx0 : [Γ ||-v<one> x : A | VΓ | VA]) by irrValid.
+    assert (Vy0 : [Γ ||-v<one> y : A | VΓ | VA]) by irrValid.
+    assert (VE0 : [Γ ||-v<one> tPrf (tEq A x y) | VΓ]) by irrValid.
+    assert (Vp0 : [Γ ||-v<one> p : _ | VΓ | VE0]) by irrValid.
+    pose (VId := IdValid VΓ VA Vx0 Vy0).
+    exists VΓ VId; exact (reflValid VΓ VA VA VA Vx0 Vx0 Vy0 Vy0 VE0 Vp0 Vp0 VId).
   Qed.
 
   Lemma FundTmIdElim : forall (Γ : context) (A x P hr y e : term),
     FundTy Γ A ->
     FundTm Γ A x ->
     FundTy ((Γ,, A),, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)) P ->
-    FundTm Γ P[tRefl A x .: x..] hr ->
+    FundTm Γ P[(reflAt A x) .: x..] hr ->
     FundTm Γ A y -> FundTm Γ (tId A x y) e -> FundTm Γ P[e .: y..] (tIdElim A x P hr y e).
   Proof.
     intros * [] [?? Vx] [? VP] [?? Vhr] [?? Vy] [?? Ve].
@@ -646,13 +652,24 @@ Section Fundamental.
     all: first [exact one | eassumption | irrValid].
   Qed.
 
-  Lemma FundTmEqReflCong : forall (Γ : context) (A A' x x' : term),
-    FundTyEq Γ A A' -> FundTmEq Γ A x x' -> FundTmEq Γ (tId A x x) (tRefl A x) (tRefl A' x').
+  Lemma FundTmEqReflCong : forall (Γ : context) (A A' x x' y y' p p' : term),
+    FundTyEq Γ A A' -> FundTmEq Γ A x x' -> FundTmEq Γ A y y' ->
+    FundTm Γ (tPrf (tEq A x y)) p -> FundTm Γ (tPrf (tEq A' x' y')) p' ->
+    FundTmEq Γ (tId A x y) (tRefl A x y p) (tRefl A' x' y' p').
   Proof.
-    intros * [] []; unshelve econstructor; tea.
-    2: eapply reflValid; try irrValid.
-    eapply IdValid; irrValid.
-    Unshelve. all: irrValid.
+    intros * [VΓ0 VAA'] [VΓ VA Vx] [? ? Vy] [? VE Vp] [? VE' Vp'].
+    assert (VAA0 : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    assert (Vy0 : [Γ ||-v<one> y ≅ y' : A | VΓ | VA]) by irrValid.
+    assert (Vxl : [Γ ||-v<one> x : A | VΓ | VA]) by irrValid.
+    assert (Vyl : [Γ ||-v<one> y : A | VΓ | VA]) by irrValid.
+    assert (Vx1 : [Γ ||-v<one> x ≅ x' : A | VΓ | VAA0]) by irrValid.
+    assert (Vy1 : [Γ ||-v<one> y ≅ y' : A | VΓ | VAA0]) by irrValid.
+    pose proof (VEE' := prfValid (eqValid (propSortValid VΓ) Vx1 Vy1)).
+    assert (VE0 : [Γ ||-v<one> tPrf (tEq A x y) | VΓ]) by irrValid.
+    assert (Vp0 : [Γ ||-v<one> p : _ | VΓ | VE0]) by irrValid.
+    assert (Vp0' : [Γ ||-v<one> p' : _ | VΓ | VE0]) by irrValid.
+    pose (VId := IdValid VΓ VA Vxl Vyl).
+    exists VΓ VId; exact (reflValid VΓ VA VA VAA0 Vxl Vx Vyl Vy0 VE0 Vp0 Vp0' VId).
   Qed.
 
   Lemma FundTmEqIdElimCong : forall (Γ : context) (A A' x x' P P' hr hr' y y' e e' : term),
@@ -661,7 +678,7 @@ Section Fundamental.
     FundTyEq Γ A A' ->
     FundTmEq Γ A x x' ->
     FundTyEq ((Γ,, A),, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)) P P' ->
-    FundTmEq Γ P[tRefl A x .: x..] hr hr' ->
+    FundTmEq Γ P[(reflAt A x) .: x..] hr hr' ->
     FundTmEq Γ A y y' ->
     FundTmEq Γ (tId A x y) e e' -> FundTmEq Γ P[e .: y..] (tIdElim A x P hr y e) (tIdElim A' x' P' hr' y' e').
   Proof.
@@ -683,36 +700,36 @@ Section Fundamental.
   Qed.
 
 
-  Lemma FundTmEqIdElimRefl : forall (Γ : context) (A x P hr y A' z : term),
+  Lemma FundTmEqIdElimRefl : forall (Γ : context) (A x P hr y A' x' y' p : term),
     FundTy Γ A ->
     FundTm Γ A x ->
     FundTy ((Γ,, A),, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A ⟩ (tRel 0)) P ->
-    FundTm Γ P[tRefl A x .: x..] hr ->
+    FundTm Γ P[(reflAt A x) .: x..] hr ->
     FundTm Γ A y ->
     FundTy Γ A' ->
-    FundTm Γ A z ->
+    FundTm Γ A x' ->
+    FundTm Γ A y' ->
     FundTyEq Γ A A' ->
-    FundTmEq Γ A x y ->
-    FundTmEq Γ A x z -> FundTmEq Γ P[tRefl A' z .: y..] (tIdElim A x P hr y (tRefl A' z)) hr.
+    FundTmEq Γ A x x' ->
+    FundTmEq Γ A y y' ->
+    FundTm Γ (tPrf (tEq A x y)) p ->
+    FundTmEq Γ P[(tRefl A' x' y' p) .: y..] (tIdElim A x P hr y (tRefl A' x' y' p))
+      (idElimFord A x P hr y A' x' y' p).
   Proof.
-    intros * [] [] [] [] [] [] [] [? VAA'] [] [].
-    pose (VA' := urefl VAA').
-    assert [_ ||-v<one> x ≅ z : _ | _ | VA'] by irrValid.
-    assert [_ ||-v<one> y ≅ z : _ | _ | VA'] by irrValid.
-    econstructor.
-    eapply IdElimReflValid; irrValid.
-    Unshelve.
-      1: tea. 1,2: irrValid.
-      + unshelve eapply idElimMotiveCtxEq; tea; first [exact one |irrValid].
-      + irrValid.
-      + unshelve (eapply IdValid; irrValid); irrValid.
-      + eapply irrValidTm.
-        2: eapply reflValid, urefl; tea.
-        1: eapply IdValid; irrValid.
-        exact one.
-    Unshelve.
-      2: tea. 3: irrValid.
-      2:eapply IdValid; now symmetry.
+    intros * [VΓ VA] [? ? Vx] [? VP] [? ? Vhr] [? ? Vy] _ _ _ [? VAA'] [? ? Vxx'] [? ? Vyy'] [? VE Vp].
+    assert (Vx0 : [Γ ||-v<one> x : A | VΓ | VA]) by irrValid.
+    pose (VΓext := idElimMotiveCtxEq VΓ VA Vx0).
+    assert (VP0 : [_ ||-v<one> P | VΓext]) by (unfold VΓext, idElimMotiveCtxEqStmt in *; irrValid).
+    assert (Vhr0 : [_ ||-v<one> hr : _ | _ |
+      substIdElimMotive VΓ VA Vx0 VΓext VP0 Vx0 (IdValid VΓ VA Vx0 Vx0)
+        (reflAtValid VΓ VA Vx0 (IdValid VΓ VA Vx0 Vx0))]) by irrValid.
+    assert (Vy0 : [Γ ||-v<one> y : A | VΓ | VA]) by irrValid.
+    assert (VAA0 : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    assert (Vxx0 : [Γ ||-v<one> x ≅ x' : A | VΓ | VA]) by irrValid.
+    assert (Vyy0 : [Γ ||-v<one> y ≅ y' : A | VΓ | VA]) by irrValid.
+    assert (VE0 : [Γ ||-v<one> tPrf (tEq A x y) | VΓ]) by irrValid.
+    assert (Vp0 : [Γ ||-v<one> p : _ | VΓ | VE0]) by irrValid.
+    econstructor; exact (IdElimReflValid VΓ VA Vx0 VΓext VP0 Vhr0 Vy0 VAA0 Vxx0 Vyy0 VE0 Vp0).
   Qed.
 
 
@@ -1109,6 +1126,397 @@ Section Fundamental.
     exists VΓ VA; exact (pabsurdValid VΓ VAA0 VA VF0 Ve0 Ve0').
   Qed.
 
+  (** ** Stage OB: observational equality *)
+
+  Lemma FundTmOfEq {Γ A t} : FundTmEq Γ A t t -> FundTm Γ A t.
+  Proof. intros [VΓ VA Vt]; exists VΓ VA; exact Vt. Qed.
+
+  Lemma FundTyListPar {Γ A} : FundTy Γ (tList A) -> FundTy Γ A.
+  Proof. intros [VΓ VL]; exists VΓ; exact (listParValid VL). Qed.
+
+  Lemma FundTmObsEq : forall (Γ : context) (A a b : term),
+    FundTy Γ A -> FundTm Γ A a -> FundTm Γ A b -> FundTm Γ tProp (tEq A a b).
+  Proof.
+    intros * [VΓ VA] [? ? Va] [? ? Vb].
+    assert (Va' : [Γ ||-v<one> a : A | VΓ | VA]) by irrValid.
+    assert (Vb' : [Γ ||-v<one> b : A | VΓ | VA]) by irrValid.
+    exists VΓ (propSortValid VΓ); exact (eqValid _ Va' Vb').
+  Qed.
+
+  Lemma FundTmObsEqTy : forall (Γ : context) (A B : term),
+    FundTy Γ A -> FundTy Γ B -> FundTm Γ tProp (tEqTy A B).
+  Proof.
+    intros * [VΓ VA] [? VB].
+    assert (VB' : [Γ ||-v<one> B | VΓ]) by irrValid.
+    exists VΓ (propSortValid VΓ); exact (eqTyValid _ VA VB').
+  Qed.
+
+  Lemma FundTmObsEqRefl : forall (Γ : context) (A a : term),
+    FundTy Γ A -> FundTm Γ A a -> FundTm Γ (tPrf (tEq A a a)) (tEqRefl A a).
+  Proof.
+    intros * [VΓ VA] [? ? Va].
+    assert (Va' : [Γ ||-v<one> a : A | VΓ | VA]) by irrValid.
+    pose (VPrf := prfValid (eqValid (propSortValid VΓ) Va' Va')).
+    exists VΓ VPrf; exact (eqReflValid Va' VPrf).
+  Qed.
+
+  Lemma FundTmObsEqTyRefl : forall (Γ : context) (A : term),
+    FundTy Γ A -> FundTm Γ (tPrf (tEqTy A A)) (tEqTyRefl A).
+  Proof.
+    intros * [VΓ VA].
+    pose (VPrf := prfValid (eqTyValid (propSortValid VΓ) VA VA)).
+    exists VΓ VPrf; exact (eqTyReflValid VA VPrf).
+  Qed.
+
+  Lemma FundTmObsEqTransp : forall (Γ : context) (A a P b e d : term),
+    FundTy Γ A -> FundTm Γ A a -> FundTm (Γ,, A) tProp P -> FundTm Γ A b ->
+    FundTm Γ (tPrf (tEq A a b)) e -> FundTm Γ (tPrf P[a..]) d ->
+    FundTm Γ (tPrf P[b..]) (tEqTransp A a P b e d).
+  Proof.
+    intros * [VΓ VA] [? ? Va] [? ? VP] [? ? Vb] [? VE Ve] [? VPa Vd].
+    assert (Va' : [Γ ||-v<one> a : A | VΓ | VA]) by irrValid.
+    assert (Vb' : [Γ ||-v<one> b : A | VΓ | VA]) by irrValid.
+    pose proof (VPA0 := propSortValid (l:=one) (validSnoc VΓ VA)).
+    assert (VP0 : [Γ,, A ||-v<one> P : tProp | validSnoc VΓ VA | VPA0]) by irrValid.
+    assert (VE0 : [Γ ||-v<one> tPrf (tEq A a b) | VΓ]) by irrValid.
+    assert (Ve0 : [Γ ||-v<one> e : _ | VΓ | VE0]) by irrValid.
+    assert (VPa0 : [Γ ||-v<one> tPrf P[a..] | VΓ]) by irrValid.
+    assert (Vd0 : [Γ ||-v<one> d : _ | VΓ | VPa0]) by irrValid.
+    pose proof (VPb := substSTm VΓ VA VPA0 Vb' VP0).
+    assert (VPb0 : [Γ ||-v<one> P[b..] : tProp | VΓ | propSortValid VΓ])
+      by (eapply irrValidTmRfl; [reflexivity|exact VPb]).
+    pose proof (VPrfb := prfValid VPb0).
+    exists VΓ VPrfb; exact (eqTranspValid Va' VP0 Vb' Ve0 Vd0 VPrfb).
+  Qed.
+
+  Lemma FundTmObsCast : forall (Γ : context) (A B e t : term),
+    FundTy Γ A -> FundTy Γ B -> FundTm Γ (tPrf (tEqTy A B)) e -> FundTm Γ A t ->
+    FundTm Γ B (tCast A B e t).
+  Proof.
+    intros * [VΓ VA] [? VB] [? VE Ve] [? ? Vt].
+    assert (VB' : [Γ ||-v<one> B | VΓ]) by irrValid.
+    assert (VE0 : [Γ ||-v<one> tPrf (tEqTy A B) | VΓ]) by irrValid.
+    assert (Ve0 : [Γ ||-v<one> e : _ | VΓ | VE0]) by irrValid.
+    assert (Vt0 : [Γ ||-v<one> t : A | VΓ | VA]) by irrValid.
+    exists VΓ VB'; exact (castValid VB' VB' Ve0 Ve0 Vt0).
+  Qed.
+
+  Lemma FundTmEqObsEqCong : forall (Γ : context) (A A' a a' b b' : term),
+    FundTy Γ A -> FundTyEq Γ A A' -> FundTmEq Γ A a a' -> FundTmEq Γ A b b' ->
+    FundTmEq Γ tProp (tEq A a b) (tEq A' a' b').
+  Proof.
+    intros * [VΓ VA] [? VAA'] [? ? Va] [? ? Vb].
+    assert (VAA0 : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    assert (Va' : [Γ ||-v<one> a ≅ a' : A | VΓ | VAA0]) by irrValid.
+    assert (Vb' : [Γ ||-v<one> b ≅ b' : A | VΓ | VAA0]) by irrValid.
+    exists VΓ (propSortValid VΓ); exact (eqValid _ Va' Vb').
+  Qed.
+
+  Lemma FundTmEqObsEqTyCong : forall (Γ : context) (A A' B B' : term),
+    FundTy Γ A -> FundTy Γ B -> FundTyEq Γ A A' -> FundTyEq Γ B B' ->
+    FundTmEq Γ tProp (tEqTy A B) (tEqTy A' B').
+  Proof.
+    intros * [VΓ VA] _ [? VAA'] [? VBB'].
+    assert (VAA0 : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    assert (VBB0 : [Γ ||-v<one> B ≅ B' | VΓ]) by irrValid.
+    exists VΓ (propSortValid VΓ); exact (eqTyValid _ VAA0 VBB0).
+  Qed.
+
+  Lemma FundTmEqObsCastCong : forall (Γ : context) (A A' B B' e e' t t' : term),
+    FundTy Γ A -> FundTy Γ B -> FundTyEq Γ A A' -> FundTyEq Γ B B' ->
+    FundTm Γ (tPrf (tEqTy A B)) e -> FundTm Γ (tPrf (tEqTy A' B')) e' -> FundTmEq Γ A t t' ->
+    FundTmEq Γ B (tCast A B e t) (tCast A' B' e' t').
+  Proof.
+    intros * [VΓ VA] [? VB] [? VAA'] [? VBB'] [? VE Ve] [? VE' Ve'] [? ? Vt].
+    assert (VB0 : [Γ ||-v<one> B | VΓ]) by irrValid.
+    assert (VAA0 : [Γ ||-v<one> A ≅ A' | VΓ]) by irrValid.
+    assert (VBB0 : [Γ ||-v<one> B ≅ B' | VΓ]) by irrValid.
+    assert (VE0 : [Γ ||-v<one> tPrf (tEqTy A B) | VΓ]) by irrValid.
+    assert (Ve0 : [Γ ||-v<one> e : _ | VΓ | VE0]) by irrValid.
+    assert (VE0' : [Γ ||-v<one> tPrf (tEqTy A' B') | VΓ]) by irrValid.
+    assert (Ve0' : [Γ ||-v<one> e' : _ | VΓ | VE0']) by irrValid.
+    assert (Vt0 : [Γ ||-v<one> t ≅ t' : A | VΓ | VAA0]) by irrValid.
+    exists VΓ VB0; exact (castValid VBB0 VB0 Ve0 Ve0' Vt0).
+  Qed.
+
+  Lemma FundTmEqObsCastRefl : forall (Γ : context) (A B e t : term),
+    FundTy Γ A -> FundTy Γ B -> FundTyEq Γ A B -> FundTm Γ (tPrf (tEqTy A B)) e -> FundTm Γ A t ->
+    FundTmEq Γ B (tCast A B e t) t.
+  Proof.
+    intros * [VΓ VA] [? VB] [? VAB] [? VE Ve] [? ? Vt].
+    assert (VB0 : [Γ ||-v<one> B | VΓ]) by irrValid.
+    assert (VAB0 : [Γ ||-v<one> A ≅ B | VΓ]) by irrValid.
+    assert (VE0 : [Γ ||-v<one> tPrf (tEqTy A B) | VΓ]) by irrValid.
+    assert (Ve0 : [Γ ||-v<one> e : _ | VΓ | VE0]) by irrValid.
+    assert (Vt0 : [Γ ||-v<one> t : A | VΓ | VA]) by irrValid.
+    exists VΓ VB0; exact (castReflValid VB0 VAB0 Ve0 Vt0).
+  Qed.
+
+  (** A reflexivity proof whose parameters are only convertible to those of its type. *)
+  Lemma FundTmObsReflGen : forall (Γ : context) (A A0 x x0 y y0 p : term),
+    FundTy Γ A -> FundTyEq Γ A A0 -> FundTmEq Γ A x x0 -> FundTmEq Γ A y y0 ->
+    FundTm Γ (tPrf (tEq A x y)) p -> FundTm Γ (tId A x y) (tRefl A0 x0 y0 p).
+  Proof.
+    intros * [VΓ VA] [? VAA0] [? ? Vx] [? ? Vy] [? VE Vp].
+    assert (VAA0' : [Γ ||-v<one> A ≅ A0 | VΓ]) by irrValid.
+    assert (Vx' : [Γ ||-v<one> x ≅ x0 : A | VΓ | VA]) by irrValid.
+    assert (Vy' : [Γ ||-v<one> y ≅ y0 : A | VΓ | VA]) by irrValid.
+    assert (Vxl : [Γ ||-v<one> x : A | VΓ | VA]) by irrValid.
+    assert (Vyl : [Γ ||-v<one> y : A | VΓ | VA]) by irrValid.
+    assert (VE0 : [Γ ||-v<one> tPrf (tEq A x y) | VΓ]) by irrValid.
+    assert (Vp0 : [Γ ||-v<one> p : _ | VΓ | VE0]) by irrValid.
+    pose (VId := IdValid VΓ VA Vxl Vyl).
+    exists VΓ VId; exact (reflValid VΓ VA VAA0' VAA0' Vx' Vx' Vy' Vy' VE0 Vp0 Vp0 VId).
+  Qed.
+
+  (** *** Computation rules *)
+
+  Lemma FundRedWhnf {Γ A t u} : FundTm Γ A t -> (forall σ, [t[σ] ⤳* u[σ]]) ->
+    (forall σ, whnf u[σ]) -> FundTmEq Γ A t u.
+  Proof. intros [VΓ VA Vt] r w; exists VΓ VA; exact (redWhnfValid Vt r w). Qed.
+
+  Lemma FundRedFwd {Γ A t u} : FundTm Γ A t -> FundTm Γ A u -> (forall σ, [t[σ] ⤳* u[σ]]) ->
+    FundTmEq Γ A t u.
+  Proof.
+    intros [VΓ VA Vt] [VΓ' VA' Vu] r.
+    assert (Vu0 : [Γ ||-v<one> u : A | VΓ | VA]) by irrValid.
+    exists VΓ VA; exact (redFwdValid Vt Vu0 r).
+  Qed.
+
+  Ltac obs_rw := rewrite ?pTrue_subst, ?pFalse_subst, ?pIff_subst, ?pAnd_subst, ?eqPi_subst,
+    ?eqSigLike_subst, ?castPi_subst, ?castSig_subst, ?castSigW_subst, ?castIdProof_subst.
+  Ltac obs_red := intros ?σ; cbn; obs_rw; apply red1; constructor.
+  Ltac obs_wh := intros ?σ; cbn; obs_rw;
+    unfold pTrue, pFalse, pIff, pAnd, eqPi, eqSigLike, castPi, castSig, castSigW; constructor.
+
+  Lemma FundTmEqObsEqUnivRed : forall (Γ : context) (a b : term),
+    FundTm Γ U a -> FundTm Γ U b -> FundTmEq Γ tProp (tEq U a b) (tEqTy a b).
+  Proof.
+    intros * fa fb; pose proof (FundTm.VΓ fa) as fΓ.
+    eapply FundRedFwd; [| |obs_red].
+    - exact (FundTmObsEq Γ U a b (FundTyU Γ fΓ) fa fb).
+    - exact (FundTmObsEqTy Γ a b (FundTyUniv Γ a fa) (FundTyUniv Γ b fb)).
+  Qed.
+
+  Lemma FundTmEqObsEqPropRed : forall (Γ : context) (a b : term),
+    FundTm Γ tProp a -> FundTm Γ tProp b -> FundTmEq Γ tProp (tEq tProp a b) (pIff a b).
+  Proof.
+    intros * fa fb; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ tProp a b (FundTyProp Γ (FundTm.VΓ fa)) fa fb).
+  Qed.
+
+  Lemma FundTmEqObsEqPrfRed : forall (Γ : context) (P a b : term),
+    FundTm Γ tProp P -> FundTm Γ (tPrf P) a -> FundTm Γ (tPrf P) b ->
+    FundTmEq Γ tProp (tEq (tPrf P) a b) pTrue.
+  Proof.
+    intros * fP fa fb; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ a b (FundTyPrf Γ P fP) fa fb).
+  Qed.
+
+  Lemma FundTmEqObsEqEmptyRed : forall (Γ : context) (a b : term),
+    FundTm Γ tEmpty a -> FundTm Γ tEmpty b -> FundTmEq Γ tProp (tEq tEmpty a b) pTrue.
+  Proof.
+    intros * fa fb; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ a b (FundTyEmpty Γ (FundTm.VΓ fa)) fa fb).
+  Qed.
+
+  Lemma FundTmEqObsEqIdRed : forall (Γ : context) (A x y a b : term),
+    FundTy Γ A -> FundTm Γ A x -> FundTm Γ A y -> FundTm Γ (tId A x y) a -> FundTm Γ (tId A x y) b ->
+    FundTmEq Γ tProp (tEq (tId A x y) a b) pTrue.
+  Proof.
+    intros * fA fx fy fa fb; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ a b (FundTyId Γ A x y fA fx fy) fa fb).
+  Qed.
+
+  Lemma FundTmEqObsEqPiRed : forall (Γ : context) (gr : grade) (A B f g : term),
+    FundTy Γ A -> FundTy (Γ,, A) B -> FundTm Γ (tProd gr A B) f -> FundTm Γ (tProd gr A B) g ->
+    FundTmEq Γ tProp (tEq (tProd gr A B) f g) (eqPi gr A B f g).
+  Proof.
+    intros * fA fB ff fg; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ f g (FundTyPi (gr := gr) Γ A B fA fB) ff fg).
+  Qed.
+
+  Lemma FundTmEqObsEqSigRed : forall (Γ : context) (gr : grade) (A B u v : term),
+    FundTy Γ A -> FundTy (Γ,, A) B -> FundTm Γ (tSig gr A B) u -> FundTm Γ (tSig gr A B) v ->
+    FundTmEq Γ tProp (tEq (tSig gr A B) u v)
+      (eqSigLike A B (tFst gr u) (tSnd gr u) (tFst gr v) (tSnd gr v)).
+  Proof.
+    intros * fA fB fu fv; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ u v (FundTySig Γ gr A B fA fB) fu fv).
+  Qed.
+
+  Lemma FundTmEqObsEqNatZZ : forall (Γ : context),
+    FundCon Γ -> FundTmEq Γ tProp (tEq tNat tZero tZero) pTrue.
+  Proof.
+    intros * fΓ; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ _ _ (FundTyNat Γ fΓ) (FundTmZero Γ fΓ) (FundTmZero Γ fΓ)).
+  Qed.
+
+  Lemma FundTmEqObsEqNatZS : forall (Γ : context) (n : term),
+    FundTm Γ tNat n -> FundTmEq Γ tProp (tEq tNat tZero (tSucc n)) pFalse.
+  Proof.
+    intros * fn; pose proof (FundTm.VΓ fn) as fΓ; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ _ _ (FundTyNat Γ fΓ) (FundTmZero Γ fΓ) (FundTmSucc Γ n fn)).
+  Qed.
+
+  Lemma FundTmEqObsEqNatSZ : forall (Γ : context) (m : term),
+    FundTm Γ tNat m -> FundTmEq Γ tProp (tEq tNat (tSucc m) tZero) pFalse.
+  Proof.
+    intros * fm; pose proof (FundTm.VΓ fm) as fΓ; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ _ _ (FundTyNat Γ fΓ) (FundTmSucc Γ m fm) (FundTmZero Γ fΓ)).
+  Qed.
+
+  Lemma FundTmEqObsEqNatSS : forall (Γ : context) (m n : term),
+    FundTm Γ tNat m -> FundTm Γ tNat n -> FundTmEq Γ tProp (tEq tNat (tSucc m) (tSucc n)) (tEq tNat m n).
+  Proof.
+    intros * fm fn; pose proof (FundTm.VΓ fm) as fΓ; eapply FundRedFwd; [| |obs_red].
+    - exact (FundTmObsEq Γ _ _ _ (FundTyNat Γ fΓ) (FundTmSucc Γ m fm) (FundTmSucc Γ n fn)).
+    - exact (FundTmObsEq Γ _ _ _ (FundTyNat Γ fΓ) fm fn).
+  Qed.
+
+  Lemma FundTmEqObsEqListNN : forall (Γ : context) (A A1 A2 : term),
+    FundTy Γ A -> FundTm Γ (tList A) (tNil A1) -> FundTm Γ (tList A) (tNil A2) ->
+    FundTmEq Γ tProp (tEq (tList A) (tNil A1) (tNil A2)) pTrue.
+  Proof.
+    intros * fA f1 f2; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ _ _ (FundTyList Γ A fA) f1 f2).
+  Qed.
+
+  Lemma FundTmEqObsEqListNC : forall (Γ : context) (A A1 A2 h t : term),
+    FundTy Γ A -> FundTm Γ (tList A) (tNil A1) -> FundTm Γ (tList A) (tCons A2 h t) ->
+    FundTmEq Γ tProp (tEq (tList A) (tNil A1) (tCons A2 h t)) pFalse.
+  Proof.
+    intros * fA f1 f2; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ _ _ (FundTyList Γ A fA) f1 f2).
+  Qed.
+
+  Lemma FundTmEqObsEqListCN : forall (Γ : context) (A A1 A2 h t : term),
+    FundTy Γ A -> FundTm Γ (tList A) (tCons A1 h t) -> FundTm Γ (tList A) (tNil A2) ->
+    FundTmEq Γ tProp (tEq (tList A) (tCons A1 h t) (tNil A2)) pFalse.
+  Proof.
+    intros * fA f1 f2; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsEq Γ _ _ _ (FundTyList Γ A fA) f1 f2).
+  Qed.
+
+  Lemma FundTmEqObsEqListCC : forall (Γ : context) (A A1 A2 h t h' t' : term),
+    FundTy Γ A -> FundTy Γ A1 -> FundTyEq Γ A A1 -> FundTm Γ A h -> FundTm Γ (tList A) t ->
+    FundTy Γ A2 -> FundTyEq Γ A A2 -> FundTm Γ A h' -> FundTm Γ (tList A) t' ->
+    FundTmEq Γ tProp (tEq (tList A) (tCons A1 h t) (tCons A2 h' t'))
+      (pAnd (tEq A h h') (tEq (tList A) t t')).
+  Proof.
+    intros * fA _ fA1 fh ft _ fA2 fh' ft'; eapply FundRedWhnf; [|obs_red|obs_wh].
+    refine (FundTmObsEq Γ _ _ _ (FundTyList Γ A fA) (FundTmOfEq _) (FundTmOfEq _)).
+    - exact (FundTmEqConsCong Γ A A1 A1 h h t t fA fA1 fA1 (FundTmEqRefl _ _ _ fh) (FundTmEqRefl _ _ _ ft)).
+    - exact (FundTmEqConsCong Γ A A2 A2 h' h' t' t' fA fA2 fA2 (FundTmEqRefl _ _ _ fh')
+        (FundTmEqRefl _ _ _ ft')).
+  Qed.
+
+  Lemma FundTmEqObsEqSigWRed : forall (Γ : context) (gr : grade) (A B A1 B1 a1 a2 A2 B2 b1 b2 : term),
+    FundTy Γ A -> FundTy (Γ,, A) B -> FundTy Γ A1 -> FundTy (Γ,, A1) B1 ->
+    FundTy Γ A2 -> FundTy (Γ,, A2) B2 ->
+    FundTyEq Γ (tSigW gr A B) (tSigW gr A1 B1) -> FundTyEq Γ (tSigW gr A B) (tSigW gr A2 B2) ->
+    FundTm Γ A a1 -> FundTm Γ B[a1..] a2 -> FundTm Γ A1 a1 -> FundTm Γ B1[a1..] a2 ->
+    FundTm Γ A b1 -> FundTm Γ B[b1..] b2 -> FundTm Γ A2 b1 -> FundTm Γ B2[b1..] b2 ->
+    FundTmEq Γ tProp (tEq (tSigW gr A B) (tPairW gr A1 B1 a1 a2) (tPairW gr A2 B2 b1 b2))
+      (eqSigLike A B a1 a2 b1 b2).
+  Proof.
+    intros * fA fB fA1 fB1 fA2 fB2 fS1 fS2 fa1 fa2 fa1' fa2' fb1 fb2 fb1' fb2'.
+    eapply FundRedWhnf; [|obs_red|obs_wh].
+    refine (FundTmObsEq Γ _ _ _ (FundTySigW Γ gr A B fA fB) (FundTmOfEq _) (FundTmOfEq _)).
+    - exact (FundTmEqPairWCong Γ gr A A1 A1 B B1 B1 a1 a1 a2 a2 fA fB fA1 fB1 fA1 fB1 fS1 fS1
+        (FundTmEqRefl _ _ _ fa1) (FundTmEqRefl _ _ _ fa2) fa1' fa2' fa1' fa2').
+    - exact (FundTmEqPairWCong Γ gr A A2 A2 B B2 B2 b1 b1 b2 b2 fA fB fA2 fB2 fA2 fB2 fS2 fS2
+        (FundTmEqRefl _ _ _ fb1) (FundTmEqRefl _ _ _ fb2) fb1' fb2' fb1' fb2').
+  Qed.
+
+  Lemma FundTmEqObsEqTyRed : forall (Γ : context) (A B : term),
+    isHeadType A -> isHeadType B -> FundTy Γ A -> FundTy Γ B ->
+    FundTmEq Γ tProp (tEqTy A B) (eqTyRed A B).
+  Proof.
+    intros * hA hB fA fB.
+    pose proof (FundTmObsEqTy Γ A B fA fB) as fL.
+    assert (red : forall σ, [(tEqTy A B)[σ] ⤳* (eqTyRed A B)[σ]]).
+    { intros σ; rewrite eqTyRed_subst by tea; cbn; apply red1; constructor; now apply isHeadType_subst. }
+    destruct hA as [| | | | | | |A1| |]; destruct hB as [| | | | | | |B1| |];
+      try solve [eapply FundRedWhnf; [exact fL|exact red|]; intros σ; rewrite eqTyRed_subst by constructor;
+        cbn; try (destruct (Nat.eqb _ _));
+        unfold pTrue, pFalse, pIff, pAnd, eqTyPi, eqTySig, eqTyId; constructor].
+    eapply FundRedFwd; [exact fL| |exact red].
+    exact (FundTmObsEqTy Γ A1 B1 (FundTyListPar fA) (FundTyListPar fB)).
+  Qed.
+
+  Lemma FundTmEqObsCastPiRed : forall (Γ : context) (gr : grade) (A B A' B' e f : term),
+    FundTy Γ A -> FundTy (Γ,, A) B -> FundTy Γ A' -> FundTy (Γ,, A') B' ->
+    FundTm Γ (tPrf (tEqTy (tProd gr A B) (tProd gr A' B'))) e -> FundTm Γ (tProd gr A B) f ->
+    FundTmEq Γ (tProd gr A' B') (tCast (tProd gr A B) (tProd gr A' B') e f) (castPi gr A B A' B' e f).
+  Proof.
+    intros * fA fB fA' fB' fe ff; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsCast Γ _ _ e f (FundTyPi (gr := gr) Γ A B fA fB) (FundTyPi (gr := gr) Γ A' B' fA' fB')
+      fe ff).
+  Qed.
+
+  Lemma FundTmEqObsCastSigRed : forall (Γ : context) (gr : grade) (A B A' B' e t : term),
+    FundTy Γ A -> FundTy (Γ,, A) B -> FundTy Γ A' -> FundTy (Γ,, A') B' ->
+    FundTm Γ (tPrf (tEqTy (tSig gr A B) (tSig gr A' B'))) e -> FundTm Γ (tSig gr A B) t ->
+    FundTmEq Γ (tSig gr A' B') (tCast (tSig gr A B) (tSig gr A' B') e t) (castSig gr A B A' B' e t).
+  Proof.
+    intros * fA fB fA' fB' fe ft; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsCast Γ _ _ e t (FundTySig Γ gr A B fA fB) (FundTySig Γ gr A' B' fA' fB') fe ft).
+  Qed.
+
+  Lemma FundTmEqObsCastSigWRed : forall (Γ : context) (gr : grade) (A B A' B' e A0 B0 a b : term),
+    FundTy Γ A -> FundTy (Γ,, A) B -> FundTy Γ A' -> FundTy (Γ,, A') B' ->
+    FundTy Γ A0 -> FundTy (Γ,, A0) B0 -> FundTyEq Γ (tSigW gr A B) (tSigW gr A0 B0) ->
+    FundTm Γ (tPrf (tEqTy (tSigW gr A B) (tSigW gr A' B'))) e ->
+    FundTm Γ A a -> FundTm Γ B[a..] b -> FundTm Γ A0 a -> FundTm Γ B0[a..] b ->
+    FundTmEq Γ (tSigW gr A' B') (tCast (tSigW gr A B) (tSigW gr A' B') e (tPairW gr A0 B0 a b))
+      (castSigW gr A B A' B' e a b).
+  Proof.
+    intros * fA fB fA' fB' fA0 fB0 fS0 fe fa fb fa' fb'; eapply FundRedWhnf; [|obs_red|obs_wh].
+    refine (FundTmObsCast Γ _ _ e _ (FundTySigW Γ gr A B fA fB) (FundTySigW Γ gr A' B' fA' fB') fe
+      (FundTmOfEq _)).
+    exact (FundTmEqPairWCong Γ gr A A0 A0 B B0 B0 a a b b fA fB fA0 fB0 fA0 fB0 fS0 fS0
+      (FundTmEqRefl _ _ _ fa) (FundTmEqRefl _ _ _ fb) fa' fb' fa' fb').
+  Qed.
+
+  Lemma FundTmEqObsCastListNilRed : forall (Γ : context) (A A' e A0 : term),
+    FundTy Γ A -> FundTy Γ A' -> FundTm Γ (tPrf (tEqTy (tList A) (tList A'))) e ->
+    FundTy Γ A0 -> FundTyEq Γ A A0 ->
+    FundTmEq Γ (tList A') (tCast (tList A) (tList A') e (tNil A0)) (tNil A').
+  Proof.
+    intros * fA fA' fe _ fA0; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsCast Γ _ _ e _ (FundTyList Γ A fA) (FundTyList Γ A' fA') fe
+      (FundTmOfEq (FundTmEqNilCong Γ A A0 A0 fA fA0 fA0))).
+  Qed.
+
+  Lemma FundTmEqObsCastListConsRed : forall (Γ : context) (A A' e A0 h tl : term),
+    FundTy Γ A -> FundTy Γ A' -> FundTm Γ (tPrf (tEqTy (tList A) (tList A'))) e ->
+    FundTy Γ A0 -> FundTyEq Γ A A0 -> FundTm Γ A h -> FundTm Γ (tList A) tl ->
+    FundTmEq Γ (tList A') (tCast (tList A) (tList A') e (tCons A0 h tl))
+      (tCons A' (tCast A A' e h) (tCast (tList A) (tList A') e tl)).
+  Proof.
+    intros * fA fA' fe _ fA0 fh ftl; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsCast Γ _ _ e _ (FundTyList Γ A fA) (FundTyList Γ A' fA') fe
+      (FundTmOfEq (FundTmEqConsCong Γ A A0 A0 h h tl tl fA fA0 fA0 (FundTmEqRefl _ _ _ fh)
+        (FundTmEqRefl _ _ _ ftl)))).
+  Qed.
+
+  Lemma FundTmEqObsCastIdReflRed : forall (Γ : context) (A x y A' x' y' e A0 x0 y0 p : term),
+    FundTy Γ A -> FundTm Γ A x -> FundTm Γ A y ->
+    FundTy Γ A' -> FundTm Γ A' x' -> FundTm Γ A' y' ->
+    FundTm Γ (tPrf (tEqTy (tId A x y) (tId A' x' y'))) e ->
+    FundTy Γ A0 -> FundTm Γ A x0 -> FundTm Γ A y0 ->
+    FundTyEq Γ A A0 -> FundTmEq Γ A x x0 -> FundTmEq Γ A y y0 ->
+    FundTm Γ (tPrf (tEq A x y)) p ->
+    FundTmEq Γ (tId A' x' y') (tCast (tId A x y) (tId A' x' y') e (tRefl A0 x0 y0 p))
+      (tRefl A' x' y' (castIdProof A x y A' x' y' e p)).
+  Proof.
+    intros * fA fx fy fA' fx' fy' fe _ _ _ fA0 fx0 fy0 fp; eapply FundRedWhnf; [|obs_red|obs_wh].
+    exact (FundTmObsCast Γ _ _ e _ (FundTyId Γ A x y fA fx fy) (FundTyId Γ A' x' y' fA' fx' fy') fe
+      (FundTmObsReflGen Γ A A0 x x0 y y0 p fA fA0 fx0 fy0 fp)).
+  Qed.
+
+
 
 Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) Γ)
     × (forall (Γ : context) (A : term), [Γ |-[ de ] A] -> FundTy (ta := ta) Γ A)
@@ -1159,6 +1567,12 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTmPlam.
   + intros; now eapply FundTmPapp.
   + intros; now apply FundTmPAbsurd.
+  + intros; now apply FundTmObsEq.
+  + intros; now apply FundTmObsEqTy.
+  + intros; now apply FundTmObsEqRefl.
+  + intros; now apply FundTmObsEqTyRefl.
+  + intros; now apply FundTmObsEqTransp.
+  + intros; now apply FundTmObsCast.
   + intros; now eapply FundTmConv.
   + intros; now apply FundTyEqPiCong.
   + intros; now apply FundTyEqSigCong.
@@ -1205,6 +1619,33 @@ Lemma Fundamental : (forall Γ : context, [ |-[ de ] Γ ] -> FundCon (ta := ta) 
   + intros; now apply FundTmEqPallCong.
   + intros; now apply FundTmEqProofIrr.
   + intros; now apply FundTmEqPAbsurdCong.
+  + intros; now apply FundTmEqObsEqCong.
+  + intros; now apply FundTmEqObsEqTyCong.
+  + intros; now apply FundTmEqObsCastCong.
+  + intros; now apply FundTmEqObsCastRefl.
+  + intros; now apply FundTmEqObsEqUnivRed.
+  + intros; now apply FundTmEqObsEqPropRed.
+  + intros; now apply FundTmEqObsEqPrfRed.
+  + intros; now apply FundTmEqObsEqEmptyRed.
+  + intros; now apply FundTmEqObsEqIdRed.
+  + intros; now apply FundTmEqObsEqPiRed.
+  + intros; now apply FundTmEqObsEqSigRed.
+  + intros; now apply FundTmEqObsEqNatZZ.
+  + intros; now apply FundTmEqObsEqNatZS.
+  + intros; now apply FundTmEqObsEqNatSZ.
+  + intros; now apply FundTmEqObsEqNatSS.
+  + intros; now apply FundTmEqObsEqListNN.
+  + intros; now apply FundTmEqObsEqListNC.
+  + intros; now apply FundTmEqObsEqListCN.
+  + intros; now apply FundTmEqObsEqListCC.
+  + intros; now apply FundTmEqObsEqSigWRed.
+  + intros; now apply FundTmEqObsEqTyRed.
+  + intros; now apply FundTmEqObsCastPiRed.
+  + intros; now apply FundTmEqObsCastSigRed.
+  + intros; now apply FundTmEqObsCastSigWRed.
+  + intros; now apply FundTmEqObsCastListNilRed.
+  + intros; now apply FundTmEqObsCastListConsRed.
+  + intros; now apply FundTmEqObsCastIdReflRed.
   + intros; now apply FundTmEqRefl.
   + intros; now eapply FundTmEqConv.
   + intros; now apply FundTmEqSym.

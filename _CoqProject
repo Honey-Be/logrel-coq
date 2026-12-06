@@ -105,6 +105,7 @@ theories/Validity/Introductions/Sigma.v
 theories/Validity/Introductions/SigmaW.v
 theories/Validity/Introductions/Id.v
 theories/Validity/Introductions/List.v
+theories/Validity/Introductions/Obs.v
 
 theories/Fundamental.v
 
