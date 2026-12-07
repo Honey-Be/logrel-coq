@@ -12,11 +12,16 @@
       [ptr X e p := e X p] ([p : X x] gives [X y]),
     - recursion into propositions over ℕ, [pnrec z s n], is [natElim] with motive [tProp],
     - excluded middle [pLEM := ∀X:Prop. X ∨ ¬X].
-    The arrows into [tProp] carry the grade [pg := 0]: proofs and propositions are erased
-    (stage J6), so the grade is never read. *)
+    The arrows into [tProp] carry the grade [pg := 1], the [ε] code of the grade table
+    (code [0] is the zero grade, code [1] is [ε]; see [Graded/RhoMod.v]).  Typing reads no
+    grade but [is0], so [pg] only has to be a nonzero code: with [pg := 0] the stage-O rules
+    for grade-0 arguments (an argument at grade [0] is irrelevant for conversion) would
+    make [X ·0 x ≅ X ·0 y] for any [x], [y], so Leibniz equality [pEq] would collapse, and
+    [λ0]-bodies may not mention their bound variable ([eq_subst], [predStep], [addStep]
+    and the motive of [prov_natInd] do).  Proofs and propositions are erased (stage J6). *)
 From LogRel Require Import Utils Syntax.All.
 
-Definition pg : grade := 0.
+Definition pg : grade := 1.
 
 Definition pTrue : term := tPall tProp (pImp (tRel 0) (tRel 0)).
 Definition pNot (P : term) : term := pImp P pFalse.
