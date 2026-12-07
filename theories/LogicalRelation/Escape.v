@@ -23,6 +23,10 @@ Section Escapes.
     - intros [] _ ; prod_splitter; [| |eapply convty_exp]; gtyping.
     - intros []; prod_splitter; [| |eapply convty_exp]; gtyping.
     - intros []; prod_splitter; [| |eapply convty_exp]; gtyping.
+    (* Stage O: the grade-0 formers *)
+    - intros [????? [] []] _ _; prod_splitter;[ | | eapply convty_exp]; gtyping.
+    - intros [????? [] []] _ _; prod_splitter;[ | | eapply convty_exp]; gtyping.
+    - intros [????? [] []] _ _; prod_splitter;[ | | eapply convty_exp]; gtyping.
   Qed.
 
   Lemma escape {l Γ A B} :
@@ -108,6 +112,26 @@ Section Escapes.
       1-3: gtyping.
       2: now eapply urefl.
       eapply convtm_irrelevance; tea; gtyping.
+    (* Stage O: the grade-0 formers *)
+    - intros ΠA ? [[] []]; cbn in *; prod_splitter.
+      1,2: (eapply ty_conv; [gtyping|now symmetry]).
+      destruct ΠA as [????? []]; cbn in *.
+      eapply convtm_wfexp.
+      1-3: gtyping.
+      2: now eapply lrefl.
+      tea.
+    - intros ΣA ? [[] []]; prod_splitter.
+      1,2: (eapply ty_conv; [gtyping|now symmetry]).
+      destruct ΣA as [????? []]; cbn in *; eapply convtm_wfexp.
+      1-3: gtyping.
+      2: now eapply urefl.
+      tea.
+    - intros ΣA ? []; cbn in *; prod_splitter.
+      1,2: (eapply ty_conv; [gtyping|now symmetry]).
+      destruct ΣA as [????? []]; cbn in *; eapply convtm_wfexp.
+      1-3: gtyping.
+      2: now eapply urefl.
+      tea.
   Qed.
 
 
