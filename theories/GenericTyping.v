@@ -891,7 +891,25 @@ Section GenericTyping.
       [Γ |- b : B'[a..]] ->
       [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
       ShapedU (is0 gr) u ->
+      is0 gr = false ->
       [Γ |- tProdRec r gr C (tPairW gr A' B' a b) u ⤳* u[b .: a..] : C[(tPairW gr A' B' a b)..]] ;
+    (** Stage O: at grade 0 the pair's annotation must be shaped to type the redex, and that
+        cannot be read off the conversion of the [Σʷ] types before injectivity is known. *)
+    redtm_prodRecBeta0 {Γ r gr A B C A' B' a b u} :
+      [Γ |- A] ->
+      [Γ |- B] ->
+      [Γ,, tSigW gr A B⟨↑⟩ |- C] ->
+      [Γ |- A'] ->
+      [Γ |- B'] ->
+      [Γ |- tSigW gr A B⟨↑⟩ ≅ tSigW gr A' B'⟨↑⟩] ->
+      [Γ |- a : A] ->
+      [Γ |- b : B] ->
+      [Γ |- a : A'] ->
+      [Γ |- b : B'] ->
+      [Γ,, A,, B⟨↑⟩ |- u : prodRecMotive gr A B⟨↑⟩ C] ->
+      ShapedU (is0 gr) u ->
+      is0 gr = true ->
+      [Γ |- tProdRec r gr C (tPairW gr A' B'⟨↑⟩ a b) u ⤳* u[b .: a..] : C[(tPairW gr A' B'⟨↑⟩ a b)..]] ;
     redtm_prodRec {Γ r gr A B C t t' u} :
       [Γ |- A] ->
       [Γ,, A |- B] ->

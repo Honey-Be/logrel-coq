@@ -20,6 +20,11 @@ Section TypingWk.
   Let PTmEq (Γ : context) (A t u : term) := forall Δ (ρ : Δ ≤ Γ), [|- Δ ] ->
     [Δ |- t⟨ρ⟩ ≅ u⟨ρ⟩ : A⟨ρ⟩].
 
+  (** Stage O: the shape side conditions are stable by weakening. *)
+  Local Ltac shp := first
+    [ now apply Shaped_ren | now apply ShapedU_ren
+    | now apply Shaped_wk | now apply ShapedU_wk ].
+
   Theorem typing_wk : WfDeclInductionConcl PCon PTy PTm PTyEq PTmEq.
   Proof.
     subst PCon PTy PTm PTyEq PTmEq.
@@ -28,21 +33,46 @@ Section TypingWk.
     - trivial.
     - intros ? ? IH.
       now econstructor.
-    - intros Γ gr A B HA IHA HB IHB Δ ρ HΔ.
+    - intros Γ gr A B HA IHA HB IHB Hgr Δ ρ HΔ.
       econstructor ; fold ren_term.
       1: now eapply IHA.
+      2: exact Hgr.
       eapply IHB with (ρ := wk_up _ ρ).
       now constructor.
+    - intros Γ gr A B B0 HA IHA HB IHB Hgr -> HB0 IHB0 Δ ρ HΔ.
+      eapply (wfTypeProd0 (B0 := B0⟨ρ⟩)) ; fold ren_term.
+      + now eapply IHA.
+      + eapply IHB with (ρ := wk_up _ ρ).
+        constructor; tea; now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now eapply IHB0.
     - intros; now constructor.
     - intros; now constructor.
     - intros ??????? ih ** ; rewrite <- wk_sig.
       constructor; eauto.
       eapply ih; constructor; eauto.
+    - intros Γ gr A B B0 HA IHA HB IHB Hgr -> HB0 IHB0 Δ ρ HΔ.
+      eapply (wfTypeSig0 (B0 := B0⟨ρ⟩)) ; fold ren_term.
+      + now eapply IHA.
+      + eapply IHB with (ρ := wk_up _ ρ).
+        constructor; tea; now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now eapply IHB0.
     - intros * _ IHA _ IHx _ IHy **; rewrite <- wk_Id.
       constructor; eauto.
     - intros * _ ihA _ ihB **; rewrite <- wk_sigW.
       constructor; eauto.
       eapply ihB; constructor; eauto.
+    - intros Γ gr A B B0 HA IHA HB IHB Hgr -> HB0 IHB0 Δ ρ HΔ.
+      eapply (wfTypeSigW0 (B0 := B0⟨ρ⟩)) ; fold ren_term.
+      + now eapply IHA.
+      + eapply IHB with (ρ := wk_up _ ρ).
+        constructor; tea; now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now eapply IHB0.
     - intros * _ ihA **; cbn; constructor; eauto.
     - intros; cbn; now eapply wfTypeProp.
     - intros * _ ihP Δ ρ HΔ; cbn; eapply wfTypePrf; now eapply ihP.
@@ -54,20 +84,44 @@ Section TypingWk.
       1: econstructor ; tea.
       1: eapply in_ctx_wk ; tea.
       reflexivity.
-    - intros * _ IHA _ IHB ? ρ ?.
+    - intros * _ IHA _ IHB Hgr ? ρ ?.
       cbn.
       econstructor.
       1: now eapply IHA.
+      2: exact Hgr.
       eapply IHB with (ρ := wk_up _ ρ).
       econstructor ; tea.
       econstructor.
       now eapply IHA.
-    - intros * _ IHA _ IHt ? ρ ?.
+    - intros * _ IHA _ IHB Hgr -> _ IHB0 Δ ρ HΔ.
+      cbn.
+      eapply (wfTermProd0 (B0 := B0⟨ρ⟩)).
+      + now eapply IHA.
+      + eapply IHB with (ρ := wk_up _ ρ).
+        econstructor ; tea.
+        eapply wfTypeUniv.
+        now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now eapply IHB0.
+    - intros * _ IHA _ IHt Hgr ? ρ ?.
       econstructor.
       1: now eapply IHA.
+      2: exact Hgr.
       eapply IHt with (ρ := wk_up _ ρ).
       econstructor ; tea.
       now eapply IHA.
+    - intros * _ IHA _ IHt Hgr -> -> _ IHt0 Δ ρ HΔ.
+      cbn.
+      eapply (wfTermLam0 (B0 := B0⟨ρ⟩) (t0 := t0⟨ρ⟩)).
+      + now eapply IHA.
+      + eapply IHt with (ρ := wk_up _ ρ).
+        econstructor ; tea.
+        now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now bsimpl.
+      + now eapply IHt0.
     - intros * _ IHf _ IHu ? ρ ?.
       cbn.
       red in IHf.
@@ -80,7 +134,7 @@ Section TypingWk.
     - intros; now constructor.
     - intros; now constructor.
     - intros; cbn; econstructor; eauto.
-    - intros * ? ihP ? ihhz ? ihhs ? ihn **; cbn.
+    - intros * ? ihP ? ihhz ? ihhs ? ihn HS **; cbn.
       erewrite subst_ren_wk_up; eapply wfTermNatElim.
       * eapply ihP; econstructor; tea; now econstructor.
       * eapply typing_meta_conv.
@@ -89,22 +143,46 @@ Section TypingWk.
       * rewrite wk_elimSuccHypTy.
         now eapply ihhs.
       * now eapply ihn.
+      * shp.
     - intros; now constructor.
     - intros * ? ihP ? ihe **; cbn.
       erewrite subst_ren_wk_up; eapply wfTermEmptyElim.
       * eapply ihP; econstructor; tea; now econstructor.
       * now eapply ihe.
-    - intros ????? ih1 ? ih2 ** ; rewrite <- wk_sig; cbn.
+    - intros ????? ih1 ? ih2 Hgr ** ; rewrite <- wk_sig; cbn.
       constructor.
+      3: exact Hgr.
       1: now eapply ih1.
       eapply ih2 ; constructor; eauto.
       now constructor.
+    - intros * _ IHA _ IHB Hgr -> _ IHB0 Δ ρ HΔ.
+      cbn.
+      eapply (wfTermSig0 (B0 := B0⟨ρ⟩)).
+      + now eapply IHA.
+      + eapply IHB with (ρ := wk_up _ ρ).
+        econstructor ; tea.
+        eapply wfTypeUniv.
+        now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now eapply IHB0.
     - intros ??????? ihA ? ihB ? iha ? ihb **.
       rewrite <- wk_sig; rewrite <- wk_pair.
       constructor; eauto.
       1: eapply ihB; constructor; eauto.
       rewrite <- subst_ren_wk_up.
       now eapply ihb.
+    - intros * _ ihA _ ihB _ iha _ ihb Hgr -> _ ihB0 Δ ρ HΔ.
+      rewrite <- wk_sig, <- wk_pair.
+      assert [|- Δ ,, A⟨ρ⟩] by (constructor; tea; now eapply ihA).
+      eapply (wfTermPair0 (B0 := B0⟨ρ⟩)).
+      + now eapply ihA.
+      + now eapply ihB.
+      + now eapply iha.
+      + rewrite <- subst_ren_wk_up; now eapply ihb.
+      + exact Hgr.
+      + apply wk_shift0.
+      + now eapply ihB0.
     - intros; cbn; econstructor; eauto.
     - intros ?????? ih **.
       unshelve erewrite subst_ren_wk_up; tea.
@@ -125,22 +203,45 @@ Section TypingWk.
         * rewrite <- 2!wk_up_wk1, 2!wk_step_wk1; eauto.
         * rewrite <- wk_up_wk1, wk1_ren_on; cbn; constructor; tea; constructor.
       + rewrite wk_refl, <- subst_ren_wk_up2; eauto.
-    - intros * _ ihA _ ihB **; rewrite <- wk_sigW; cbn.
+    - intros * _ ihA _ ihB Hgr **; rewrite <- wk_sigW; cbn.
       constructor.
+      3: exact Hgr.
       1: now eapply ihA.
       eapply ihB; constructor; eauto.
       now constructor.
+    - intros * _ IHA _ IHB Hgr -> _ IHB0 Δ ρ HΔ.
+      cbn.
+      eapply (wfTermSigW0 (B0 := B0⟨ρ⟩)).
+      + now eapply IHA.
+      + eapply IHB with (ρ := wk_up _ ρ).
+        econstructor ; tea.
+        eapply wfTypeUniv.
+        now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now eapply IHB0.
     - intros * _ ihA _ ihB _ iha _ ihb **.
       rewrite <- wk_sigW, <- wk_pairW.
       constructor; eauto.
       1: eapply ihB; constructor; eauto.
       rewrite <- subst_ren_wk_up.
       now eapply ihb.
-    - intros * _ ihA _ ihB _ ihC _ iht _ ihu Δ ρ HΔ.
+    - intros * _ ihA _ ihB _ iha _ ihb Hgr -> _ ihB0 Δ ρ HΔ.
+      rewrite <- wk_sigW, <- wk_pairW.
+      assert [|- Δ ,, A⟨ρ⟩] by (constructor; tea; now eapply ihA).
+      eapply (wfTermPairW0 (B0 := B0⟨ρ⟩)).
+      + now eapply ihA.
+      + now eapply ihB.
+      + now eapply iha.
+      + rewrite <- subst_ren_wk_up; now eapply ihb.
+      + exact Hgr.
+      + apply wk_shift0.
+      + now eapply ihB0.
+    - intros * _ ihA _ ihB _ ihC _ iht _ ihu _ ihSW HS Δ ρ HΔ.
       erewrite (subst_ren_wk_up (A := tSigW gr A B)).
       assert [|- Δ ,, A⟨ρ⟩] by (constructor; eauto).
       assert [Δ ,, A⟨ρ⟩ |- B⟨wk_up A ρ⟩] by now eapply (ihB _ (wk_up _ ρ)).
-      assert [|- Δ ,, tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩] by (constructor; tea; now constructor).
+      assert [|- Δ ,, tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩] by (constructor; tea; rewrite wk_sigW; now eapply ihSW).
       eapply (wfTermProdRec (A := A⟨ρ⟩) (B := B⟨wk_up A ρ⟩)).
       + now eapply ihA.
       + tea.
@@ -148,10 +249,12 @@ Section TypingWk.
       + rewrite wk_sigW; now eapply iht.
       + rewrite <- wk_prodRecMotive; eapply (ihu _ (wk_up _ (wk_up _ ρ))).
         now constructor.
+      + rewrite wk_sigW; now eapply ihSW.
+      + shp.
     - intros * _ ihA **; cbn; constructor; eauto.
     - intros * _ ihA **; cbn; constructor; eauto.
     - intros * _ ihA _ ihhd _ ihtl **; cbn; constructor; eauto.
-    - intros * _ ihA _ ihP _ ihhn _ ihhc _ ihl Δ ρ HΔ.
+    - intros * _ ihA _ ihP _ ihhn _ ihhc _ ihl HS Δ ρ HΔ.
       erewrite (subst_ren_wk_up (A := tList A)); cbn; eapply wfTermListElim.
       * now eapply ihA.
       * eapply ihP; constructor; tea; constructor; now eapply ihA.
@@ -162,6 +265,7 @@ Section TypingWk.
         1: now eapply ihhc.
         now rewrite wk_elimConsHypTy.
       * now eapply ihl.
+      * shp.
     - intros * _ ihP Δ ρ HΔ; cbn; eapply wfTermPrf; now eapply ihP.
     - intros * _ ihA _ ihB Δ ρ HΔ; cbn; eapply wfTermPall.
       + now eapply ihA.
@@ -183,22 +287,56 @@ Section TypingWk.
       econstructor.
       1: now eapply IHt.
       now eapply IHAB.
-    - intros Γ gr A A' B B' _ IHA _ IHAA' _ IHBB' ? ρ ?.
+    - intros Γ gr A A' B B' _ IHA _ IHAA' _ IHBB' Hgr ? ρ ?.
       cbn.
       econstructor.
+      4: exact Hgr.
       + now eapply IHA.
       + now eapply IHAA'.
       + eapply IHBB' with (ρ := wk_up _ ρ).
         econstructor ; tea.
         now eapply IHA.
+    - intros * _ IHA _ IHAB _ IHCD Hgr -> -> _ IHCD0 Δ ρ HΔ.
+      cbn.
+      eapply (TypePiCong0 (C0 := C0⟨ρ⟩) (D0 := D0⟨ρ⟩)).
+      + now eapply IHA.
+      + now eapply IHAB.
+      + eapply IHCD with (ρ := wk_up _ ρ).
+        econstructor; tea; now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now bsimpl.
+      + now eapply IHCD0.
     - intros ??????????? ih **.
       do 2 rewrite <- wk_sig; constructor; eauto.
       eapply ih; constructor; eauto.
+    - intros * _ IHA _ IHAB _ IHCD Hgr -> -> _ IHCD0 Δ ρ HΔ.
+      cbn.
+      eapply (TypeSigCong0 (C0 := C0⟨ρ⟩) (D0 := D0⟨ρ⟩)).
+      + now eapply IHA.
+      + now eapply IHAB.
+      + eapply IHCD with (ρ := wk_up _ ρ).
+        econstructor; tea; now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now bsimpl.
+      + now eapply IHCD0.
     - intros * _ IHA _ IHx _ IHy **.
       rewrite <- 2!wk_Id; constructor; eauto.
     - intros * ? ihA ? ihAB ? ihCD **; rewrite <- !wk_sigW.
       constructor; eauto.
       eapply ihCD; constructor; eauto.
+    - intros * _ IHA _ IHAB _ IHCD Hgr -> -> _ IHCD0 Δ ρ HΔ.
+      cbn.
+      eapply (TypeSigWCong0 (C0 := C0⟨ρ⟩) (D0 := D0⟨ρ⟩)).
+      + now eapply IHA.
+      + now eapply IHAB.
+      + eapply IHCD with (ρ := wk_up _ ρ).
+        econstructor; tea; now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now bsimpl.
+      + now eapply IHCD0.
     - intros * _ ihA **; cbn; constructor; eauto.
     - intros * _ ihP Δ ρ HΔ; cbn; eapply TypePrfCong; now eapply ihP.
     - intros * _ IHA ? ρ ?.
@@ -213,7 +351,7 @@ Section TypingWk.
       eapply TypeTrans.
       + now eapply IHA.
       + now eapply IHB.
-    - intros Γ gr u t A B _ IHA _ IHt _ IHu ? ρ ?.
+    - intros Γ gr u t A B _ IHA _ IHt _ IHu Hgr ? ρ ?.
       cbn.
       eapply convtm_meta_conv.
       1: econstructor.
@@ -222,16 +360,44 @@ Section TypingWk.
         econstructor ; tea.
         now eapply IHA.
       + now eapply IHu.
+      + exact Hgr.
       + now asimpl.
       + now asimpl.
-    - intros Γ gr A A' B B' _ IHA _ IHAA' _ IHBB' ? ρ ?.
+    - intros * _ IHA _ IHt _ IHa Hgr -> -> _ IHt0 Δ ρ HΔ.
+      cbn.
+      eapply convtm_meta_conv.
+      1: eapply (TermBRed0 (B0 := B0⟨ρ⟩) (t0 := t0⟨ρ⟩)).
+      + now eapply IHA.
+      + eapply IHt with (ρ := wk_up _ ρ).
+        econstructor ; tea.
+        now eapply IHA.
+      + now eapply IHa.
+      + exact Hgr.
+      + now bsimpl.
+      + now bsimpl.
+      + now eapply IHt0.
+      + now bsimpl.
+      + now bsimpl.
+    - intros Γ gr A A' B B' _ IHA _ IHAA' _ IHBB' Hgr Δ ρ H.
       cbn.
       econstructor.
+      4: exact Hgr.
       + now eapply IHA.
       + now eapply IHAA'.
       + eapply IHBB' with (ρ := wk_up _ ρ).
         pose (IHA _ ρ H).
         econstructor; tea; now econstructor.
+    - intros * _ IHA _ IHAB _ IHCD Hgr -> -> _ IHCD0 Δ ρ HΔ.
+      cbn.
+      eapply (TermPiCong0 (C0 := C0⟨ρ⟩) (D0 := D0⟨ρ⟩)).
+      + now eapply IHA.
+      + now eapply IHAB.
+      + eapply IHCD with (ρ := wk_up _ ρ).
+        econstructor; tea; eapply wfTypeUniv; now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now bsimpl.
+      + now eapply IHCD0.
     - intros Γ gr u u' f f' A B _ IHf _ IHu ? ρ ?.
       cbn.
       red in IHf.
@@ -242,16 +408,35 @@ Section TypingWk.
       + now eapply IHu.
       + now asimpl.
       + now asimpl.
-    - intros * _ IHA _ IHA' _ IHA'' _ IHe ? ρ ?.
-      cbn; econstructor; try easy.
+    - intros * _ IHf _ IHa _ IHa' Hgr -> Δ ρ HΔ.
+      cbn.
+      eapply (TermAppIrr0 (A := A⟨ρ⟩) (B := B0⟨ρ⟩⟨↑⟩)).
+      + rewrite wk_prod0. now eapply IHf.
+      + now eapply IHa.
+      + now eapply IHa'.
+      + exact Hgr.
+      + reflexivity.
+    - intros * _ IHA _ IHA' _ IHA'' _ IHe Hgr ? ρ ?.
+      cbn; econstructor; try easy; try exact Hgr.
       apply (IHe _ (wk_up _ ρ)).
       now constructor.
-    - intros * _ IHf ? ρ ?.
+    - intros * _ IHf Hgr ? ρ ?.
       cbn.
       rewrite <- shift_upRen.
-      now apply TermFunEta, IHf.
+      eapply TermFunEta; [now apply IHf | exact Hgr].
+    - intros * _ IHA _ IHf _ IHg _ IHe Hgr -> Δ ρ HΔ.
+      rewrite <- wk_prod0.
+      eapply (TermFunExt0 (B0 := B0⟨ρ⟩)).
+      + now eapply IHA.
+      + rewrite wk_prod0; now eapply IHf.
+      + rewrite wk_prod0; now eapply IHg.
+      + assert [|- Δ ,, A⟨ρ⟩] by (constructor; tea; now eapply IHA).
+        rewrite <- !(wk_shift0 (A := A)).
+        now eapply (IHe _ (wk_up A ρ)).
+      + exact Hgr.
+      + reflexivity.
     - intros * ? ih **; cbn; constructor; now apply ih.
-    - intros * ? ihP ? ihhz ? ihhs ? ihn **; cbn.
+    - intros * ? ihP ? ihhz ? ihhs ? ihn HS HS' **; cbn.
       erewrite subst_ren_wk_up.
       eapply TermNatElimCong.
       * eapply ihP; constructor; tea; now constructor.
@@ -262,7 +447,9 @@ Section TypingWk.
       * rewrite wk_elimSuccHypTy.
         now eapply ihhs.
       * now eapply ihn.
-    - intros * ? ihP ? ihhz ? ihhs **.
+      * shp.
+      * shp.
+    - intros * ? ihP ? ihhz ? ihhs HS **.
       erewrite subst_ren_wk_up.
       eapply TermNatElimZero; fold ren_term.
       * eapply ihP; constructor; tea; now constructor.
@@ -271,7 +458,8 @@ Section TypingWk.
         now bsimpl.
       * rewrite wk_elimSuccHypTy.
         now eapply ihhs.
-    - intros * ? ihP ? ihhz ? ihhs ? ihn **.
+      * shp.
+    - intros * ? ihP ? ihhz ? ihhs ? ihn HS **.
       erewrite subst_ren_wk_up.
       eapply TermNatElimSucc; fold ren_term.
       * eapply ihP; constructor; tea; now constructor.
@@ -281,6 +469,7 @@ Section TypingWk.
       * rewrite wk_elimSuccHypTy.
         now eapply ihhs.
       * now eapply ihn.
+      * shp.
     - intros * ? ihP ? ihe **; cbn.
       erewrite subst_ren_wk_up.
       eapply TermEmptyElimCong.
@@ -289,15 +478,34 @@ Section TypingWk.
     - intros * ????? ih ** ; do 2 rewrite <- wk_sig.
       constructor; eauto.
       eapply ih; constructor; tea; constructor; eauto.
-    - intros * ? ihA₀ ? ihA ? ihA' ? ihB ? ihB' ? iha ? ihb Δ ρ **.
+    - intros * _ IHA _ IHAB _ IHCD Hgr -> -> _ IHCD0 Δ ρ HΔ.
+      cbn.
+      eapply (TermSigCong0 (B0 := B0⟨ρ⟩) (B0' := B0'⟨ρ⟩)).
+      + now eapply IHA.
+      + now eapply IHAB.
+      + eapply IHCD with (ρ := wk_up _ ρ).
+        econstructor; tea; eapply wfTypeUniv; now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now bsimpl.
+      + now eapply IHCD0.
+    - intros * ? ihA₀ ? ihA ? ihA' ? ihB ? ihB' ? iha ? ihb Hgr Δ ρ **.
       rewrite <- wk_sig, <- !wk_pair.
       assert [|-[de] Δ,, A⟨ρ⟩] by now constructor.
       constructor; eauto.
       rewrite <- subst_ren_wk_up; now apply ihb.
-    - intros * ? ihp Δ ρ **.
+    - intros * ? ihp Hgr Δ ρ **.
       rewrite <- wk_sig, <- wk_pair.
-      constructor; rewrite wk_sig; eauto.
-    - intros * ? ih **. econstructor; now eapply ih.
+      constructor; [rewrite wk_sig; eauto | exact Hgr].
+    - intros * _ IHp _ IHq _ IHs Hgr -> Δ ρ HΔ.
+      rewrite <- wk_sig0.
+      eapply (TermSigExt0 (B0 := B0⟨ρ⟩)).
+      + rewrite wk_sig0; now eapply IHp.
+      + rewrite wk_sig0; now eapply IHq.
+      + now eapply IHs.
+      + exact Hgr.
+      + reflexivity.
+    - intros * ? ih Hgr **. econstructor; [now eapply ih | exact Hgr].
     - intros * ??? ihB ** ; rewrite <- wk_fst; rewrite <- wk_pair; constructor; eauto.
       1: eapply ihB; constructor; eauto.
       rewrite <- subst_ren_wk_up; eauto.
@@ -310,6 +518,20 @@ Section TypingWk.
       2:constructor; eauto.
       1: eapply ihB; constructor; eauto.
       rewrite <- subst_ren_wk_up; eauto.
+    - intros * _ ihA _ ihB _ iha _ ihb Hgr -> _ ihB0 Δ ρ HΔ.
+      assert [|- Δ ,, A⟨ρ⟩] by (constructor; tea; now eapply ihA).
+      cbn.
+      eapply convtm_meta_conv.
+      1: eapply (TermSndBeta0 (B0 := B0⟨ρ⟩)).
+      + now eapply ihA.
+      + now eapply (ihB _ (wk_up A ρ)).
+      + now eapply iha.
+      + eapply typing_meta_conv; [now eapply ihb|now bsimpl].
+      + exact Hgr.
+      + now bsimpl.
+      + now eapply ihB0.
+      + now bsimpl.
+      + reflexivity.
     - intros * _ IHA _ IHx _ IHy **.
       rewrite <- 2! wk_Id; constructor; eauto.
     - intros * _ IHA _ IHx **.
@@ -339,7 +561,18 @@ Section TypingWk.
     - intros * ????? ih ** ; rewrite <- !wk_sigW.
       constructor; eauto.
       eapply ih; constructor; tea; constructor; eauto.
-    - intros * _ ihA _ ihB _ ihA' _ ihB' _ ihA'' _ ihB'' _ ihc' _ ihc'' _ iha _ ihb _ iha1 _ ihb1 _ iha2 _ ihb2 Δ ρ HΔ.
+    - intros * _ IHA _ IHAB _ IHCD Hgr -> -> _ IHCD0 Δ ρ HΔ.
+      cbn.
+      eapply (TermSigWCong0 (B0 := B0⟨ρ⟩) (B0' := B0'⟨ρ⟩)).
+      + now eapply IHA.
+      + now eapply IHAB.
+      + eapply IHCD with (ρ := wk_up _ ρ).
+        econstructor; tea; eapply wfTypeUniv; now eapply IHA.
+      + exact Hgr.
+      + now bsimpl.
+      + now bsimpl.
+      + now eapply IHCD0.
+    - intros * _ ihA _ ihB _ ihA' _ ihB' _ ihA'' _ ihB'' _ ihc' _ ihc'' _ iha _ ihb _ iha1 _ ihb1 _ iha2 _ ihb2 Hgr Δ ρ HΔ.
       rewrite <- wk_sigW, <- !wk_pairW.
       assert [|-[de] Δ,, A⟨ρ⟩] by (constructor; tea; now eapply ihA).
       assert [|-[de] Δ,, A'⟨ρ⟩] by (constructor; tea; now eapply ihA').
@@ -359,11 +592,38 @@ Section TypingWk.
       + rewrite <- subst_ren_wk_up; now apply ihb1.
       + now eapply iha2.
       + rewrite <- subst_ren_wk_up; now apply ihb2.
-    - intros * _ ihA _ ihB _ ihC _ iht _ ihu Δ ρ HΔ.
+      + exact Hgr.
+    - intros * _ ihA _ ihB _ ihA' _ ihB' _ ihA'' _ ihB'' _ ihc' _ ihc'' _ ihbb _ iha1 _ ihb1 _ iha2 _ ihb2 Hgr -> -> -> _ ihB0 _ ihB0' _ ihB0'' Δ ρ HΔ.
+      rewrite <- wk_sigW, <- !wk_pairW.
+      assert [|-[de] Δ,, A⟨ρ⟩] by (constructor; tea; now eapply ihA).
+      assert [|-[de] Δ,, A'⟨ρ⟩] by (constructor; tea; now eapply ihA').
+      assert [|-[de] Δ,, A''⟨ρ⟩] by (constructor; tea; now eapply ihA'').
+      eapply (TermPairWCong0 (B0 := B0⟨ρ⟩) (B0' := B0'⟨ρ⟩) (B0'' := B0''⟨ρ⟩)).
+      + now eapply ihA.
+      + now eapply (ihB _ (wk_up _ ρ)).
+      + now eapply ihA'.
+      + now eapply (ihB' _ (wk_up _ ρ)).
+      + now eapply ihA''.
+      + now eapply (ihB'' _ (wk_up _ ρ)).
+      + rewrite 2!wk_sigW; now eapply ihc'.
+      + rewrite 2!wk_sigW; now eapply ihc''.
+      + rewrite <- subst_ren_wk_up; now apply ihbb.
+      + now eapply iha1.
+      + rewrite <- subst_ren_wk_up; now apply ihb1.
+      + now eapply iha2.
+      + rewrite <- subst_ren_wk_up; now apply ihb2.
+      + exact Hgr.
+      + apply wk_shift0.
+      + apply wk_shift0.
+      + apply wk_shift0.
+      + now eapply ihB0.
+      + now eapply ihB0'.
+      + now eapply ihB0''.
+    - intros * _ ihA _ ihB _ ihC _ iht _ ihu _ ihSW HS HS' Δ ρ HΔ.
       erewrite (subst_ren_wk_up (A := tSigW gr A B)).
       assert [|- Δ ,, A⟨ρ⟩] by (constructor; eauto).
       assert [Δ ,, A⟨ρ⟩ |- B⟨wk_up A ρ⟩] by now eapply (ihB _ (wk_up _ ρ)).
-      assert [|- Δ ,, tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩] by (constructor; tea; now constructor).
+      assert [|- Δ ,, tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩] by (constructor; tea; rewrite wk_sigW; now eapply ihSW).
       eapply (TermProdRecCong (A := A⟨ρ⟩) (B := B⟨wk_up A ρ⟩)).
       + now eapply ihA.
       + tea.
@@ -371,11 +631,14 @@ Section TypingWk.
       + rewrite wk_sigW; now eapply iht.
       + rewrite <- wk_prodRecMotive; eapply (ihu _ (wk_up _ (wk_up _ ρ))).
         now constructor.
-    - intros * _ ihA _ ihB _ ihC _ ihA' _ ihB' _ ihAB _ iha _ ihb _ iha' _ ihb' _ ihu Δ ρ HΔ.
+      + rewrite wk_sigW; now eapply ihSW.
+      + shp.
+      + shp.
+    - intros * _ ihA _ ihB _ ihC _ ihA' _ ihB' _ ihAB _ iha _ ihb _ iha' _ ihb' _ ihu _ ihSW HS Δ ρ HΔ.
       erewrite (subst_ren_wk_up2 (A := B) (B := A)), (subst_ren_wk_up (A := tSigW gr A B)).
       assert [|- Δ ,, A⟨ρ⟩] by (constructor; eauto).
       assert [Δ ,, A⟨ρ⟩ |- B⟨wk_up A ρ⟩] by now eapply (ihB _ (wk_up _ ρ)).
-      assert [|- Δ ,, tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩] by (constructor; tea; now constructor).
+      assert [|- Δ ,, tSigW gr A⟨ρ⟩ B⟨wk_up A ρ⟩] by (constructor; tea; rewrite wk_sigW; now eapply ihSW).
       change (tProdRec r gr C (tPairW gr A' B' a b) u)⟨ρ⟩ with
         (tProdRec r gr C⟨wk_up (tSigW gr A B) ρ⟩ (tPairW gr A' B' a b)⟨ρ⟩ u⟨wk_up B (wk_up A ρ)⟩).
       rewrite <- wk_pairW.
@@ -392,10 +655,12 @@ Section TypingWk.
       + rewrite <- subst_ren_wk_up; now eapply ihb'.
       + rewrite <- wk_prodRecMotive; eapply (ihu _ (wk_up _ (wk_up _ ρ))).
         now constructor.
+      + rewrite wk_sigW; now eapply ihSW.
+      + shp.
     - intros * _ ihA **; cbn; constructor; eauto.
     - intros * _ ihA _ ihA' _ ihA'' **; cbn; constructor; eauto.
     - intros * _ ihA _ ihA' _ ihA'' _ ihhd _ ihtl **; cbn; constructor; eauto.
-    - intros * _ ihA _ ihAA' _ ihP _ ihhn _ ihhc _ ihl Δ ρ HΔ.
+    - intros * _ ihA _ ihAA' _ ihP _ ihhn _ ihhc _ ihl HS HS' Δ ρ HΔ.
       erewrite (subst_ren_wk_up (A := tList A)); cbn; eapply TermListElimCong.
       * now eapply ihA.
       * now eapply ihAA'.
@@ -409,7 +674,9 @@ Section TypingWk.
         2: reflexivity.
         now rewrite wk_elimConsHypTy.
       * now eapply ihl.
-    - intros * _ ihA _ ihP _ ihhn _ ihhc _ ihA' _ ihAA' Δ ρ HΔ.
+      * shp.
+      * shp.
+    - intros * _ ihA _ ihP _ ihhn _ ihhc _ ihA' _ ihAA' HS Δ ρ HΔ.
       erewrite (subst_ren_wk_up (A := tList A)); cbn; eapply TermListElimNil.
       * now eapply ihA.
       * eapply ihP; constructor; tea; constructor; now eapply ihA.
@@ -421,7 +688,8 @@ Section TypingWk.
         now rewrite wk_elimConsHypTy.
       * now eapply ihA'.
       * now eapply ihAA'.
-    - intros * _ ihA _ ihP _ ihhn _ ihhc _ ihA' _ ihAA' _ ihhd _ ihtl Δ ρ HΔ.
+      * shp.
+    - intros * _ ihA _ ihP _ ihhn _ ihhc _ ihA' _ ihAA' _ ihhd _ ihtl HS Δ ρ HΔ.
       erewrite (subst_ren_wk_up (A := tList A)); cbn; eapply TermListElimCons.
       * now eapply ihA.
       * eapply ihP; constructor; tea; constructor; now eapply ihA.
@@ -435,6 +703,7 @@ Section TypingWk.
       * now eapply ihAA'.
       * now eapply ihhd.
       * now eapply ihtl.
+      * shp.
     - intros * _ ihP Δ ρ HΔ; cbn; eapply TermPrfCong; now eapply ihP.
     - intros * _ ihA _ ihAA' _ ihB Δ ρ HΔ; cbn; eapply TermPallCong.
       + now eapply ihA.
@@ -663,6 +932,54 @@ Proof.
   + now eapply TypeTrans.
 Qed.
 
+(** ** Stage O: shifting by one, and the [Σʷ] type of a [prodrec] motive *)
+
+Section StageOHelpers.
+  Import DeclarativeTypingData.
+
+  Lemma decl_ctx_ext {Γ A} : [Γ |- A] -> [|- Γ,, A].
+  Proof.
+    intros HA; constructor; [now eapply boundary_ty_ctx | exact HA].
+  Qed.
+
+  Lemma decl_shift_ty {Γ A B} : [Γ |- A] -> [Γ |- B] -> [Γ,, A |- B⟨↑⟩].
+  Proof.
+    intros HA HB; rewrite <- (wk1_ren_on Γ A B).
+    eapply typing_wk; first [eassumption | now apply decl_ctx_ext].
+  Qed.
+
+  Lemma decl_shift_tm {Γ A t B} : [Γ |- A] -> [Γ |- t : B] -> [Γ,, A |- t⟨↑⟩ : B⟨↑⟩].
+  Proof.
+    intros HA Ht; rewrite <- (wk1_ren_on Γ A t), <- (wk1_ren_on Γ A B).
+    eapply typing_wk; first [eassumption | now apply decl_ctx_ext].
+  Qed.
+
+  Lemma decl_shift_convty {Γ A B B'} : [Γ |- A] -> [Γ |- B ≅ B'] -> [Γ,, A |- B⟨↑⟩ ≅ B'⟨↑⟩].
+  Proof.
+    intros HA HB; rewrite <- (wk1_ren_on Γ A B), <- (wk1_ren_on Γ A B').
+    eapply typing_wk; first [eassumption | now apply decl_ctx_ext].
+  Qed.
+
+  Lemma decl_shift_convtm {Γ A t t' B} :
+    [Γ |- A] -> [Γ |- t ≅ t' : B] -> [Γ,, A |- t⟨↑⟩ ≅ t'⟨↑⟩ : B⟨↑⟩].
+  Proof.
+    intros HA Ht; rewrite <- (wk1_ren_on Γ A t), <- (wk1_ren_on Γ A t'), <- (wk1_ren_on Γ A B).
+    eapply typing_wk; first [eassumption | now apply decl_ctx_ext].
+  Qed.
+
+  Lemma sigW_wf_motive {Γ gr A B C} : [Γ,, tSigW gr A B |- C] -> [Γ |- tSigW gr A B].
+  Proof.
+    intros H; eapply boundary_ctx_tip, boundary_ty_ctx; exact H.
+  Qed.
+
+  Lemma sigW_wf_motive_conv {Γ gr A B C C'} :
+    [Γ,, tSigW gr A B |- C ≅ C'] -> [Γ |- tSigW gr A B].
+  Proof.
+    intros H; eapply boundary_ctx_tip, boundary_ty_conv_ctx; exact H.
+  Qed.
+
+End StageOHelpers.
+
 (** ** Bundling the properties together in an instance *)
 
 Module WeakDeclarativeTypingProperties.
@@ -679,18 +996,37 @@ Module WeakDeclarativeTypingProperties.
   #[export, refine] Instance WfTypeDeclProperties : WfTypeProperties (ta := de) := {}.
   Proof.
     all: try now econstructor.
-    - intros.
-      now eapply typing_wk.
+    1: intros; now eapply typing_wk.
+    (* Stage O: the grade-0 formers. *)
+    all: intros Γ gr A B HA HB Hgr;
+      first [eapply (wfTypeProd0 (B0 := B)) | eapply (wfTypeSig0 (B0 := B))
+        | eapply (wfTypeSigW0 (B0 := B))];
+      tea; [now apply decl_shift_ty | reflexivity].
   Qed.
 
   #[export, refine] Instance TypingDeclProperties : TypingProperties (ta := de) := {}.
   Proof.
     all: try (intros; now econstructor).
-    - intros.
-      now eapply typing_wk.
-    - intros.
-      econstructor ; tea.
-      now apply TypeSym, RedConvTyC.
+    1: intros; now eapply typing_wk.
+    (* ty_exp *)
+    all: try (intros; econstructor ; tea; now apply TypeSym, RedConvTyC).
+    (* Stage O: the grade-0 formers. *)
+    all: try (intros Γ gr A B HA HB Hgr;
+      first [eapply (wfTermProd0 (B0 := B)) | eapply (wfTermSig0 (B0 := B))
+        | eapply (wfTermSigW0 (B0 := B))];
+      tea; [eapply (decl_shift_tm (B := U)); [now apply wfTypeUniv|tea] | reflexivity]; fail).
+    (* ty_lam0 *)
+    all: try (intros Γ gr A B t HA Ht Hgr;
+      eapply (wfTermLam0 (B0 := B) (t0 := t)); tea;
+      [now apply decl_shift_tm | reflexivity | reflexivity]; fail).
+    (* ty_pair0, ty_pairW0 *)
+    all: try (intros Γ gr A B a b HA HB Ha Hb Hgr;
+      first [eapply (wfTermPair0 (B0 := B)) | eapply (wfTermPairW0 (B0 := B))]; tea;
+      [now apply decl_shift_ty | now rewrite shift_one_eq | reflexivity]; fail).
+    (* ty_prodRec: the [Σʷ] type is the last entry of the motive's context. *)
+    all: intros Γ r gr A B C t u HA HB HC Ht Hu Hs.
+    eapply (wfTermProdRec (A := A) (B := B)); tea.
+    now eapply sigW_wf_motive.
   Qed.
 
   #[export, refine] Instance ConvTypeDeclProperties : ConvTypeProperties (ta := de) := {}.
@@ -709,9 +1045,18 @@ Module WeakDeclarativeTypingProperties.
   - econstructor.
     now econstructor.
   - now econstructor.
+  - intros Γ gr A A' B B' HA HAA' HBB' Hgr.
+    eapply (TypePiCong0 (C0 := B) (D0 := B')); tea;
+      [now apply decl_shift_convty | reflexivity | reflexivity].
+  - now econstructor.
+  - intros Γ gr A A' B B' HA HAA' HBB' Hgr.
+    eapply (TypeSigCong0 (C0 := B) (D0 := B')); tea;
+      [now apply decl_shift_convty | reflexivity | reflexivity].
   - now econstructor.
   - now econstructor.
-  - now econstructor.
+  - intros Γ gr A A' B B' HA HAA' HBB' Hgr.
+    eapply (TypeSigWCong0 (C0 := B) (D0 := B')); tea;
+      [now apply decl_shift_convty | reflexivity | reflexivity].
   - now econstructor.
   - intros; eapply TypeRefl; now eapply wfTypeProp.
   Qed.
@@ -734,13 +1079,21 @@ Module WeakDeclarativeTypingProperties.
   - intros * ? H; apply H.
   - intros.
     now econstructor.
+  - intros Γ gr A A' B B' HA HAA' HBB' Hgr.
+    eapply (TermPiCong0 (C0 := B) (D0 := B')); tea; [|reflexivity|reflexivity].
+    eapply (decl_shift_convtm (B := U)); [now apply wfTypeUniv|tea].
   - intros.
     now econstructor.
+  - intros Γ gr A A' B B' HA HAA' HBB' Hgr.
+    eapply (TermSigCong0 (B0 := B) (B0' := B')); tea; [|reflexivity|reflexivity].
+    eapply (decl_shift_convtm (B := U)); [now apply wfTypeUniv|tea].
   - intros.
     eapply TermTrans; [|now eapply TermFunEta].
     eapply TermTrans; [now eapply TermSym, TermFunEta|].
     constructor; tea.
     all: now econstructor.
+  - intros Γ gr f g A B HA HB Hf _ Hg _ He Hgr.
+    now eapply (TermFunExt0 (B0 := B)).
   - now do 2 econstructor.
   - now do 2 econstructor.
   - now econstructor.
@@ -748,11 +1101,22 @@ Module WeakDeclarativeTypingProperties.
     eapply TermTrans; [|now constructor].
     eapply TermTrans; [eapply TermSym; now constructor|].
     constructor; tea; now apply TypeRefl.
+  - intros Γ gr p p' A B HA HB Hp _ Hp' _ Hs Hgr.
+    now eapply (TermSigExt0 (B0 := B)).
   - now do 2 econstructor.
   - now econstructor.
   - now econstructor.
   - now econstructor.
+  - intros Γ gr A A' B B' HA HAA' HBB' Hgr.
+    eapply (TermSigWCong0 (B0 := B) (B0' := B')); tea; [|reflexivity|reflexivity].
+    eapply (decl_shift_convtm (B := U)); [now apply wfTypeUniv|tea].
   - intros; eapply TermPairWCong; tea; eapply TypeRefl; now econstructor.
+  - intros Γ gr A A' B B' a a' b b' HA HB HA' HB' HAB Hbb Ha Hb Ha' Hb' Hgr.
+    eapply (TermPairWCong0 (A := A) (B := B⟨↑⟩) (B0 := B) (B0' := B) (B0'' := B')); tea.
+    all: try reflexivity.
+    all: try (now apply decl_shift_ty).
+    all: try (now rewrite shift_one_eq).
+    eapply TypeRefl; eapply (wfTypeSigW0 (B0 := B)); tea; [now apply decl_shift_ty|reflexivity].
   - now econstructor.
   - intros; eapply (TermNilCong (A' := A)); tea; now apply TypeRefl.
   - intros; eapply (TermConsCong (A' := A)); tea; now apply TypeRefl.
@@ -774,13 +1138,19 @@ Module WeakDeclarativeTypingProperties.
   - now intros ???? [].
   - intros ???; split; now econstructor.
   - intros ???????? [] ?; split; now econstructor.
-  - intros ?????????????? [] ; split; now econstructor.
+  - intros Γ gr f g t u A B [] Ht Hu Hgr; split.
+    1,2: now econstructor.
+    now eapply (TermAppIrr0 (B := B⟨↑⟩)).
+  - intros ?????????????? [] ??; split; now econstructor.
   - intros ?????? []; split; now econstructor.
-  - intros ?????? [] ; split; now econstructor.
+  - intros ?????? [] ?; split; now econstructor.
   - intros ?????? [] ; split; now econstructor.
   - intros * ??????? []; split; now econstructor.
-  - intros * ??? [] ?; split; now econstructor.
-  - intros * ????? []; split; now econstructor.
+  - intros Γ r gr A B C C' n n' u u' HA HB HC [] Hu Hs Hs'; split.
+    1,2: now econstructor.
+    eapply TermProdRecCong; tea.
+    now eapply sigW_wf_motive_conv.
+  - intros * ????? [] ??; split; now econstructor.
   - intros; split; [constructor|constructor|now eapply TermPAbsurdCong].
   Qed.
 
@@ -794,6 +1164,18 @@ Module WeakDeclarativeTypingProperties.
     + repeat (econstructor; tea).
     + eapply redalg_one_step; constructor.
     + now constructor.
+  - intros Γ gr A B t u HA Ht Hu Hgr; split.
+    + rewrite <- (shift_one_eq B u).
+      eapply wfTermApp; [|tea].
+      eapply (wfTermLam0 (B0 := B) (t0 := t)); tea;
+        [now apply decl_shift_tm | reflexivity | reflexivity].
+    + eapply redalg_one_step.
+      rewrite <- (shift_one_eq t u) at 2.
+      constructor.
+    + rewrite <- (shift_one_eq B u) at 1.
+      rewrite <- (shift_one_eq t u) at 2.
+      eapply (TermBRed0 (B0 := B) (t0 := t)); tea;
+        [now apply decl_shift_tm | reflexivity | reflexivity].
   - intros; split.
     + repeat (econstructor; tea).
       now eapply boundary_tm_ctx.
@@ -804,7 +1186,7 @@ Module WeakDeclarativeTypingProperties.
     + eapply redalg_one_step; constructor.
     + now constructor.
   - intros; now eapply redtmdecl_app.
-  - intros * ??? [] ; split.
+  - intros * ??? [] ?; split.
     + repeat (constructor; tea).
     + now eapply redalg_natElim.
     + constructor; first [eassumption|now apply TermRefl|now apply TypeRefl].
@@ -813,10 +1195,10 @@ Module WeakDeclarativeTypingProperties.
     + now eapply redalg_natEmpty.
     + constructor; first [eassumption|now apply TermRefl|now apply TypeRefl].
   - intros; split; refold.
-    + econstructor; now constructor.
+    + econstructor; [now constructor|tea].
     + eapply redalg_one_step; constructor.
     + now constructor.
-  - intros * [? r ?] ; split; refold.
+  - intros * [? r ?] ?; split; refold.
     + now econstructor.
     + now apply redalg_fst.
     + now econstructor.
@@ -824,6 +1206,15 @@ Module WeakDeclarativeTypingProperties.
     + econstructor; now constructor.
     + eapply redalg_one_step; constructor.
     + now constructor.
+  - intros Γ gr A B a b HA HB Ha Hb Hgr; split; refold.
+    all: assert (e : B = B⟨↑⟩[(tFst gr (tPair gr A B⟨↑⟩ a b))..]) by now rewrite shift_one_eq.
+    + rewrite e at 1.
+      eapply wfTermSnd, (wfTermPair0 (B0 := B)); tea;
+        [now apply decl_shift_ty | now rewrite shift_one_eq | reflexivity].
+    + eapply redalg_one_step; constructor.
+    + rewrite e at 1.
+      eapply (TermSndBeta0 (B0 := B)); tea;
+        [now apply decl_shift_ty | now rewrite shift_one_eq | reflexivity].
   - intros * [? r ?] ; split; refold.
     + now econstructor.
     + now apply redalg_snd.
@@ -845,14 +1236,33 @@ Module WeakDeclarativeTypingProperties.
     + econstructor; tea; now (eapply TypeRefl + eapply TermRefl).
   - intros; split; refold.
     + eapply (wfTermProdRec (A := A) (B := B)); tea.
+      2: now eapply sigW_wf_motive.
       econstructor; [now econstructor|].
       now eapply TypeSym.
     + eapply redalg_one_step; constructor.
-    + now eapply (TermProdRecBeta (A := A) (B := B)).
-  - intros * ??? [] ?; split; refold.
-    + now econstructor.
+    + eapply (TermProdRecBeta (A := A) (B := B)); tea.
+      now eapply sigW_wf_motive.
+  - intros Γ r gr A B C A' B' a b u HA HB HC HA' HB' Hconv Ha Hb Ha' Hb' Hu Hs Hgr;
+      split; refold.
+    + eapply (wfTermProdRec (A := A) (B := B⟨↑⟩)); tea.
+      1: now apply decl_shift_ty.
+      2: now eapply sigW_wf_motive.
+      eapply wfTermConv; [eapply (wfTermPairW0 (B0 := B')); tea|].
+      1: now apply decl_shift_ty.
+      1: now rewrite shift_one_eq.
+      1: reflexivity.
+      now eapply TypeSym.
+    + eapply redalg_one_step; constructor.
+    + eapply (TermProdRecBeta (A := A) (B := B⟨↑⟩)); tea.
+      all: try (now apply decl_shift_ty).
+      all: try (now rewrite shift_one_eq).
+      now eapply sigW_wf_motive.
+  - intros Γ r gr A B C t t' u HA HB HC [] Hu Hs; split; refold.
+    + eapply (wfTermProdRec (A := A) (B := B)); tea.
+      now eapply sigW_wf_motive.
     + now eapply redalg_prodRec.
-    + econstructor; tea; first [now eapply TypeRefl|now eapply TermRefl].
+    + eapply (TermProdRecCong (A := A) (B := B)); tea.
+      all: first [now eapply TypeRefl|now eapply TermRefl|now eapply sigW_wf_motive].
   - intros; split; refold.
     + eapply wfTermListElim; tea.
       eapply wfTermConv; [now econstructor|].
@@ -867,7 +1277,7 @@ Module WeakDeclarativeTypingProperties.
       * now eapply TypeSym, TypeListCong.
     + eapply redalg_one_step; constructor.
     + now eapply TermListElimCons.
-  - intros * ???? []; split; refold.
+  - intros * ???? [] ?; split; refold.
     + now econstructor.
     + now eapply redalg_listElim.
     + econstructor; tea; first [now eapply TypeRefl|now eapply TermRefl].

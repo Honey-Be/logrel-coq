@@ -239,6 +239,11 @@ Section Definitions.
         [Γ,, tSigW gr A B |- C] ->
         [Γ |- t : tSigW gr A B] ->
         [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
+        (** Stage O: the [Σʷ] type is well formed. At grade 0 it cannot be rebuilt from [A] and
+            [B] (its codomain must be shaped), and stability by weakening needs it, as for the
+            parameters of [TermIdElim]. It follows from the motive's context once inversion is
+            available. *)
+        [Γ |- tSigW gr A B] ->
         (** Stage O: at grade 0 the branch does not use the first component. *)
         ShapedU (is0 gr) u ->
         [Γ |- tProdRec r gr C t u : C[t..]]
@@ -416,8 +421,10 @@ Section Definitions.
           [ Γ |- f : tProd gr A B ] ->
           is0 gr = false ->
           [ Γ |- tLambda gr A (eta_expand gr f) ≅ f : tProd gr A B ]
-      (** Stage O: η at grade 0 ([λ0 x. f·0 x] is not typable) is extensionality. *)
+      (** Stage O: η at grade 0 ([λ0 x. f·0 x] is not typable) is extensionality. The
+          domain is well formed, as in [TermLambdaCong]: stability by weakening needs it. *)
       | TermFunExt0 {Γ} {gr f g A B B0} :
+          [ Γ |- A ] ->
           [ Γ |- f : tProd gr A B ] ->
           [ Γ |- g : tProd gr A B ] ->
           [ Γ ,, A |- eta_expand gr f ≅ eta_expand gr g : B0⟨↑⟩ ] ->
@@ -620,6 +627,7 @@ Section Definitions.
           [Γ,, tSigW gr A B |- C ≅ C'] ->
           [Γ |- t ≅ t' : tSigW gr A B] ->
           [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] ->
+          [Γ |- tSigW gr A B] ->
           ShapedU (is0 gr) u ->
           ShapedU (is0 gr) u' ->
           [Γ |- tProdRec r gr C t u ≅ tProdRec r gr C' t' u' : C[t..]]
@@ -635,6 +643,7 @@ Section Definitions.
           [Γ |- a : A'] ->
           [Γ |- b : B'[a..]] ->
           [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
+          [Γ |- tSigW gr A B] ->
           ShapedU (is0 gr) u ->
           [Γ |- tProdRec r gr C (tPairW gr A' B' a b) u ≅ u[b .: a..] : C[(tPairW gr A' B' a b)..]]
       | TermListCong {Γ} {A A'} :
