@@ -1318,13 +1318,18 @@ with nfr_ne (k : nat) (Γ : context) (m : term) {struct k} : option (term × nf)
               | tSort _ => olet vt := nfr_tm k Γ A t in Some (B, nCast a vB vt)
               | _ => None
               end
-            else if head_eqb A B then
-              match A, B with
-              | tSigW _ _ _, tSigW _ _ _ | tList _, tList _ | tId _ _ _, tId _ _ _ =>
-                  olet (_, vt) := nfr_ner k Γ t in Some (B, nCast a b vt)
-              | _, _ => None
-              end
-            else olet vt := nfr_tm k Γ A t in Some (B, nCast a b vt)
+            else if isHeadb B then
+              if head_eqb A B then
+                match A, B with
+                | tSigW g _ _, tSigW g' _ _ =>
+                    if grade_eq_dec g g' then olet (_, vt) := nfr_ner k Γ t in Some (B, nCast a b vt)
+                    else None
+                | tList _, tList _ | tId _ _ _, tId _ _ _ =>
+                    olet (_, vt) := nfr_ner k Γ t in Some (B, nCast a b vt)
+                | _, _ => None
+                end
+              else olet vt := nfr_tm k Γ A t in Some (B, nCast a b vt)
+            else None
           else None
         else None
     | _ => None
@@ -1402,3 +1407,228 @@ with nfr_tmr (k : nat) (Γ : context) (A t : term) {struct k} : option nf :=
 
 Definition nf_fuel := nfr_tm.
 Definition nf_ty_fuel := nfr_ty.
+
+(** *** Soundness of the normaliser (with trivial Cast-Refl evidence) *)
+
+Ltac nfr_dest h :=
+  repeat (cbv beta iota zeta in h; match type of h with
+  | (match ?c with _ => _ end) = Some _ =>
+      tryif is_var c then destruct c else (let E := fresh "E" in destruct c eqn:E);
+      try discriminate h
+  | (if ?c then _ else _) = Some _ =>
+      let E := fresh "E" in destruct c eqn:E; try discriminate h
+  | Some _ = Some _ => injection h; clear h; intros; subst
+  end).
+
+Lemma nf_ner_whne {RC Γ T m v} : NfNeRed RC Γ T m v -> whne m.
+Proof. intros h; exact (fst (nf_ner_wh h)). Qed.
+
+Ltac nfr_close Hty Htyr Hne Hner Htm Htmr :=
+  repeat match goal with
+  | E : whr _ _ = Some _ |- _ => apply whr_sound in E as [? ?]
+  | E : ctx_nth _ _ = Some _ |- _ => apply ctx_nth_sound in E
+  | E : whneb _ = true |- _ => apply whneb_sound in E
+  | E : isHeadb _ = true |- _ => apply isHeadb_sound in E
+  | E : nfr_ty _ _ _ = Some _ |- _ => apply Hty in E
+  | E : nfr_tyr _ _ _ = Some _ |- _ => apply Htyr in E
+  | E : nfr_ne _ _ _ = Some _ |- _ => apply Hne in E
+  | E : nfr_ner _ _ _ = Some _ |- _ => apply Hner in E
+  | E : nfr_tm _ _ _ _ = Some _ |- _ => apply Htm in E
+  | E : nfr_tmr _ _ _ ?t = Some _, w : whnf ?t |- _ => apply (Htmr _ _ _ _ w) in E
+  | s : sort |- _ => destruct s
+  end; subst.
+
+Ltac nf_det_subst :=
+  repeat match goal with
+  | h1 : NfTy rcU ?Γ ?A ?a, h2 : NfNeRed rcU ?Γ _ ?A ?b |- _ =>
+      tryif constr_eq a b then fail else (pose proof (nf_ty_det h1 (ne_to_ty h2)); subst)
+  end.
+
+Ltac pos_tac := first [constructor; assumption | constructor].
+
+Lemma nfr_sound k :
+  (forall Γ A v, nfr_ty k Γ A = Some v -> NfTy rcU Γ A v) ×
+  (forall Γ A v, nfr_tyr k Γ A = Some v -> NfTyRed rcU Γ A v) ×
+  (forall Γ m T v, nfr_ne k Γ m = Some (T, v) -> NfNe rcU Γ T m v) ×
+  (forall Γ m T v, nfr_ner k Γ m = Some (T, v) -> NfNeRed rcU Γ T m v) ×
+  (forall Γ A t v, nfr_tm k Γ A t = Some v -> NfTm rcU Γ A t v) ×
+  (forall Γ A t v, whnf t -> nfr_tmr k Γ A t = Some v -> NfTmRed rcU Γ A t v).
+Proof.
+  induction k as [|k (Hty&Htyr&Hne&Hner&Htm&Htmr)].
+  1: repeat split; intros; discriminate.
+  repeat split.
+  - intros Γ A v h; cbn [nfr_ty] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    econstructor; eassumption.
+  - intros Γ A v h; cbn [nfr_tyr] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    all: first [solve [econstructor; eassumption]
+      | eapply nfTyNeu; [eapply nf_ne_whne; eassumption|eassumption]].
+  - intros Γ m T v h; cbn [nfr_ne] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    all: try solve [econstructor; eassumption].
+    all: nf_det_subst.
+    all: first
+      [ solve [eapply nfNeEq; [eapply nf_ner_whne; eassumption|eassumption..]]
+      | solve [eapply nfNeEqTyL; [eapply nf_ner_whne; eassumption|eassumption..]]
+      | solve [eapply nfNeEqTyR; [eassumption|eassumption|eapply nf_ner_whne; eassumption|eassumption]]
+      | solve [eapply nfNeCastRefl; [eassumption|eassumption|eassumption|exact tt|eassumption]]
+      | solve [eapply nfNeCastL; eassumption]
+      | solve [eapply nfNeCastR; [eassumption|eassumption|eapply nf_ner_whne; eassumption|eassumption..]]
+      ].
+  - intros Γ m T v h; cbn [nfr_ner] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    econstructor; eassumption.
+  - intros Γ A t v h; cbn [nfr_tm] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    econstructor; eassumption.
+  - intros Γ A t v w h; cbn [nfr_tmr] in h; nfr_dest h; nfr_close Hty Htyr Hne Hner Htm Htmr.
+    all: first
+      [ solve [eapply nfTmPrf; [exact w|intros; eassumption]]
+      | solve [eapply (nfTmPrf (T := U) (v := nU)); [exact w|];
+          intros hn; apply whneb_complete in hn; congruence]
+      | solve [econstructor; eassumption]
+      | solve [eapply nfTmNeu; [eassumption|pos_tac]] ].
+Qed.
+
+Theorem nf_fuel_sound {k Γ A t v} : nf_fuel k Γ A t = Some v -> NfTm rcU Γ A t v.
+Proof. apply nfr_sound. Qed.
+
+Theorem nf_ty_fuel_sound {k Γ A v} : nf_ty_fuel k Γ A = Some v -> NfTy rcU Γ A v.
+Proof. apply nfr_sound. Qed.
+
+
+(** *** Completeness of the normaliser *)
+
+Definition Fueled (P : nat -> Type) : Type := ∑ k, forall k', k <= k' -> P k'.
+
+Lemma fuel_and {P Q} : Fueled P -> Fueled Q -> Fueled (fun k => P k × Q k).
+Proof.
+  intros [kp hp] [kq hq]; exists (max kp kq); intros k' hk; split; [apply hp|apply hq]; lia.
+Qed.
+
+Lemma fuel_S {P R : nat -> Type} : Fueled P -> (forall k, P k -> R (S k)) -> Fueled R.
+Proof. intros [kp hp] h; exists (S kp); intros [|k'] hk; [lia|]; apply h, hp; lia. Qed.
+
+Lemma fuel_one {R : nat -> Type} : (forall k, R (S k)) -> Fueled R.
+Proof. intros h; exists 1; intros [|k'] hk; [lia|]; apply h. Qed.
+
+Lemma nfr_ner_ne k Γ m T v : nfr_ner (S k) Γ m = Some (T, v) -> ∑ T0, nfr_ne k Γ m = Some (T0, v).
+Proof.
+  cbn [nfr_ner]; destruct (nfr_ne k Γ m) as [[T0 v0]|]; [|discriminate].
+  destruct (whr k T0); [|discriminate]; intros [= <- <-]; eauto.
+Qed.
+
+Lemma nfr_ty_ne k Γ A T v : whne A -> nfr_ne k Γ A = Some (T, v) -> nfr_ty (S (S k)) Γ A = Some v.
+Proof.
+  intros wA h; cbn [nfr_ty whr]; rewrite (whnfb_complete (whnf_whne wA)).
+  destruct wA; cbn [nfr_tyr]; rewrite h; reflexivity.
+Qed.
+
+Lemma fuel_ty_of_ner {Γ A T v} : whne A -> Fueled (fun k => nfr_ner k Γ A = Some (T, v)) ->
+  Fueled (fun k => nfr_ty k Γ A = Some v).
+Proof.
+  intros wA [K hK]; exists (S (S K)); intros k' hk'; destruct k' as [|[|k]]; [lia|lia|].
+  destruct (nfr_ner_ne k Γ A T v (hK (S k) ltac:(lia))) as [T0 h0].
+  eapply nfr_ty_ne; eassumption.
+Qed.
+
+Ltac fuel_rw :=
+  repeat (first
+    [ match goal with h : ?x = Some _ |- context [?x] => rewrite h end
+    | match goal with h : ?x = true |- context [?x] => rewrite h end
+    | match goal with h : ?x = false |- context [?x] => rewrite h end
+    | match goal with |- context [grade_eq_dec ?g ?g] =>
+        destruct (grade_eq_dec g g); [|congruence] end
+    | match goal with |- context [nf_eq_dec ?a ?a] => destruct (nf_eq_dec a a); [|congruence] end
+    | match goal with h : ?a <> ?b |- context [nf_eq_dec ?a ?b] =>
+        destruct (nf_eq_dec a b); [contradiction|] end
+    | rewrite Nat.eqb_refl
+    | progress cbv beta iota zeta
+    | progress cbn [isHeadb whneb head_eqb] ]).
+
+Ltac fuel_red :=
+  repeat match goal with
+  | r : [?A ⤳* ?A'], h : NfTyRed _ _ ?A' _ |- _ =>
+      assert (Fueled (fun k => whr k A = Some A')) by exact (whr_complete r (isType_whnf _ (nf_tyr_wh h)));
+      clear r
+  | r : [?A ⤳* ?A'], h : NfTmRed _ _ ?A' _ _ |- _ =>
+      assert (Fueled (fun k => whr k A = Some A'))
+        by exact (whr_complete r (isType_whnf _ (fst (nf_tmr_wh h))));
+      clear r
+  | r : [?t ⤳* ?t'], h : NfTmRed _ _ _ ?t' _ |- _ =>
+      assert (Fueled (fun k => whr k t = Some t')) by exact (whr_complete r (snd (nf_tmr_wh h)));
+      clear r
+  | r : [?t ⤳* ?t'], w : whnf ?t' |- _ =>
+      assert (Fueled (fun k => whr k t = Some t')) by exact (whr_complete r w); clear r
+  end.
+
+Ltac fuel_pre :=
+  repeat match goal with
+  | h : NfNeRed _ _ _ ?x _ |- _ =>
+      tryif (match goal with _ : whne x |- _ => idtac end) then fail
+      else pose proof (nf_ner_whne h)
+  end;
+  repeat match goal with
+  | w : whne ?x |- _ =>
+      tryif (match goal with _ : whneb x = true |- _ => idtac end) then fail
+      else (pose proof (whneb_complete w); pose proof (whne_isHeadb w))
+  | w : isHeadType ?x |- _ =>
+      tryif (match goal with _ : isHeadb x = true |- _ => idtac end) then fail
+      else (pose proof (isHeadb_complete w); pose proof (head_whneb w))
+  end;
+  repeat match goal with
+  | w : whne ?x, IH : Fueled (fun k => nfr_ner k ?Γ ?x = Some _) |- _ =>
+      tryif (match goal with _ : Fueled (fun k => nfr_ty k Γ x = Some _) |- _ => idtac end) then fail
+      else pose proof (fuel_ty_of_ner w IH)
+  end.
+
+Ltac fuel_solve :=
+  fuel_red;
+  repeat match goal with h1 : Fueled ?P, h2 : Fueled ?Q |- _ =>
+    let h := fresh "hf" in pose proof (fuel_and h1 h2) as h; clear h1 h2 end;
+  first
+    [ match goal with h : Fueled _ |- _ =>
+        eapply (fuel_S h); clear h; intros ?k ?hk; prod_hyp_splitter end
+    | eapply fuel_one; intros ?k ];
+  repeat match goal with h : prod _ _ |- _ => destruct h end;
+  cbn [nfr_ty nfr_tyr nfr_ne nfr_ner nfr_tm nfr_tmr]; fuel_rw; try reflexivity.
+
+Ltac fuel_ne_case :=
+  match goal with |- context [match ?x with _ => _ end] => is_var x;
+    match goal with w : whne x |- _ => destruct w; fuel_rw; try reflexivity end end.
+
+Lemma nfr_complete : NfIndConcl rcU
+  (fun Γ A v => Fueled (fun k => nfr_ty k Γ A = Some v))
+  (fun Γ A v => Fueled (fun k => nfr_tyr k Γ A = Some v))
+  (fun Γ T m v => Fueled (fun k => nfr_ne k Γ m = Some (T, v)))
+  (fun Γ T m v => Fueled (fun k => nfr_ner k Γ m = Some (T, v)))
+  (fun Γ A t v => Fueled (fun k => nfr_tm k Γ A t = Some v))
+  (fun Γ A t v => Fueled (fun k => nfr_tmr k Γ A t = Some v)).
+Proof.
+  apply NfInd.
+  all: intros.
+  all: fuel_pre.
+  all: try solve [fuel_solve].
+  all: try solve [fuel_solve; fuel_ne_case].
+  - (* variables *)
+    match goal with hin : in_ctx _ _ _ |- _ =>
+      eapply fuel_one; intros k; cbn [nfr_ne]; now rewrite (ctx_nth_complete hin) end.
+  - (* neutral at a positive type *)
+    match goal with h : NfNe _ _ _ ?m _, IH : Fueled (fun k => nfr_ne k _ ?m = Some _),
+      pos : isPosType _ |- _ =>
+      pose proof (nf_ne_whne h) as wm; eapply (fuel_S IH); intros k hk; clear IH;
+      destruct pos as [s| | | | | | |P' wP] end.
+    1-7: destruct wm; cbn [nfr_tmr]; fuel_rw; try destruct s; reflexivity.
+    pose proof (whneb_complete wP) as bP.
+    destruct wP; destruct wm; cbn [nfr_tmr]; fuel_rw; reflexivity.
+  - (* proofs *)
+    match goal with IH : whne ?t -> Fueled _ |- _ =>
+      destruct (whneb t) eqn:E;
+      [ pose proof (IH (whneb_sound _ E)) as hF; eapply (fuel_S hF); intros k hk;
+        cbn [nfr_tmr]; fuel_rw; reflexivity
+      | eapply fuel_one; intros k; cbn [nfr_tmr]; fuel_rw; reflexivity ] end.
+Qed.
+
+Theorem nf_fuel_complete {Γ A t v} : NfTm rcU Γ A t v ->
+  ∑ k, forall k', k <= k' -> nf_fuel k' Γ A t = Some v.
+Proof. intros h; destruct nfr_complete as (_&_&_&_&H&_); exact (H _ _ _ _ h). Qed.
+
+Theorem nf_ty_fuel_complete {Γ A v} : NfTy rcU Γ A v ->
+  ∑ k, forall k', k <= k' -> nf_ty_fuel k' Γ A = Some v.
+Proof. intros h; destruct nfr_complete as [H _]; exact (H _ _ _ h). Qed.
