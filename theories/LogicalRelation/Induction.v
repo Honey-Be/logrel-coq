@@ -353,6 +353,19 @@ Ltac caseLR lr :=
 
 (** ** Inversion principles *)
 
+(** Stage O: in the Π / Σ / Σʷ clauses of [invLRTyEqL] (the type of the hypothesis [i]),
+    select the branch of the grade split with the [grdNZ] / [grdZ] field of a pack. *)
+Ltac invLR_grd i :=
+  cbn in i; try unfold is0 in i;
+  repeat match type of i with
+  | context [Nat.eqb (ParamRedTy.grd ?h) 0] =>
+      let e := fresh "e" in
+      pose proof (ParamRedTy.grdNZ h) as e; unfold is0 in e; rewrite e in i; clear e
+  | context [Nat.eqb (ParamRedTy0.grd ?h) 0] =>
+      let e := fresh "e" in
+      pose proof (ParamRedTy0.grdZ h) as e; unfold is0 in e; rewrite e in i; clear e
+  end.
+
 Instance whredTyLR `{GenericTypingProperties} {Γ l} : WhRedTyRel Γ (LRAdequate Γ (LogRel l)).
 Proof.
   unshelve econstructor; intros ?? lr; caseLR lr;

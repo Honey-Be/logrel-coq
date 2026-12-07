@@ -163,6 +163,115 @@ Section Irrelevance.
 
   End IrrΣw.
 
+  (** Stage O: the grade-0 formers.  Their codomain is non-dependent, so there is no
+      argument to transport in the codomain's induction hypothesis. *)
+  Section IrrΠ0.
+  Context {l1 l2 Γ A B1 B2} (ΠA: [Γ ||-Π0< l1 > A ≅ B1]) (ΠA': [Γ ||-Π0< l2 > A ≅ B2])
+    (ihdom: forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) B2 (R2 : [Δ ||-< l2 > (ParamRedTy0.domL ΠA)⟨ρ⟩ ≅ B2]),
+      irr (ArrRed.shpRed ΠA ρ h) R2)
+    (ihcod: forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) B2
+      (R2 : [Δ ||-< l2 > (ParamRedTy0.codL ΠA)⟨ρ⟩ ≅ B2]), irr (ArrRed.posRed ΠA ρ h) R2)
+    (eqdom: ParamRedTy0.domL ΠA' = ParamRedTy0.domL ΠA)
+    (eqcod: ParamRedTy0.codL ΠA' = ParamRedTy0.codL ΠA)
+    (eqgrd: ParamRedTy0.grd ΠA' = ParamRedTy0.grd ΠA).
+
+  Lemma irrIsLRFun0 : forall t, isLRFun0 ΠA' t <≈> isLRFun0 ΠA t.
+  Proof.
+    destruct ΠA, ΠA'; cbn in *; subst.
+    intros ? ; split ; intros [???? app|]; cbn in *; constructor; tea; cbn in *.
+    1,2: unshelve (intros; eapply ihcod; apply app); tea; now eapply ihdom.
+  Qed.
+
+  Lemma irrPi0RedTm {t} : PiRedTm0 ΠA' t <≈> PiRedTm0 ΠA t.
+  Proof.
+    split; intros [? red]; econstructor.
+    2,4: now eapply irrIsLRFun0.
+    all: revert red; cbn; now rewrite eqdom, eqcod, eqgrd.
+  Defined.
+
+  Lemma irrΠ0 : irr (LRPi0' ΠA) (LRPi0' ΠA').
+  Proof.
+    intros ?? ; split ; intros [rL rR].
+    - exists (snd irrPi0RedTm rL) (snd irrPi0RedTm rR); cbn.
+      1: now rewrite eqdom, eqcod, eqgrd.
+      intros; destruct ΠA, ΠA'; cbn in *; subst.
+      (unshelve eapply ihcod, eqApp); tea; now eapply ihdom.
+    - exists (fst irrPi0RedTm rL) (fst irrPi0RedTm rR); cbn.
+      1: now rewrite <-eqdom, <-eqcod, <-eqgrd.
+      intros; destruct ΠA, ΠA'; cbn in *; subst.
+      (unshelve eapply ihcod, eqApp); tea; now eapply ihdom.
+  Qed.
+
+  End IrrΠ0.
+
+  Section IrrΣ0.
+  Context {l1 l2 Γ A B1 B2} (ΣA: [Γ ||-Σ0< l1 > A ≅ B1]) (ΣA': [Γ ||-Σ0< l2 > A ≅ B2])
+    (ihcod: forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) B2
+      (R2 : [Δ ||-< l2 > (ParamRedTy0.codL ΣA)⟨ρ⟩ ≅ B2]), irr (ArrRed.posRed ΣA ρ h) R2)
+    (eqdom: ParamRedTy0.domL ΣA' = ParamRedTy0.domL ΣA)
+    (eqcod: ParamRedTy0.codL ΣA' = ParamRedTy0.codL ΣA)
+    (eqgrd: ParamRedTy0.grd ΣA' = ParamRedTy0.grd ΣA).
+
+  Lemma irrIsLRPair0 : forall t, isLRPair0 ΣA' t <≈> isLRPair0 ΣA t.
+  Proof.
+    destruct ΣA, ΣA'; cbn in *; subst.
+    intros ? ; split ; intros [|]; cbn in *.
+    2,4: constructor; tea; cbn in *.
+    1,2: unshelve eapply PairLRPair0; tea; cbn in *.
+    all: now unshelve (intros; eapply ihcod; eauto).
+  Qed.
+
+  Lemma irrRedSig0Tm : forall t, SigRedTm0 ΣA' t <≈> SigRedTm0 ΣA t.
+  Proof.
+    intros; split; intros [? red ?%irrIsLRPair0]; econstructor; tea.
+    all: revert red; cbn; now rewrite eqdom, eqcod, eqgrd.
+  Defined.
+
+  Lemma irrΣ0 : irr (LRSig0' ΣA) (LRSig0' ΣA').
+  Proof.
+    intros ??; split; intros [rL rR].
+    - exists (snd (irrRedSig0Tm _) rL) (snd (irrRedSig0Tm _) rR); cbn.
+      1: now rewrite eqdom, eqcod, eqgrd.
+      intros; destruct ΣA, ΣA'; cbn in *; subst.
+      now unshelve (eapply ihcod; eapply eqSnd).
+    - exists (fst (irrRedSig0Tm _) rL) (fst (irrRedSig0Tm _) rR); cbn.
+      1: now rewrite <-eqdom, <-eqcod, <-eqgrd.
+      intros; destruct ΣA, ΣA'; cbn in *; subst.
+      now unshelve (eapply ihcod; eapply eqSnd).
+  Qed.
+
+  End IrrΣ0.
+
+  Section IrrΣw0.
+  Context {l1 l2 Γ A B1 B2} (ΣA: [Γ ||-Σw0< l1 > A ≅ B1]) (ΣA': [Γ ||-Σw0< l2 > A ≅ B2])
+    (ihdom: forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) B2 (R2 : [Δ ||-< l2 > (ParamRedTy0.domL ΣA)⟨ρ⟩ ≅ B2]),
+      irr (ArrRed.shpRed ΣA ρ h) R2)
+    (ihcod: forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) B2
+      (R2 : [Δ ||-< l2 > (ParamRedTy0.codL ΣA)⟨ρ⟩ ≅ B2]), irr (ArrRed.posRed ΣA ρ h) R2)
+    (eqdom: ParamRedTy0.domL ΣA' = ParamRedTy0.domL ΣA)
+    (eqcod: ParamRedTy0.codL ΣA' = ParamRedTy0.codL ΣA)
+    (eqgrd: ParamRedTy0.grd ΣA' = ParamRedTy0.grd ΣA).
+
+  Lemma irrSigWPropEq0 : forall t u,
+    SigWPropEq0 (ParamRedTy0.toPack ΣA') t u <≈> SigWPropEq0 (ParamRedTy0.toPack ΣA) t u.
+  Proof.
+    destruct ΣA, ΣA'; cbn in *; subst.
+    intros ??; split ; intros [|]; cbn in *.
+    2,4: constructor; tea.
+    1,2: unshelve econstructor; tea; cbn in *.
+    all: now unshelve (intros; first [eapply ihdom | eapply ihcod]; eauto).
+  Qed.
+
+  Lemma irrΣw0 : irr (LRSigW0' ΣA) (LRSigW0' ΣA').
+  Proof.
+    intros ??; split; intros [nfL nfR rL rR eq prop]; exists nfL nfR.
+    1-3,5-7: cbn in *; rewrite ?eqdom, ?eqcod, ?eqgrd in *; tea.
+    - now apply (snd (irrSigWPropEq0 _ _)).
+    - now apply (fst (irrSigWPropEq0 _ _)).
+  Qed.
+
+  End IrrΣw0.
+
   Section IrrId.
   Context {l1 l2 Γ A B1 B2} (IA: [Γ ||-Id< l1 > A ≅ B1]) (IA': [Γ ||-Id< l2 > A ≅ B2])
     (ih: forall B2 (R2 : [Γ ||-< l2 > IdRedTy.tyL IA ≅ B2]), irr (IdRedTy.tyRed IA) R2)
@@ -232,16 +341,15 @@ Section Irrelevance.
     - intros neA ?? [neB [? eq]] _; subst; intros ??; split; cbn.
       + intros []; econstructor; now rewrite eq.
       + intros [??]; econstructor; now rewrite eq in *.
-    - intros ΠA ihdom ihcod ?? [ΠA' [? eqdom eqcod eqgrd]] ?; subst; cbn in *.
+    - intros ΠA ihdom ihcod ?? i ?; invLR_grd i; destruct i as [ΠA' [? eqdom eqcod eqgrd]]; subst; cbn in *.
       now eapply irrΠ.
     - intros NA ?? [NA' ?] ?; subst; intros ??; split; now cbn.
     - intros EA ?? [EA' ?] ?; subst; intros ??; split; now cbn.
-    - intros ΣA ihdom ihcod ?? [ΣA' [? eqdom eqcod eqgrd]] ?; subst; cbn in *.
-
+    - intros ΣA ihdom ihcod ?? i ?; invLR_grd i; destruct i as [ΣA' [? eqdom eqcod eqgrd]]; subst; cbn in *.
       now eapply irrΣ.
     - intros IA ih ?? [IA' [? eqty eqlhs eqrhs]] ?; subst.
       now eapply irrId.
-    - intros ΣA ihdom ihcod ?? [ΣA' [? eqdom eqcod eqgrd]] ?; subst; cbn in *.
+    - intros ΣA ihdom ihcod ?? i ?; invLR_grd i; destruct i as [ΣA' [? eqdom eqcod eqgrd]]; subst; cbn in *.
       now eapply irrΣw.
     - intros LA ih ?? [LA' [? eqpar]] ?; subst.
       now eapply irrList.
@@ -249,6 +357,13 @@ Section Irrelevance.
     - intros PA ?? [PA' [? eqP]] ?; subst; cbn in *; intros ??; split;
         intros [nfL nfR rL rR wL wR nL nR]; exists nfL nfR; unfold PrfRedTy.outTy in *; cbn in *;
         rewrite ?eqP in *; tea.
+    (* Stage O: the grade-0 formers; the inversion gives the shifted codomain *)
+    - intros ΠA ihdom ihcod ?? i ?; invLR_grd i; destruct i as [ΠA' [? eqdom eqcod%shift_inj eqgrd]]; subst; cbn in *.
+      now eapply irrΠ0.
+    - intros ΣA ihdom ihcod ?? i ?; invLR_grd i; destruct i as [ΣA' [? eqdom eqcod%shift_inj eqgrd]]; subst; cbn in *.
+      now eapply irrΣ0.
+    - intros ΣA ihdom ihcod ?? i ?; invLR_grd i; destruct i as [ΣA' [? eqdom eqcod%shift_inj eqgrd]]; subst; cbn in *.
+      now eapply irrΣw0.
   Qed.
 
 
@@ -314,6 +429,19 @@ Proof.
       apply (irrLR_rec (fun l lt _ => ih l lt) parRed); now etransitivity.
   - intros; now eapply LRPropSort_.
   - intros; now eapply LRPrf_.
+  (* Stage O: the grade-0 formers *)
+  - intros [] IHdom IHcod ?; cbn in *.
+    eapply LRPi0'; econstructor.
+    1-4,6: tea.
+    unshelve econstructor; intros; eauto.
+  - intros [] IHdom IHcod ?; cbn in *.
+    eapply LRSig0'; econstructor.
+    1-4,6: tea.
+    unshelve econstructor; intros; eauto.
+  - intros [] IHdom IHcod ?; cbn in *.
+    eapply LRSigW0'; econstructor.
+    1-4,6: tea.
+    unshelve econstructor; intros; eauto.
 Qed.
 
 End Irrelevance.
