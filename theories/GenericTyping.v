@@ -241,11 +241,25 @@ Section GenericTyping.
     wft_prod {Γ} {gr A B} :
       [ Γ |- A ] ->
       [Γ ,, A |- B ] ->
+      is0 gr = false ->
       [ Γ |- tProd gr A B ] ;
+    (** Stage O: the grade-0 formers, with their codomain formed in [Γ]. *)
+    wft_prod0 {Γ} {gr A B} :
+      [ Γ |- A ] ->
+      [ Γ |- B ] ->
+      is0 gr = true ->
+      [ Γ |- tProd gr A B⟨↑⟩ ] ;
     wft_sig {Γ} {gr A B} :
       [ Γ |- A ] ->
       [Γ ,, A |- B ] ->
+      is0 gr = false ->
       [ Γ |- tSig gr A B ] ;
+    (** Stage O: the grade-0 formers, with their codomain formed in [Γ]. *)
+    wft_sig0 {Γ} {gr A B} :
+      [ Γ |- A ] ->
+      [ Γ |- B ] ->
+      is0 gr = true ->
+      [ Γ |- tSig gr A B⟨↑⟩ ] ;
     wft_Id {Γ} {A x y} :
       [Γ |- A] ->
       [Γ |- x : A] ->
@@ -254,7 +268,14 @@ Section GenericTyping.
     wft_sigW {Γ} {gr A B} :
       [ Γ |- A ] ->
       [Γ ,, A |- B ] ->
+      is0 gr = false ->
       [ Γ |- tSigW gr A B ] ;
+    (** Stage O: the grade-0 formers, with their codomain formed in [Γ]. *)
+    wft_sigW0 {Γ} {gr A B} :
+      [ Γ |- A ] ->
+      [ Γ |- B ] ->
+      is0 gr = true ->
+      [ Γ |- tSigW gr A B⟨↑⟩ ] ;
     wft_list {Γ} {A} :
       [ Γ |- A ] ->
       [ Γ |- tList A ] ;
@@ -277,11 +298,23 @@ Section GenericTyping.
     ty_prod {Γ} {gr A B} :
         [ Γ |- A : U] ->
         [Γ ,, A |- B : U ] ->
+        is0 gr = false ->
         [ Γ |- tProd gr A B : U ] ;
+    ty_prod0 {Γ} {gr A B} :
+        [ Γ |- A : U] ->
+        [ Γ |- B : U ] ->
+        is0 gr = true ->
+        [ Γ |- tProd gr A B⟨↑⟩ : U ] ;
     ty_lam {Γ}  {gr A B t} :
         [ Γ |- A ] ->
         [ Γ ,, A |- t : B ] ->
+        is0 gr = false ->
         [ Γ |- tLambda gr A t : tProd gr A B] ;
+    ty_lam0 {Γ}  {gr A B t} :
+        [ Γ |- A ] ->
+        [ Γ |- t : B ] ->
+        is0 gr = true ->
+        [ Γ |- tLambda gr A t⟨↑⟩ : tProd gr A B⟨↑⟩] ;
     ty_app {Γ}  {gr f a A B} :
         [ Γ |- f : tProd gr A B ] ->
         [ Γ |- a : A ] ->
@@ -300,6 +333,7 @@ Section GenericTyping.
       [Γ |- hz : P[tZero..]] ->
       [Γ |- hs : elimSuccHypTy gp gq P] ->
       [Γ |- n : tNat] ->
+      Shaped (is0 gp) P ->
       [Γ |- tNatElim gp gq P hz hs n : P[n..]] ;
     ty_empty {Γ} :
         [|-Γ] ->
@@ -311,15 +345,30 @@ Section GenericTyping.
     ty_sig {Γ} {gr A B} :
         [ Γ |- A : U] ->
         [Γ ,, A |- B : U ] ->
+        is0 gr = false ->
         [ Γ |- tSig gr A B : U ] ;
+    ty_sig0 {Γ} {gr A B} :
+        [ Γ |- A : U] ->
+        [ Γ |- B : U ] ->
+        is0 gr = true ->
+        [ Γ |- tSig gr A B⟨↑⟩ : U ] ;
     ty_pair {Γ} {gr A B a b} :
         [ Γ |- A ] ->
         [Γ ,, A |- B ] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
+        is0 gr = false ->
         [Γ |- tPair gr A B a b : tSig gr A B] ;
+    ty_pair0 {Γ} {gr A B a b} :
+        [ Γ |- A ] ->
+        [ Γ |- B ] ->
+        [Γ |- a : A] ->
+        [Γ |- b : B] ->
+        is0 gr = true ->
+        [Γ |- tPair gr A B⟨↑⟩ a b : tSig gr A B⟨↑⟩] ;
     ty_fst {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
+        is0 gr = false ->
         [Γ |- tFst gr p : A] ;
     ty_snd {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
@@ -344,19 +393,34 @@ Section GenericTyping.
     ty_sigW {Γ} {gr A B} :
         [ Γ |- A : U] ->
         [Γ ,, A |- B : U ] ->
+        is0 gr = false ->
         [ Γ |- tSigW gr A B : U ] ;
+    ty_sigW0 {Γ} {gr A B} :
+        [ Γ |- A : U] ->
+        [ Γ |- B : U ] ->
+        is0 gr = true ->
+        [ Γ |- tSigW gr A B⟨↑⟩ : U ] ;
     ty_pairW {Γ} {gr A B a b} :
         [ Γ |- A ] ->
         [Γ ,, A |- B ] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
+        is0 gr = false ->
         [Γ |- tPairW gr A B a b : tSigW gr A B] ;
+    ty_pairW0 {Γ} {gr A B a b} :
+        [ Γ |- A ] ->
+        [ Γ |- B ] ->
+        [Γ |- a : A] ->
+        [Γ |- b : B] ->
+        is0 gr = true ->
+        [Γ |- tPairW gr A B⟨↑⟩ a b : tSigW gr A B⟨↑⟩] ;
     ty_prodRec {Γ r gr A B C t u} :
         [Γ |- A] ->
         [Γ,, A |- B] ->
         [Γ,, tSigW gr A B |- C] ->
         [Γ |- t : tSigW gr A B] ->
         [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
+        ShapedU (is0 gr) u ->
         [Γ |- tProdRec r gr C t u : C[t..]] ;
     ty_list {Γ} {A} :
         [Γ |- A : U] ->
@@ -375,6 +439,7 @@ Section GenericTyping.
         [Γ |- hn : P[(tNil A)..]] ->
         [Γ |- hc : elimConsHypTy gp gq gr A P] ->
         [Γ |- l : tList A] ->
+        Shaped (is0 gp || is0 gq) P ->
         [Γ |- tListElim gp gq gr A P hn hc l : P[l..]] ;
     ty_prf {Γ} {P} :
         [Γ |- P : tProp] ->
@@ -416,11 +481,23 @@ Section GenericTyping.
     convty_prod {Γ gr A A' B B'} :
       [Γ |- A] ->
       [Γ |- A ≅ A'] -> [Γ,, A |- B ≅ B'] ->
+      is0 gr = false ->
       [Γ |- tProd gr A B ≅ tProd gr A' B'] ;
+    convty_prod0 {Γ gr A A' B B'} :
+      [Γ |- A] ->
+      [Γ |- A ≅ A'] -> [Γ |- B ≅ B'] ->
+      is0 gr = true ->
+      [Γ |- tProd gr A B⟨↑⟩ ≅ tProd gr A' B'⟨↑⟩] ;
     convty_sig {Γ gr A A' B B'} :
       [Γ |- A] ->
       [Γ |- A ≅ A'] -> [Γ,, A |- B ≅ B'] ->
+      is0 gr = false ->
       [Γ |- tSig gr A B ≅ tSig gr A' B'] ;
+    convty_sig0 {Γ gr A A' B B'} :
+      [Γ |- A] ->
+      [Γ |- A ≅ A'] -> [Γ |- B ≅ B'] ->
+      is0 gr = true ->
+      [Γ |- tSig gr A B⟨↑⟩ ≅ tSig gr A' B'⟨↑⟩] ;
     convty_Id {Γ A A' x x' y y'} :
       (* [Γ |- A] -> ?  *)
       [Γ |- A ≅ A'] ->
@@ -430,7 +507,13 @@ Section GenericTyping.
     convty_sigW {Γ gr A A' B B'} :
       [Γ |- A] ->
       [Γ |- A ≅ A'] -> [Γ,, A |- B ≅ B'] ->
+      is0 gr = false ->
       [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ;
+    convty_sigW0 {Γ gr A A' B B'} :
+      [Γ |- A] ->
+      [Γ |- A ≅ A'] -> [Γ |- B ≅ B'] ->
+      is0 gr = true ->
+      [Γ |- tSigW gr A B⟨↑⟩ ≅ tSigW gr A' B'⟨↑⟩] ;
     convty_list {Γ A A'} :
       [Γ |- A ≅ A'] ->
       [Γ |- tList A ≅ tList A'] ;
@@ -454,11 +537,23 @@ Section GenericTyping.
     convtm_prod {Γ gr A A' B B'} :
       [Γ |- A : U] ->
       [Γ |- A ≅ A' : U] -> [Γ,, A |- B ≅ B' : U] ->
+      is0 gr = false ->
       [Γ |- tProd gr A B ≅ tProd gr A' B' : U] ;
+    convtm_prod0 {Γ gr A A' B B'} :
+      [Γ |- A : U] ->
+      [Γ |- A ≅ A' : U] -> [Γ |- B ≅ B' : U] ->
+      is0 gr = true ->
+      [Γ |- tProd gr A B⟨↑⟩ ≅ tProd gr A' B'⟨↑⟩ : U] ;
     convtm_sig {Γ gr A A' B B'} :
       [Γ |- A : U] ->
       [Γ |- A ≅ A' : U] -> [Γ,, A |- B ≅ B' : U] ->
+      is0 gr = false ->
       [Γ |- tSig gr A B ≅ tSig gr A' B' : U] ;
+    convtm_sig0 {Γ gr A A' B B'} :
+      [Γ |- A : U] ->
+      [Γ |- A ≅ A' : U] -> [Γ |- B ≅ B' : U] ->
+      is0 gr = true ->
+      [Γ |- tSig gr A B⟨↑⟩ ≅ tSig gr A' B'⟨↑⟩ : U] ;
     convtm_eta {Γ gr f g A B} :
       [ Γ |- A ] ->
       [ Γ,, A |- B ] ->
@@ -467,7 +562,19 @@ Section GenericTyping.
       [ Γ |- g : tProd gr A B ] ->
       isWfFun Γ gr A B g ->
       [ Γ ,, A |- eta_expand gr f ≅ eta_expand gr g : B ] ->
+      is0 gr = false ->
       [ Γ |- f ≅ g : tProd gr A B ] ;
+    (** Stage O: at grade 0, [λ0 x. f·0 x] is not typable; η is extensionality. *)
+    convtm_eta0 {Γ gr f g A B} :
+      [ Γ |- A ] ->
+      [ Γ |- B ] ->
+      [ Γ |- f : tProd gr A B⟨↑⟩ ] ->
+      isWfFun Γ gr A B⟨↑⟩ f ->
+      [ Γ |- g : tProd gr A B⟨↑⟩ ] ->
+      isWfFun Γ gr A B⟨↑⟩ g ->
+      [ Γ ,, A |- eta_expand gr f ≅ eta_expand gr g : B⟨↑⟩ ] ->
+      is0 gr = true ->
+      [ Γ |- f ≅ g : tProd gr A B⟨↑⟩ ] ;
     convtm_nat {Γ} :
       [|-Γ] -> [Γ |- tNat ≅ tNat : U] ;
     convtm_zero {Γ} :
@@ -484,7 +591,19 @@ Section GenericTyping.
       isWfPair Γ gr A B p' ->
       [Γ |- tFst gr p ≅ tFst gr p' : A] ->
       [Γ |- tSnd gr p ≅ tSnd gr p' : B[(tFst gr p)..]] ->
+      is0 gr = false ->
       [Γ |- p ≅ p' : tSig gr A B] ;
+    (** Stage O: at grade 0 pairs are compared by their second components. *)
+    convtm_eta_sig0 {Γ gr p p' A B} :
+      [Γ |- A] ->
+      [Γ |- B] ->
+      [Γ |- p : tSig gr A B⟨↑⟩] ->
+      isWfPair Γ gr A B⟨↑⟩ p ->
+      [Γ |- p' : tSig gr A B⟨↑⟩] ->
+      isWfPair Γ gr A B⟨↑⟩ p' ->
+      [Γ |- tSnd gr p ≅ tSnd gr p' : B] ->
+      is0 gr = true ->
+      [Γ |- p ≅ p' : tSig gr A B⟨↑⟩] ;
     convtm_empty {Γ} :
       [|-Γ] -> [Γ |- tEmpty ≅ tEmpty : U] ;
     convtm_Id {Γ A A' x x' y y'} :
@@ -500,7 +619,13 @@ Section GenericTyping.
     convtm_sigW {Γ gr A A' B B'} :
       [Γ |- A : U] ->
       [Γ |- A ≅ A' : U] -> [Γ,, A |- B ≅ B' : U] ->
+      is0 gr = false ->
       [Γ |- tSigW gr A B ≅ tSigW gr A' B' : U] ;
+    convtm_sigW0 {Γ gr A A' B B'} :
+      [Γ |- A : U] ->
+      [Γ |- A ≅ A' : U] -> [Γ |- B ≅ B' : U] ->
+      is0 gr = true ->
+      [Γ |- tSigW gr A B⟨↑⟩ ≅ tSigW gr A' B'⟨↑⟩ : U] ;
     convtm_pairW {Γ gr A A' B B' a a' b b'} :
       [Γ |- A] ->
       [Γ,, A |- B] ->
@@ -513,7 +638,22 @@ Section GenericTyping.
       [Γ |- b : B[a..]] ->
       [Γ |- a' : A'] ->
       [Γ |- b' : B'[a'..]] ->
+      is0 gr = false ->
       [Γ |- tPairW gr A B a b ≅ tPairW gr A' B' a' b' : tSigW gr A B] ;
+    (** Stage O: the first components of grade-0 weak pairs are not compared. *)
+    convtm_pairW0 {Γ gr A A' B B' a a' b b'} :
+      [Γ |- A] ->
+      [Γ |- B] ->
+      [Γ |- A'] ->
+      [Γ |- B'] ->
+      [Γ |- tSigW gr A B⟨↑⟩ ≅ tSigW gr A' B'⟨↑⟩] ->
+      [Γ |- b ≅ b' : B] ->
+      [Γ |- a : A] ->
+      [Γ |- b : B] ->
+      [Γ |- a' : A'] ->
+      [Γ |- b' : B'] ->
+      is0 gr = true ->
+      [Γ |- tPairW gr A B⟨↑⟩ a b ≅ tPairW gr A' B'⟨↑⟩ a' b' : tSigW gr A B⟨↑⟩] ;
     convtm_list {Γ A A'} :
       [Γ |- A ≅ A' : U] ->
       [Γ |- tList A ≅ tList A' : U] ;
@@ -563,11 +703,20 @@ Section GenericTyping.
       [ Γ |- f ~ g : tProd gr A B ] ->
       [ Γ |- t ≅ u : A ] ->
       [ Γ |- tApp gr f t ~ tApp gr g u : B[t..] ] ;
+    (** Stage O: grade-0 arguments are not compared, only typed. *)
+    convneu_app0 {Γ gr f g t u A B} :
+      [ Γ |- f ~ g : tProd gr A B⟨↑⟩ ] ->
+      [ Γ |- t : A ] ->
+      [ Γ |- u : A ] ->
+      is0 gr = true ->
+      [ Γ |- tApp gr f t ~ tApp gr g u : B ] ;
     convneu_natElim {Γ gp gq P P' hz hz' hs hs' n n'} :
         [Γ ,, tNat |- P ≅ P'] ->
         [Γ |- hz ≅ hz' : P[tZero..]] ->
         [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P] ->
         [Γ |- n ~ n' : tNat] ->
+        Shaped (is0 gp) P ->
+        Shaped (is0 gp) P' ->
         [Γ |- tNatElim gp gq P hz hs n ~ tNatElim gp gq P' hz' hs' n' : P[n..]] ;
     convneu_emptyElim {Γ P P' e e'} :
         [Γ ,, tEmpty |- P ≅ P'] ->
@@ -575,6 +724,7 @@ Section GenericTyping.
         [Γ |- tEmptyElim P e ~ tEmptyElim P' e' : P[e..]] ;
     convneu_fst {Γ gr A B p p'} :
       [Γ |- p ~ p' : tSig gr A B] ->
+      is0 gr = false ->
       [Γ |- tFst gr p ~ tFst gr p' : A] ;
     convneu_snd {Γ gr A B p p'} :
       [Γ |- p ~ p' : tSig gr A B] ->
@@ -597,6 +747,8 @@ Section GenericTyping.
       [Γ,, tSigW gr A B |- C ≅ C'] ->
       [Γ |- n ~ n' : tSigW gr A B] ->
       [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] ->
+      ShapedU (is0 gr) u ->
+      ShapedU (is0 gr) u' ->
       [Γ |- tProdRec r gr C n u ~ tProdRec r gr C' n' u' : C[n..]] ;
     convneu_listElim {Γ gp gq gr A A' P P' hn hn' hc hc' n n'} :
       (* Parameter well formed, as for [convneu_IdElim] *)
@@ -606,6 +758,8 @@ Section GenericTyping.
       [Γ |- hn ≅ hn' : P[(tNil A)..]] ->
       [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
       [Γ |- n ~ n' : tList A] ->
+      Shaped (is0 gp || is0 gq) P ->
+      Shaped (is0 gp || is0 gq) P' ->
       [Γ |- tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n' : P[n..]] ;
     convneu_pabsurd {Γ A A' e e'} :
       [Γ |- A] ->
@@ -640,17 +794,26 @@ Section GenericTyping.
       [ Γ |- A ] ->
       [ Γ ,, A |- t : B ] ->
       [ Γ |- u : A ] ->
+      is0 gr = false ->
       [ Γ |- tApp gr (tLambda gr A t) u ⤳* t[u..] : B[u..] ] ;
+    redtm_beta0 {Γ gr A B t u} :
+      [ Γ |- A ] ->
+      [ Γ |- t : B ] ->
+      [ Γ |- u : A ] ->
+      is0 gr = true ->
+      [ Γ |- tApp gr (tLambda gr A t⟨↑⟩) u ⤳* t : B ] ;
     redtm_natElimZero {Γ gp gq P hz hs} :
         [Γ ,, tNat |- P ] ->
         [Γ |- hz : P[tZero..]] ->
         [Γ |- hs : elimSuccHypTy gp gq P] ->
+        Shaped (is0 gp) P ->
         [Γ |- tNatElim gp gq P hz hs tZero ⤳* hz : P[tZero..]] ;
     redtm_natElimSucc {Γ gp gq P hz hs n} :
         [Γ ,, tNat |- P ] ->
         [Γ |- hz : P[tZero..]] ->
         [Γ |- hs : elimSuccHypTy gp gq P] ->
         [Γ |- n : tNat] ->
+        Shaped (is0 gp) P ->
         [Γ |- tNatElim gp gq P hz hs (tSucc n) ⤳* tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n) : P[(tSucc n)..]] ;
     redtm_app {Γ gr A B f f' t} :
       [ Γ |- f ⤳* f' : tProd gr A B ] ->
@@ -661,6 +824,7 @@ Section GenericTyping.
       [ Γ |- hz : P[tZero..] ] ->
       [ Γ |- hs : elimSuccHypTy gp gq P ] ->
       [ Γ |- n ⤳* n' : tNat ] ->
+      Shaped (is0 gp) P ->
       [ Γ |- tNatElim gp gq P hz hs n ⤳* tNatElim gp gq P hz hs n' : P[n..] ];
     redtm_emptyelim {Γ P n n'} :
       [ Γ,, tEmpty |- P ] ->
@@ -671,16 +835,26 @@ Section GenericTyping.
       [Γ ,, A |- B] ->
       [Γ |- a : A] ->
       [Γ |- b : B[a..]] ->
+      is0 gr = false ->
       [Γ |- tFst gr (tPair gr A B a b) ⤳* a : A] ;
     redtm_fst {Γ gr A B p p'} :
       [Γ |- p ⤳* p' : tSig gr A B] ->
+      is0 gr = false ->
       [Γ |- tFst gr p ⤳* tFst gr p' : A] ;
     redtm_snd_beta {Γ gr A B a b} :
       [Γ |- A] ->
       [Γ ,, A |- B] ->
       [Γ |- a : A] ->
       [Γ |- b : B[a..]] ->
+      is0 gr = false ->
       [Γ |- tSnd gr (tPair gr A B a b) ⤳* b : B[(tFst gr (tPair gr A B a b))..]] ;
+    redtm_snd_beta0 {Γ gr A B a b} :
+      [Γ |- A] ->
+      [Γ |- B] ->
+      [Γ |- a : A] ->
+      [Γ |- b : B] ->
+      is0 gr = true ->
+      [Γ |- tSnd gr (tPair gr A B⟨↑⟩ a b) ⤳* b : B] ;
     redtm_snd {Γ gr A B p p'} :
       [Γ |- p ⤳* p' : tSig gr A B] ->
       [Γ |- tSnd gr p ⤳* tSnd gr p' : B[(tFst gr p)..]] ;
@@ -716,6 +890,7 @@ Section GenericTyping.
       [Γ |- a : A'] ->
       [Γ |- b : B'[a..]] ->
       [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
+      ShapedU (is0 gr) u ->
       [Γ |- tProdRec r gr C (tPairW gr A' B' a b) u ⤳* u[b .: a..] : C[(tPairW gr A' B' a b)..]] ;
     redtm_prodRec {Γ r gr A B C t t' u} :
       [Γ |- A] ->
@@ -723,6 +898,7 @@ Section GenericTyping.
       [Γ,, tSigW gr A B |- C] ->
       [Γ |- t ⤳* t' : tSigW gr A B] ->
       [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
+      ShapedU (is0 gr) u ->
       [Γ |- tProdRec r gr C t u ⤳* tProdRec r gr C t' u : C[t..]] ;
     redtm_listElimNil {Γ gp gq gr A P hn hc A'} :
       [Γ |- A] ->
@@ -731,6 +907,7 @@ Section GenericTyping.
       [Γ |- hc : elimConsHypTy gp gq gr A P] ->
       [Γ |- A'] ->
       [Γ |- A ≅ A'] ->
+      Shaped (is0 gp || is0 gq) P ->
       [Γ |- tListElim gp gq gr A P hn hc (tNil A') ⤳* hn : P[(tNil A')..]] ;
     redtm_listElimCons {Γ gp gq gr A P hn hc A' hd tl} :
       [Γ |- A] ->
@@ -741,6 +918,7 @@ Section GenericTyping.
       [Γ |- A ≅ A'] ->
       [Γ |- hd : A] ->
       [Γ |- tl : tList A] ->
+      Shaped (is0 gp || is0 gq) P ->
       [Γ |- tListElim gp gq gr A P hn hc (tCons A' hd tl) ⤳*
         tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl) : P[(tCons A' hd tl)..]] ;
     redtm_listElim {Γ gp gq gr A P hn hc l l'} :
@@ -749,6 +927,7 @@ Section GenericTyping.
       [Γ |- hn : P[(tNil A)..]] ->
       [Γ |- hc : elimConsHypTy gp gq gr A P] ->
       [Γ |- l ⤳* l' : tList A] ->
+      Shaped (is0 gp || is0 gq) P ->
       [Γ |- tListElim gp gq gr A P hn hc l ⤳* tListElim gp gq gr A P hn hc l' : P[l..]] ;
     redtm_conv {Γ t u A A'} :
       [Γ |- t ⤳* u : A] ->
@@ -789,10 +968,15 @@ Class GenericTypingProperties `(ta : tag)
 (* Priority 2 *)
 #[export] Hint Resolve wfc_nil wfc_cons | 2 : gen_typing.
 #[export] Hint Resolve wft_wk wft_U wft_prod wft_sig wft_Id wft_sigW wft_list wft_propsort | 2 : gen_typing.
+#[export] Hint Resolve wft_prod0 wft_sig0 wft_sigW0 | 2 : gen_typing.
 #[export] Hint Resolve ty_wk ty_var ty_prod ty_lam ty_app ty_nat ty_empty ty_zero ty_succ ty_natElim ty_emptyElim ty_sig ty_pair ty_fst ty_snd ty_Id ty_refl ty_IdElim ty_sigW ty_pairW ty_prodRec ty_list ty_nil ty_cons ty_listElim ty_prf ty_pall ty_plam ty_papp ty_pabsurd | 2 : gen_typing.
+#[export] Hint Resolve ty_prod0 ty_lam0 ty_sig0 ty_pair0 ty_sigW0 ty_pairW0 | 2 : gen_typing.
 #[export] Hint Resolve convty_wk convty_uni convty_prod convty_sig convty_Id convty_sigW convty_list convty_propsort | 2 : gen_typing.
+#[export] Hint Resolve convty_prod0 convty_sig0 convty_sigW0 | 2 : gen_typing.
 #[export] Hint Resolve convtm_wk convtm_prod convtm_sig convtm_eta convtm_nat convtm_empty convtm_zero convtm_succ convtm_eta_sig convtm_Id convtm_refl convtm_sigW convtm_pairW convtm_list convtm_nil convtm_cons convtm_prf convtm_pall | 2 : gen_typing.
+#[export] Hint Resolve convtm_prod0 convtm_sig0 convtm_sigW0 convtm_eta0 convtm_eta_sig0 convtm_pairW0 | 2 : gen_typing.
 #[export] Hint Resolve convneu_wk convneu_var convneu_app convneu_natElim convneu_emptyElim convneu_fst convneu_snd convneu_IdElim convneu_prodRec convneu_listElim convneu_pabsurd | 2 : gen_typing.
+#[export] Hint Resolve convneu_app0 | 2 : gen_typing.
 #[export] Hint Resolve redty_ty_src redtm_ty_src | 2 : gen_typing.
 (* Priority 4 *)
 #[export] Hint Resolve wft_term convty_term convtm_convneu | 4 : gen_typing.
@@ -1090,9 +1274,10 @@ Section GenericConsequences.
     [Γ ,, tNat |- P ] ->
     [Γ |- hz : P[tZero..]] ->
     [Γ |- hs : elimSuccHypTy gp gq P] ->
+    Shaped (is0 gp) P ->
     [Γ |- tNatElim gp gq P hz hs tZero :⤳*: hz : P[tZero..]].
   Proof.
-    intros ???; constructor; tea; gen_typing.
+    intros ????; constructor; tea; gen_typing.
   Qed.
 
   (** *** Properties of well-typing *)
@@ -1126,12 +1311,15 @@ Section GenericConsequences.
     intros; refine (ty_var _ (in_here _ _)); gen_typing.
   Qed.
 
+  (** Stage O: an arrow is in the grade-0 shape, so it is formed at every grade. *)
   Lemma wft_simple_arr {Γ gr A B} :
     [Γ |- A] ->
     [Γ |- B] ->
     [Γ |- arr gr A B].
   Proof.
-    intros. eapply wft_prod; renToWk; tea.
+    intros. destruct (is0 gr) eqn:e.
+    1: now eapply wft_prod0.
+    eapply wft_prod; renToWk; tea.
     eapply wft_wk; gen_typing.
   Qed.
 
@@ -1141,7 +1329,9 @@ Section GenericConsequences.
     [Γ |- B ≅ B'] ->
     [Γ |- arr gr A B ≅ arr gr A' B'].
   Proof.
-    intros; eapply convty_prod; tea.
+    intros. destruct (is0 gr) eqn:e.
+    1: now eapply convty_prod0.
+    eapply convty_prod; tea.
     renToWk; eapply convty_wk; gen_typing.
   Qed.
 
@@ -1169,10 +1359,13 @@ Section GenericConsequences.
   #[local]
   Hint Resolve ty_simple_app : gen_typing.
 
+  (** Stage O: [idterm 0 A = λ0 x. x] and [comp] at grade 0 use their bound variable, so
+      they are not typable at grade 0; the lemmas below are restricted to non-zero grades. *)
   Lemma ty_id {Γ gr A B C} :
     [Γ |- A] ->
     [Γ |- A ≅ B] ->
     [Γ |- A ≅ C] ->
+    is0 gr = false ->
     [Γ |- idterm gr A : arr gr B C].
   Proof.
     intros.
@@ -1184,6 +1377,7 @@ Section GenericConsequences.
 
   Lemma ty_id' {Γ gr A} :
     [Γ |- A] ->
+    is0 gr = false ->
     [Γ |- idterm gr A : arr gr A A].
   Proof.
     intros.
@@ -1197,6 +1391,7 @@ Section GenericConsequences.
     [Γ |- A] ->
     [Γ |- A ≅ A] ->
     [Γ |- a : A] ->
+    is0 gr = false ->
     [Γ |- tApp gr (idterm gr A) a ⤳* a : A].
   Proof.
     intros.
@@ -1215,6 +1410,7 @@ Section GenericConsequences.
     [Γ |- A ≅ B] ->
     [Γ |- A ≅ C] ->
     [Γ,, A |- tRel 0 ≅ tRel 0 : A⟨↑⟩] ->
+    is0 gr = false ->
     [Γ |- idterm gr A ≅ idterm gr A' : arr gr B C].
   Proof.
     intros.
@@ -1229,14 +1425,14 @@ Section GenericConsequences.
     assert [|- Γ,, A] by gen_typing.
     assert [Γ,, A |-[ ta ] A⟨@wk1 Γ A⟩] by now eapply wft_wk.
     eapply convtm_exp.
-    - cbn. eapply redtm_id_beta.
+    - cbn. eapply redtm_id_beta; [..|tea].
       3: now eapply ty_var0.
       1,2: renToWk; tea; now eapply convty_wk.
     - cbn.
       assert [Γ,, A |- A'⟨↑⟩ ≅ A⟨↑⟩]
         by (renToWk; symmetry; now eapply convty_wk).
       eapply redtm_conv; tea.
-      eapply redtm_id_beta.
+      eapply redtm_id_beta; [..|tea].
       1: renToWk; now eapply wft_wk.
       1: now eapply lrefl.
       eapply ty_conv. 2: now symmetry.
@@ -1254,6 +1450,7 @@ Section GenericConsequences.
     [Γ |- C] ->
     [Γ |- g : arr gr A B] ->
     [Γ |- f : arr gr B C] ->
+    is0 gr = false ->
     [Γ |- comp gr gr A f g : arr gr A C].
   Proof.
     intros tyA tyB **.
@@ -1285,9 +1482,10 @@ Section GenericConsequences.
     [Γ |- f : arr gr A B] ->
     [Γ |- g : arr gr B C] ->
     [Γ |- a : A] ->
+    is0 gr = false ->
     [Γ |- tApp gr (comp gr gr A g f) a ⤳* tApp gr g (tApp gr f a) : C].
   Proof.
-    intros hA hB hC hf hg ha.
+    intros hA hB hC hf hg ha hgr.
     eapply redtm_meta_conv.
     1: eapply redtm_beta; tea.
     + eapply ty_simple_app.
@@ -1311,19 +1509,20 @@ Section GenericConsequences.
     [Γ |- g : arr gr B C] ->
     [Γ |- g' : arr gr B C] ->
     [Γ,, A |- tApp gr g⟨↑⟩ (tApp gr f⟨↑⟩ (tRel 0)) ≅ tApp gr g'⟨↑⟩ (tApp gr f'⟨↑⟩ (tRel 0)) : C⟨↑⟩] ->
+    is0 gr = false ->
     [Γ ,, A |- tApp gr (comp gr gr A g f)⟨↑⟩ (tRel 0) ≅ tApp gr (comp gr gr A g' f')⟨↑⟩ (tRel 0) : C⟨↑⟩].
   Proof.
     intros.
     eapply convtm_exp.
     - cbn.
       do 2 rewrite <- shift_upRen.
-      eapply redtm_comp_beta.
+      eapply redtm_comp_beta; [..|tea].
       5: erewrite <- arr_ren1; renToWk; eapply ty_wk; tea; gen_typing.
       4: erewrite <- arr_ren1; renToWk; eapply ty_wk; tea; gen_typing.
       1-3: now eapply wft_wk1.
       now eapply ty_var0.
     - cbn. do 2 rewrite <- shift_upRen.
-      eapply redtm_comp_beta.
+      eapply redtm_comp_beta; [..|tea].
       5: erewrite <- arr_ren1; renToWk; eapply ty_wk; tea; gen_typing.
       4: erewrite <- arr_ren1; renToWk; eapply ty_wk; tea; gen_typing.
       1-3: now eapply wft_wk1.
@@ -1358,6 +1557,7 @@ Section GenericConsequences.
     [Γ |- g : arr gr B C] ->
     [Γ |- g' : arr gr B C] ->
     [Γ,, A |-[ ta ] tApp gr g⟨↑⟩ (tApp gr f⟨↑⟩ (tRel 0)) ≅ tApp gr g'⟨↑⟩ (tApp gr f'⟨↑⟩ (tRel 0)) : C⟨↑⟩] ->
+    is0 gr = false ->
     [Γ |- comp gr gr A g f ≅ comp gr gr A g' f' : arr gr A C].
   Proof.
     intros.
@@ -1408,6 +1608,7 @@ Section GenericConsequences.
     [Γ,, A |- B ≅ B'] ->
     [Γ,, A' |- B ≅ B'] ->
     [Γ,, A |- t ≅ t' : B] ->
+    is0 gr = false ->
     [Γ |- tLambda gr A t ≅ tLambda gr A' t' : tProd gr A B].
   Proof.
     intros.
@@ -1422,8 +1623,8 @@ Section GenericConsequences.
     - constructor; tea.
     - eapply @convtm_exp with (t' := t) (u' := t'); tea.
       3: now eapply lrefl.
-      2: eapply redtm_conv ; cbn ; [eapply redtm_meta_conv |..] ; [eapply redtm_beta |..].
-      1: eapply redtm_meta_conv ; cbn ; [eapply redtm_beta |..].
+      2: eapply redtm_conv ; cbn ; [eapply redtm_meta_conv |..] ; [eapply redtm_beta; [..|tea] |..].
+      1: eapply redtm_meta_conv ; cbn ; [eapply redtm_beta; [..|tea] |..].
       + renToWk.
         now eapply wft_wk.
       + renToWk.
