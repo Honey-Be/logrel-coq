@@ -80,6 +80,25 @@ Section Transitivity.
   Qed.
 
 
+  (** Stage O: the non-dependent polynomials of the grade-0 formers need no [factor]. *)
+  Definition transArrRed {Γ l1 l2 A1 B1 C1 A2 B2 C2}
+    (PAB : ArrRed@{i j k l} Γ l1 A1 B1 A2 B2)
+    (PBC : ArrRed@{i' j' k' l'} Γ l2 B1 C1 B2 C2)
+    (ihdom : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) l2 C (RBC : [Δ ||-< l2 > B1⟨ρ⟩ ≅ C]),
+      trans (ArrRed.shpRed PAB ρ h) RBC)
+    (ihcod : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) l2 C (RBC : [Δ ||-< l2 > B2⟨ρ⟩ ≅ C]),
+      trans (ArrRed.posRed PAB ρ h) RBC) :
+    ArrRed@{i j k l} Γ l1 A1 C1 A2 C2.
+  Proof.
+    unshelve econstructor.
+    - intros; unshelve eapply transRed, ihdom.
+      2: eapply PBC.(ArrRed.shpRed).
+      all: tea.
+    - intros; unshelve eapply transRed, ihcod.
+      2: eapply PBC.(ArrRed.posRed).
+      all: tea.
+  Defined.
+
   Context {Γ : context} {l1 l2 : TypeLevel} {A B C : term}.
 
   Definition transLRne (neAB : [Γ ||-ne A ≅ B]) (neBC : [Γ ||-ne B ≅ C]) :
@@ -331,6 +350,225 @@ Section Transitivity.
 
   End transΣw.
 
+  (** Stage O: the grade-0 formers.  In the Π0 relation, [f·a ≅ g·b] and [g·b ≅ h·b]
+      give [f·a ≅ h·b]; Σ0 compares second projections only; in Σʷ0 the first components
+      stay unary. *)
+  Section transΠ0.
+    Context (ΠAB : [Γ ||-Π0<l1> A ≅ B]) (ΠBC : [Γ ||-Π0<l2> B ≅ C])
+      (ihdom : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) l2 C (RBC : [Δ ||-< l2 > (ParamRedTy0.domR ΠAB)⟨ρ⟩ ≅ C]),
+        trans (ArrRed.shpRed ΠAB ρ h) RBC)
+      (ihcod : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) l2 C (RBC : [Δ ||-< l2 > (ParamRedTy0.codR ΠAB)⟨ρ⟩ ≅ C]),
+        trans (ArrRed.posRed ΠAB ρ h) RBC)
+      (eqdom : ParamRedTy0.domL ΠBC = ParamRedTy0.domR ΠAB)
+      (eqcod : ParamRedTy0.codL ΠBC = ParamRedTy0.codR ΠAB)
+      (eqgrd : ParamRedTy0.grd ΠBC = ParamRedTy0.grd ΠAB).
+
+    Let eqΠ : outTyL0 ΠBC = outTyR0 ΠAB.
+    Proof. cbn; now rewrite eqdom, eqcod, eqgrd. Qed.
+
+    Definition transΠ0 : [Γ ||-Π0<l1> A ≅ C].
+    Proof.
+      destruct ΠAB as [?????? redR1], ΠBC as [????? redL2 redR2]; cbn in *.
+      rewrite eqgrd in redR2.
+      econstructor; tea; cbn in *; subst.
+      1,2: now etransitivity.
+      now eapply transArrRed.
+    Defined.
+
+    #[local]
+    Definition piRedTm0Left {t} : PiRedTm0 ΠAB t -> PiRedTm0 transΠ0 t.
+    Proof.
+      intros [?? isfun]; cbn in *; econstructor; tea.
+      destruct isfun as [???? eqbody|]; [lam_lrfun0|constructor]; tea.
+      intros; unshelve eapply irrLR, eqbody; tea.
+      all: now eapply irrLR.
+    Defined.
+
+    #[local]
+    Definition piRedTm0Right {t} : PiRedTm0 ΠBC t -> PiRedTm0 transΠ0 t.
+    Proof.
+      intros [?? isfun]; econstructor; cbn in *.
+      1: eapply redtmwf_conv; tea; rewrite eqΠ; symmetry; eapply ParamRedTy0.eq.
+      destruct isfun as [???? eqbody|]; [lam_lrfun0|constructor]; tea.
+      - etransitivity; tea; cbn; rewrite eqdom; apply ParamRedTy0.eqdom.
+      - intros ??? ρ h ha hb.
+        cbn in *; destruct ΠAB as [????????? PAB]; cbn in *; subst; cbn.
+        assert (ha' : [ArrRed.shpRed ΠBC ρ h | _ ||- a ≅ a : _])
+          by (refine (snd (factor (ihdom _ ρ h _ _ (ArrRed.shpRed ΠBC ρ h)) _)); now eapply irrLR).
+        assert (hb' : [ArrRed.shpRed ΠBC ρ h | _ ||- b ≅ b : _])
+          by (refine (snd (factor (ihdom _ ρ h _ _ (ArrRed.shpRed ΠBC ρ h)) _)); now eapply irrLR).
+        eapply irrLR, (symLR (ArrRed.posRed PAB ρ h)).(symRedTm), irrLR, eqbody; tea.
+      - eapply convneu_conv; tea; cbn; rewrite eqΠ; symmetry; apply ParamRedTy0.eq.
+    Defined.
+
+    Definition transLRΠ0 : trans (LRPi0' ΠAB) (LRPi0' ΠBC).
+    Proof.
+      exists (LRPi0' transΠ0); intros ??? [? ru ? appl] [ru' ? ? appr].
+      pose proof (equ := whredtm_det (whredtm ru) (whredtm ru')); cbn in equ.
+      unshelve econstructor.
+      - now eapply piRedTm0Left.
+      - now eapply piRedTm0Right.
+      - cbn; etransitivity; tea.
+        replace (PiRedTmEq0.nf ru) with (PiRedTmEq0.nf ru').
+        eapply convtm_conv; tea; cbn in *; rewrite eqΠ; symmetry;apply ParamRedTy0.eq.
+      - intros ????? ha hb.
+        cbn in *; destruct ΠAB as [????????? PAB]; cbn in *; subst; cbn.
+        assert (ha1 : [ArrRed.shpRed PAB ρ h | _ ||- a ≅ a : _])
+          by (refine (fst (factor (ihdom _ ρ h _ _ (ArrRed.shpRed ΠBC ρ h)) _)); now eapply irrLR).
+        assert (hb1 : [ArrRed.shpRed PAB ρ h | _ ||- b ≅ b : _])
+          by (refine (fst (factor (ihdom _ ρ h _ _ (ArrRed.shpRed ΠBC ρ h)) _)); now eapply irrLR).
+        assert (hb2 : [ArrRed.shpRed ΠBC ρ h | _ ||- b ≅ b : _])
+          by (refine (snd (factor (ihdom _ ρ h _ _ (ArrRed.shpRed ΠBC ρ h)) _)); now eapply irrLR).
+        eapply irrLR, (ihcod _ ρ h _ _ (ArrRed.posRed ΠBC ρ h)).(transRedTm).
+        1: now unshelve eapply appl.
+        replace (PiRedTmEq0.nf ru) with (PiRedTmEq0.nf ru').
+        now unshelve eapply appr.
+    Qed.
+
+  End transΠ0.
+
+  Section transΣ0.
+    Context (ΣAB : [Γ ||-Σ0<l1> A ≅ B]) (ΣBC : [Γ ||-Σ0<l2> B ≅ C])
+      (ihdom : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) l2 C (RBC : [Δ ||-< l2 > (ParamRedTy0.domR ΣAB)⟨ρ⟩ ≅ C]),
+        trans (ArrRed.shpRed ΣAB ρ h) RBC)
+      (ihcod : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) l2 C (RBC : [Δ ||-< l2 > (ParamRedTy0.codR ΣAB)⟨ρ⟩ ≅ C]),
+        trans (ArrRed.posRed ΣAB ρ h) RBC)
+      (eqdom : ParamRedTy0.domL ΣBC = ParamRedTy0.domR ΣAB)
+      (eqcod : ParamRedTy0.codL ΣBC = ParamRedTy0.codR ΣAB)
+      (eqgrd : ParamRedTy0.grd ΣBC = ParamRedTy0.grd ΣAB).
+
+    Let eqΣ : outTyL0 ΣBC = outTyR0 ΣAB.
+    Proof. cbn; now rewrite eqdom, eqcod, eqgrd. Qed.
+
+    Definition transΣ0 : [Γ ||-Σ0<l1> A ≅ C].
+    Proof.
+      destruct ΣAB as [?????? redR1], ΣBC as [????? redL2 redR2]; cbn in *.
+      rewrite eqgrd in redR2.
+      econstructor; tea; cbn in *; subst.
+      1,2: now etransitivity.
+      now eapply transArrRed.
+    Defined.
+
+    (** The codomains of [ΣAB] are convertible in [Γ] (escape at [wk_id]). *)
+    Let codconv : [Γ |- ParamRedTy0.codL ΣAB ≅ ParamRedTy0.codR ΣAB].
+    Proof.
+      assert (wfΓ : [|- Γ]) by (destruct (ParamRedTy0.redL ΣAB); gtyping).
+      pose proof (escapeEq (ArrRed.posRed ΣAB wk_id wfΓ)) as e.
+      now rewrite 2!wk_id_ren_on in e.
+    Qed.
+
+    #[local]
+    Definition sigRedTm0Left {t} : SigRedTm0 ΣAB t -> SigRedTm0 transΣ0 t.
+    Proof.
+      intros [?? ispair]; cbn in *; econstructor; tea.
+      destruct ispair as [????????? rsnd|].
+      2:now constructor.
+      pair_lrpair0; tea.
+      intros ; now unshelve eapply irrLR, rsnd.
+    Defined.
+
+    #[local]
+    Definition sigRedTm0Right {t} : SigRedTm0 ΣBC t -> SigRedTm0 transΣ0 t.
+    Proof.
+      intros [?? ispair]; econstructor; cbn in *.
+      1: eapply redtmwf_conv; tea; rewrite eqΣ; symmetry; eapply ParamRedTy0.eq.
+      destruct ispair as [A1 B1 a1 b1 wA cA wa wB cB rsnd|].
+      2: constructor; eapply convneu_conv; tea; cbn; rewrite eqΣ; symmetry; apply ParamRedTy0.eq.
+      pose proof (ParamRedTy0.eqdom ΣAB).
+      pair_lrpair0; tea.
+      - etransitivity; [exact (ParamRedTy0.eqdom ΣAB)|]; rewrite <- eqdom; exact cA.
+      - eapply ty_conv; [exact wa|]; cbn; rewrite eqdom; now symmetry.
+      - etransitivity; [exact codconv|]; rewrite <- eqcod; exact cB.
+      - intros; cbn in *; destruct ΣAB as [????????? PAB]; cbn in *; subst; cbn.
+        eapply irrLR, (symLR (ArrRed.posRed PAB ρ h)).(symRedTm), irrLR, (rsnd _ ρ h).
+    Defined.
+
+    Definition transLRΣ0 : trans (LRSig0' ΣAB) (LRSig0' ΣBC).
+    Proof.
+      exists (LRSig0' transΣ0); intros ??? [? ru ? sndtu] [ru' ? ? snduv].
+      pose proof (equ := whredtm_det (whredtm ru) (whredtm ru')); cbn in equ.
+      unshelve econstructor.
+      - now eapply sigRedTm0Left.
+      - now eapply sigRedTm0Right.
+      - cbn; etransitivity; tea.
+        replace (SigRedTmEq0.nf ru) with (SigRedTmEq0.nf ru').
+        eapply convtm_conv; tea; cbn in *; rewrite eqΣ; symmetry;apply ParamRedTy0.eq.
+      - intros.
+        cbn in *; destruct ΣAB; cbn in *; subst; cbn.
+        eapply irrLR, (ihcod _ ρ h _ _ (ArrRed.posRed ΣBC ρ h)).(transRedTm).
+        1: now unshelve eapply sndtu.
+        replace (SigRedTmEq0.nf ru) with (SigRedTmEq0.nf ru').
+        now unshelve eapply snduv.
+    Qed.
+
+  End transΣ0.
+
+  Section transΣw0.
+    Context (ΣAB : [Γ ||-Σw0<l1> A ≅ B]) (ΣBC : [Γ ||-Σw0<l2> B ≅ C])
+      (ihdom : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) l2 C (RBC : [Δ ||-< l2 > (ParamRedTy0.domR ΣAB)⟨ρ⟩ ≅ C]),
+        trans (ArrRed.shpRed ΣAB ρ h) RBC)
+      (ihcod : forall Δ (ρ : Δ ≤ Γ) (h : [|- Δ]) l2 C (RBC : [Δ ||-< l2 > (ParamRedTy0.codR ΣAB)⟨ρ⟩ ≅ C]),
+        trans (ArrRed.posRed ΣAB ρ h) RBC)
+      (eqdom : ParamRedTy0.domL ΣBC = ParamRedTy0.domR ΣAB)
+      (eqcod : ParamRedTy0.codL ΣBC = ParamRedTy0.codR ΣAB)
+      (eqgrd : ParamRedTy0.grd ΣBC = ParamRedTy0.grd ΣAB).
+
+    Let eqΣw : outTyL0 ΣBC = outTyR0 ΣAB.
+    Proof. cbn; now rewrite eqdom, eqcod, eqgrd. Qed.
+
+    Definition transΣw0 : [Γ ||-Σw0<l1> A ≅ C].
+    Proof.
+      destruct ΣAB as [?????? redR1], ΣBC as [????? redL2 redR2]; cbn in *.
+      rewrite eqgrd in redR2.
+      econstructor; tea; cbn in *; subst.
+      1,2: now etransitivity.
+      now eapply transArrRed.
+    Defined.
+
+    Definition transSigWPropEq0 {t u v} :
+      SigWPropEq0 ΣAB t u -> SigWPropEq0 ΣBC u v -> SigWPropEq0 transΣw0 t v.
+    Proof.
+      pose proof (ParamRedTy0.eq ΣAB) as eqAB.
+      intros [?????????????????? rfstL rfstR rsnd|?? [?? conv]].
+      - intros ruv; inversion ruv as [?????????????????? rfstL' rfstR' rsnd' | ?? [?? whr%convneu_whne]]; subst.
+        2: inversion whr.
+        cbn in *; rewrite eqgrd.
+        pairw_req0; tea.
+        + cbn in *; etransitivity; [exact eqAB|].
+          pose proof eqΣw as e; cbn in e; rewrite <- e; rewrite <- eqgrd at 1; assumption.
+        + intros; cbn in *; now unshelve eapply irrLR, rfstL.
+        + intros; cbn in *; destruct ΣAB as [????????? PAB]; cbn in *; subst; cbn.
+          eapply irrLR, (symLR (ArrRed.shpRed PAB ρ h)).(symRedTm), irrLR, (rfstR' _ ρ h).
+        + intros; cbn in *; destruct ΣAB; cbn in *; subst; cbn.
+          eapply irrLR, (ihcod _ ρ h _ _ (ArrRed.posRed ΣBC ρ h)).(transRedTm).
+          1: now unshelve eapply rsnd.
+          now unshelve eapply rsnd'.
+      - intros ruv; inversion ruv as [|?? []]; subst.
+        1: symmetry in conv; eapply convneu_whne in conv; inversion conv.
+        pose proof eqΣw as e; cbn in e.
+        constructor; constructor; tea.
+        1: eapply ty_conv; tea; cbn; rewrite e; now symmetry.
+        etransitivity; tea; eapply convneu_conv; tea; cbn; rewrite e; now symmetry.
+    Qed.
+
+    Definition transSigWRedTmEq0 {t u v} :
+      SigWRedTmEq0 ΣAB t u -> SigWRedTmEq0 ΣBC u v -> SigWRedTmEq0 transΣw0 t v.
+    Proof.
+      intros rtu ruv; pose proof (whredtm_det (whredtmR rtu) (whredtmL ruv)).
+      pose proof (ParamRedTy0.eq ΣAB) as eqAB.
+      destruct rtu, ruv; cbn in *; subst; econstructor.
+      + tea.
+      + eapply redtmwf_conv; tea; pose proof eqΣw as e; cbn in e; rewrite e; now symmetry.
+      + etransitivity; tea; eapply convtm_conv; tea.
+        pose proof eqΣw as e; cbn in e; rewrite e; now symmetry.
+      + now eapply transSigWPropEq0.
+    Qed.
+
+    Definition transLRΣw0 : trans (LRSigW0' ΣAB) (LRSigW0' ΣBC).
+    Proof. exists (LRSigW0' transΣw0). intros; now eapply transSigWRedTmEq0. Qed.
+
+  End transΣw0.
+
   Section transId.
   Context (IAB : [Γ ||-Id<l1> A ≅ B]) (IBC : [Γ ||-Id<l2> B ≅ C])
     (ihty: forall l2 C (RBC : [Γ ||-< l2 > IdRedTy.tyR IAB ≅ C]), trans (IdRedTy.tyRed IAB) RBC)
@@ -523,7 +761,7 @@ Section Transitivity.
     revert ih l2 C RBC i; indLR RAB.
     - intros h ih ? ? ? [h']; subst; now eapply transLRU.
     - intros neAB _ ??? [neBC []]; subst; now eapply transLRne.
-    - intros ΠAB ? ihdom ihcod ??? [ΠBC []]; cbn in *; subst; eapply transLRΠ; eauto.
+    - intros ΠAB ? ihdom ihcod ??? i; invLR_grd i; destruct i as [ΠBC []]; cbn in *; subst; eapply transLRΠ; eauto.
     - intros NAB _ ??? [NBC]; subst; unshelve econstructor.
       + apply LRNat_; destruct NAB, NBC; now econstructor.
       + intros ???; cbn; intros ?; now eapply transNatRedTmEq.
@@ -533,10 +771,10 @@ Section Transitivity.
         pose proof (equ := whredtm_det (whredtmR Rtu) (whredtmL Ruv)); cbn in equ.
         destruct Rtu as [???? []], Ruv as [???? []] ; econstructor; tea.
         constructor; tea; subst; now etransitivity.
-    - intros ΣAB ? ihdom ihcod ??? [ΣBC []]; cbn in *; subst; eapply transLRΣ; eauto.
+    - intros ΣAB ? ihdom ihcod ??? i; invLR_grd i; destruct i as [ΣBC []]; cbn in *; subst; eapply transLRΣ; eauto.
     - intros IAB ihty ???? [IBC []]; cbn in *; subst.
       eapply transLRId; eauto.
-    - intros ΣAB ? ihdom ihcod ??? [ΣBC []]; cbn in *; subst; eapply transLRΣw; eauto.
+    - intros ΣAB ? ihdom ihcod ??? i; invLR_grd i; destruct i as [ΣBC []]; cbn in *; subst; eapply transLRΣw; eauto.
     - intros LAB ihpar ???? [LBC []]; cbn in *; subst.
       eapply transLRList; eauto.
     - intros PAB _ ??? [PBC]; subst; unshelve econstructor.
@@ -556,6 +794,13 @@ Section Transitivity.
         1: eapply redtmwf_conv; tea; eapply convty_term, convtm_prf; now symmetry.
         intros ?; eapply convneu_conv; [now apply ner'|].
         eapply convty_term, convtm_prf; now symmetry.
+    (* Stage O: the grade-0 formers; the inversion gives the shifted codomain *)
+    - intros ΠAB ? ihdom ihcod ??? i; invLR_grd i; destruct i as [ΠBC [? ? e%shift_inj]]; cbn in *; subst.
+      eapply transLRΠ0; eauto.
+    - intros ΣAB ? ihdom ihcod ??? i; invLR_grd i; destruct i as [ΣBC [? ? e%shift_inj]]; cbn in *; subst.
+      eapply transLRΣ0; eauto.
+    - intros ΣAB ? ihdom ihcod ??? i; invLR_grd i; destruct i as [ΣBC [? ? e%shift_inj]]; cbn in *; subst.
+      eapply transLRΣw0; eauto.
   Qed.
 
   Theorem transLR0@{i j k l i' j' k' l' v}  {Γ l2 A B C} (RAB : [Γ ||-<zero> A ≅ B]) (RBC : [Γ ||-<l2> B ≅ C]) :
