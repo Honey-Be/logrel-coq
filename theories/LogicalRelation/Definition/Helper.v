@@ -101,7 +101,8 @@ Section ParamRedTy.
       redR : ParamRedTyPack.ParamTy (T:=T) Γ B grd domR codR ;
       eqdom : [Γ |- domL ≅ domR];
       eq : [Γ |- T grd domL codL ≅ T grd domR codR] ;
-      polyRed :> PolyRed@{i j k l} Γ l domL domR codL codR
+      polyRed :> PolyRed@{i j k l} Γ l domL domR codL codR ;
+      grdNZ : is0 grd = false
     }.
 
   Definition from@{i j k l} {PA : ParamRedTyPack@{k} (T:=T) Γ A B}
@@ -115,6 +116,7 @@ Section ParamRedTy.
     - eapply ParamRedTyPack.eqdom.
     - eapply ParamRedTyPack.eq.
     - now eapply PolyRed.from.
+    - eapply ParamRedTyPack.grdNZ.
   Defined.
 
   Definition toPack@{i j k l} (PA : ParamRedTy@{i j k l}) :
@@ -126,6 +128,7 @@ Section ParamRedTy.
     - apply eqdom.
     - now eapply eq.
     - exact (PolyRed.toPack PA).
+    - exact (grdNZ PA).
   Defined.
 
   Definition toAd@{i j k l} (PA : ParamRedTy@{i j k l}) :
@@ -493,3 +496,257 @@ Next Obligation. now destruct h. Qed.
 
 
 
+
+
+(** ** Stage O: rebundling reducibility of non-dependent polynomials and grade-0 formers *)
+
+Module ArrRed.
+
+Section ArrRed.
+  Context `{ta : tag}
+    `{!WfContext ta} `{!WfType ta} `{!Typing ta}
+    `{!ConvType ta} `{!ConvTerm ta} `{!ConvNeuConv ta}
+    `{!RedType ta} `{!RedTerm ta}
+    {Γ : context} {l : TypeLevel} {shp shp' pos pos' : term}.
+
+  Record ArrRed@{i j k l} : Type@{l} :=
+    {
+      shpRed [Δ] (ρ : Δ ≤ Γ) : [ |- Δ ] -> [ LogRel@{i j k l} l | Δ ||- shp⟨ρ⟩ ≅ shp'⟨ρ⟩ ] ;
+      posRed [Δ] (ρ : Δ ≤ Γ) : [ |- Δ ] -> [ LogRel@{i j k l} l | Δ ||- pos⟨ρ⟩ ≅ pos'⟨ρ⟩ ] ;
+    }.
+
+  Definition from@{i j k l} {PA : ArrRedPack@{k} Γ shp shp' pos pos'}
+    (PAad : ArrRedPackAdequate@{k l} (LogRel@{i j k l} l) PA)
+    : ArrRed@{i j k l}.
+  Proof.
+    unshelve econstructor; intros.
+    - econstructor; unshelve eapply ArrRedPack.shpAd; cycle 2; tea.
+    - econstructor; unshelve eapply ArrRedPack.posAd; cycle 2; tea.
+  Defined.
+
+  Definition toPack@{i j k l} (PA : ArrRed@{i j k l}) : ArrRedPack@{k} Γ shp shp' pos pos'.
+  Proof.
+    unshelve econstructor.
+    - now eapply shpRed.
+    - now eapply posRed.
+  Defined.
+
+  Definition toAd@{i j k l} (PA : ArrRed@{i j k l}) : ArrRedPackAdequate@{k l} (LogRel@{i j k l} l) (toPack PA).
+  Proof.
+    unshelve econstructor; intros.
+    all: eapply LRAd.adequate; first [eapply posRed | eapply shpRed].
+  Defined.
+
+  Lemma eta@{i j k l} (PA : ArrRed@{i j k l}) : from (toAd PA) = PA.
+  Proof. destruct PA; reflexivity. Qed.
+
+  Lemma beta_pack@{i j k l} {PA : ArrRedPack@{k} Γ shp shp' pos pos'}
+    (PAad : ArrRedPackAdequate@{k l} (LogRel@{i j k l} l) PA)
+    : toPack (from PAad) = PA.
+  Proof. destruct PA, PAad; reflexivity. Qed.
+
+  Lemma beta_ad@{i j k l} {PA : ArrRedPack@{k} Γ shp shp' pos pos'}
+    (PAad : ArrRedPackAdequate@{k l} (LogRel@{i j k l} l) PA)
+    : toAd (from PAad) = PAad.
+  Proof. destruct PA, PAad; reflexivity. Qed.
+
+End ArrRed.
+
+Arguments ArrRed : clear implicits.
+Arguments ArrRed {_ _ _ _ _ _ _ _ _} _ _ _ _ _.
+
+End ArrRed.
+
+Export ArrRed(ArrRed,Build_ArrRed).
+Coercion ArrRed.toPack : ArrRed >-> ArrRedPack.
+
+Module ParamRedTy0.
+Section ParamRedTy0.
+  Context {T : grade -> term -> term -> term} `{ta : tag}
+    `{!WfContext ta} `{!WfType ta} `{!Typing ta}
+    `{!ConvType ta} `{!ConvTerm ta} `{!ConvNeuConv ta}
+    `{!RedType ta} `{!RedTerm ta}
+    {Γ : context} {l : TypeLevel} {A B : term}.
+
+  Record ParamRedTy0@{i j k l} : Type@{l} :=
+    {
+      domL : term ;
+      domR : term ;
+      codL : term ;
+      codR : term ;
+      grd : grade ;
+      redL : ParamRedTyPack0.ParamTy0 (T:=T) Γ A grd domL codL ;
+      redR : ParamRedTyPack0.ParamTy0 (T:=T) Γ B grd domR codR ;
+      eqdom : [Γ |- domL ≅ domR];
+      eq : [Γ |- T grd domL codL⟨↑⟩ ≅ T grd domR codR⟨↑⟩] ;
+      arrRed :> ArrRed@{i j k l} Γ l domL domR codL codR ;
+      grdZ : is0 grd = true
+    }.
+
+  Definition from@{i j k l} {PA : ParamRedTyPack0@{k} (T:=T) Γ A B}
+    (PAad : ArrRedPackAdequate@{k l} (LogRel@{i j k l} l) PA) :
+    ParamRedTy0@{i j k l}.
+  Proof.
+    exists (ParamRedTyPack0.domL PA) (ParamRedTyPack0.domR PA)
+      (ParamRedTyPack0.codL PA) (ParamRedTyPack0.codR PA) (ParamRedTyPack0.grd PA).
+    - eapply ParamRedTyPack0.redL.
+    - eapply ParamRedTyPack0.redR.
+    - eapply ParamRedTyPack0.eqdom.
+    - eapply ParamRedTyPack0.eq.
+    - now eapply ArrRed.from.
+    - eapply ParamRedTyPack0.grdZ.
+  Defined.
+
+  Definition toPack@{i j k l} (PA : ParamRedTy0@{i j k l}) :
+    ParamRedTyPack0@{k} (T:=T) Γ A B.
+  Proof.
+    exists (domL PA) (domR PA) (codL PA) (codR PA) (grd PA).
+    - now eapply redL.
+    - now eapply redR.
+    - apply eqdom.
+    - now eapply eq.
+    - exact (ArrRed.toPack PA).
+    - exact (grdZ PA).
+  Defined.
+
+  Definition toAd@{i j k l} (PA : ParamRedTy0@{i j k l}) :
+    ArrRedPackAdequate@{k l} (LogRel@{i j k l} l) (toPack PA) :=
+    ArrRed.toAd PA.
+
+  Lemma eta@{i j k l} (PA : ParamRedTy0@{i j k l}) : from (toAd PA) = PA.
+  Proof. destruct PA; reflexivity. Qed.
+
+  Lemma beta_pack@{i j k l} {PA : ParamRedTyPack0@{k} (T:=T) Γ A B}
+    (PAad : ArrRedPackAdequate@{k l} (LogRel@{i j k l} l) PA)
+    : toPack (from PAad) = PA.
+  Proof. destruct PA, PAad; reflexivity. Qed.
+
+  Lemma beta_ad@{i j k l} {PA : ParamRedTyPack0@{k} (T:=T) Γ A B}
+    (PAad : ArrRedPackAdequate@{k l} (LogRel@{i j k l} l) PA)
+    : toAd (from PAad) = PAad.
+  Proof. destruct PA, PAad; reflexivity. Qed.
+
+  Definition outTyL0 (PA : ParamRedTy0)  := ParamRedTyPack0.outTy0 (toPack PA).
+  Definition outTyR0 (PA : ParamRedTy0)  := T PA.(grd) PA.(domR) PA.(codR)⟨↑⟩.
+
+End ParamRedTy0.
+
+Arguments ParamRedTy0 : clear implicits.
+Arguments ParamRedTy0 _ {_ _ _ _ _ _ _ _ _}.
+
+End ParamRedTy0.
+
+Export ParamRedTy0(ParamRedTy0, Build_ParamRedTy0, outTyL0, outTyR0).
+Coercion ParamRedTy0.arrRed : ParamRedTy0 >-> ArrRed.
+Coercion ParamRedTy0.toPack : ParamRedTy0 >-> ParamRedTyPack0.
+Arguments outTyL0 _ /.
+Arguments outTyR0 _ /.
+
+Section EvenMoreDefs0.
+  Context `{ta : tag}
+    `{!WfContext ta} `{!WfType ta} `{!Typing ta}
+    `{!ConvType ta} `{!ConvTerm ta} `{!ConvNeuConv ta}
+    `{!RedType ta} `{!RedTerm ta}.
+
+  Definition PiRedTy0@{i j k l} Γ l A B := ParamRedTy0@{i j k l} tProd Γ l A B.
+  Definition SigRedTy0@{i j k l} Γ l A B := ParamRedTy0@{i j k l} tSig Γ l A B.
+  Definition SigWRedTy0@{i j k l} Γ l A B := ParamRedTy0@{i j k l} tSigW Γ l A B.
+
+  Definition LRPi0'@{i j k l} {l Γ A B} (ΠA : PiRedTy0@{i j k l} Γ l A B)
+    : [ LogRel@{i j k l} l | Γ ||- A ≅ B ] :=
+    LRbuild (LRPi0 (LogRelRec l) _ (ParamRedTy0.toAd ΠA)).
+
+  Definition LRSig0'@{i j k l} {l Γ A B} (ΣA : SigRedTy0@{i j k l} Γ l A B)
+    : [ LogRel@{i j k l} l | Γ ||- A ≅ B] :=
+    LRbuild (LRSig0 (LogRelRec l) _ (ParamRedTy0.toAd ΣA)).
+
+  Definition LRSigW0'@{i j k l} {l Γ A B} (ΣA : SigWRedTy0@{i j k l} Γ l A B)
+    : [ LogRel@{i j k l} l | Γ ||- A ≅ B] :=
+    LRbuild (LRSigW0 (LogRelRec l) _ (ParamRedTy0.toAd ΣA)).
+
+End EvenMoreDefs0.
+
+Notation "[ Γ ||-Π0< l > A ≅ B ]" := (PiRedTy0 Γ l A B) (at level 0, Γ, l, A, B at level 50).
+Notation "[ Γ ||-Σ0< l > A ≅ B ]" := (SigRedTy0 Γ l A B) (at level 0, Γ, l, A, B at level 50).
+Notation "[ Γ ||-Σw0< l > A ≅ B ]" := (SigWRedTy0 Γ l A B) (at level 0, Γ, l, A, B at level 50).
+
+Module PiRedTy0.
+  Include ParamRedTyPack0.
+
+  Section PiRedTy0.
+  Context `{GenericTypingProperties}.
+  Definition whredL  {l Γ A B} : PiRedTy0 Γ l A B -> [Γ |- A ↘ ] :=
+    ParamRedTyPack0.whredL0 (T:=tProd) ltac:(intros; constructor).
+  Definition whredR  {l Γ A B} : PiRedTy0 Γ l A B -> [Γ |- B ↘ ] :=
+    ParamRedTyPack0.whredR0 (T:=tProd) ltac:(intros; constructor).
+  End PiRedTy0.
+End PiRedTy0.
+
+#[program]
+Instance PiRedTy0WhRed `{GenericTypingProperties} {Γ l} : WhRedTyRel Γ (PiRedTy0 Γ l) :=
+  {| whredtyL := fun A B RAB => PiRedTy0.whredL RAB ;
+     whredtyR := fun A B RAB => PiRedTy0.whredR RAB ; |}.
+Next Obligation. now destruct h. Qed.
+
+Instance PiRedTm0WhRed `{GenericTypingProperties} {Γ l A B} (ΠA : [Γ ||-Π0<l> A ≅ B])
+  : WhRedTm Γ (outTyL0 ΠA) (PiRedTm0 ΠA) := fun t Rt => PiRedTmEq0.whred Rt.
+
+#[program]
+Instance PiRedTmEq0WhRedRel `{GenericTypingProperties} {Γ l A B} (ΠA : [Γ ||-Π0<l> A ≅ B])
+  : WhRedTmRel Γ (outTyL0 ΠA) (PiRedTmEq0 ΠA) :=
+  {| whredtmL := fun t u Rtu => PiRedTmEq0.whredL Rtu ;
+     whredtmR := fun t u Rtu => PiRedTmEq0.whredR Rtu ; |}.
+Next Obligation. now destruct h. Qed.
+
+Module SigRedTy0.
+  Include ParamRedTyPack0.
+
+  Section SigRedTy0.
+  Context `{GenericTypingProperties}.
+  Definition whredL  {l Γ A B} : SigRedTy0 Γ l A B -> [Γ |- A ↘ ] :=
+    ParamRedTyPack0.whredL0 (T:=tSig) ltac:(intros; constructor).
+  Definition whredR  {l Γ A B} : SigRedTy0 Γ l A B -> [Γ |- B ↘ ] :=
+    ParamRedTyPack0.whredR0 (T:=tSig) ltac:(intros; constructor).
+  End SigRedTy0.
+End SigRedTy0.
+
+#[program]
+Instance SigRedTy0WhRed `{GenericTypingProperties} {Γ l} : WhRedTyRel Γ (SigRedTy0 Γ l) :=
+  {| whredtyL := fun A B RAB => SigRedTy0.whredL RAB ;
+     whredtyR := fun A B RAB => SigRedTy0.whredR RAB ; |}.
+Next Obligation. now destruct h. Qed.
+
+Instance SigRedTm0WhRed `{GenericTypingProperties} {Γ l A B} (ΣA : [Γ ||-Σ0<l> A ≅ B])
+  : WhRedTm Γ (outTyL0 ΣA) (SigRedTm0 ΣA) := fun t Rt => SigRedTmEq0.whred Rt.
+
+#[program]
+Instance SigRedTmEq0WhRedRel `{GenericTypingProperties} {Γ l A B} (ΣA : [Γ ||-Σ0<l> A ≅ B])
+  : WhRedTmRel Γ (outTyL0 ΣA) (SigRedTmEq0 ΣA) :=
+  {| whredtmL := fun t u Rtu => SigRedTmEq0.whredL Rtu ;
+     whredtmR := fun t u Rtu => SigRedTmEq0.whredR Rtu ; |}.
+Next Obligation. now destruct h. Qed.
+
+Module SigWRedTy0.
+  Include ParamRedTyPack0.
+
+  Section SigWRedTy0.
+  Context `{GenericTypingProperties}.
+  Definition whredL  {l Γ A B} : SigWRedTy0 Γ l A B -> [Γ |- A ↘ ] :=
+    ParamRedTyPack0.whredL0 (T:=tSigW) ltac:(intros; constructor).
+  Definition whredR  {l Γ A B} : SigWRedTy0 Γ l A B -> [Γ |- B ↘ ] :=
+    ParamRedTyPack0.whredR0 (T:=tSigW) ltac:(intros; constructor).
+  End SigWRedTy0.
+End SigWRedTy0.
+
+#[program]
+Instance SigWRedTy0WhRed `{GenericTypingProperties} {Γ l} : WhRedTyRel Γ (SigWRedTy0 Γ l) :=
+  {| whredtyL := fun A B RAB => SigWRedTy0.whredL RAB ;
+     whredtyR := fun A B RAB => SigWRedTy0.whredR RAB ; |}.
+Next Obligation. now destruct h. Qed.
+
+#[program]
+Instance SigWRedTmEq0WhRedRel `{GenericTypingProperties} {Γ l A B} (ΣA : [Γ ||-Σw0<l> A ≅ B])
+  : WhRedTmRel Γ (outTyL0 ΣA) (SigWRedTmEq0 (ParamRedTy0.toPack ΣA)) :=
+  {| whredtmL := fun t u Rtu => SigWRedTmEq0.whredL Rtu ;
+     whredtmR := fun t u Rtu => SigWRedTmEq0.whredR Rtu ; |}.
+Next Obligation. now destruct h. Qed.

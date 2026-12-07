@@ -43,6 +43,14 @@ Inductive LR@{i j k} `{ta : tag}
     LR rec Γ A B (PropRedTmEq Γ)
   | LRPrf {Γ A B} (PA : [Γ ||-Prf A ≅ B]) :
     LR rec Γ A B (PrfRedTmEq Γ A B PA)
+  (** Stage O: the grade-0 formers, whose codomain does not depend on the bound variable.
+      The constructors above for Π, Σ and Σʷ only accept nonzero grades ([grdNZ]). *)
+  | LRPi0 {Γ : context} {A B : term} (ΠA : PiRedTyPack0@{j} Γ A B) (ΠAad : PiRedTyAdequate0@{j k} (LR rec) ΠA) :
+    LR rec Γ A B (PiRedTmEq0 ΠA)
+  | LRSig0 {Γ : context} {A B : term} (ΣA : SigRedTyPack0@{j} Γ A B) (ΣAad : SigRedTyAdequate0@{j k} (LR rec) ΣA) :
+    LR rec Γ A B (SigRedTmEq0 ΣA)
+  | LRSigW0 {Γ : context} {A B : term} (ΣA : SigWRedTyPack0@{j} Γ A B) (ΣAad : SigWRedTyAdequate0@{j k} (LR rec) ΣA) :
+    LR rec Γ A B (SigWRedTmEq0 ΣA)
   .
 
 Set Elimination Schemes.
@@ -131,6 +139,21 @@ Section MoreDefs.
   Definition LRPrf_@{i j k l} l {Γ A B} (PA : [Γ ||-Prf A ≅ B])
     : [LogRel@{i j k l} l | Γ ||- A ≅ B] :=
     LRbuild (LRPrf (LogRelRec l) PA).
+
+  Definition LRPi0_@{i j k l} l {Γ A B} (ΠA : PiRedTyPack0@{k} Γ A B)
+    (ΠAad : PiRedTyAdequate0 (LR (LogRelRec@{i j k} l)) ΠA)
+    : [ LogRel@{i j k l} l | Γ ||- A  ≅ B] :=
+    LRbuild (LRPi0 (LogRelRec l) ΠA ΠAad).
+
+  Definition LRSig0_@{i j k l} l {Γ A B} (ΣA : SigRedTyPack0@{k} Γ A B)
+    (ΣAad : SigRedTyAdequate0 (LR (LogRelRec@{i j k} l)) ΣA)
+    : [ LogRel@{i j k l} l | Γ ||- A  ≅ B] :=
+    LRbuild (LRSig0 (LogRelRec l) ΣA ΣAad).
+
+  Definition LRSigW0_@{i j k l} l {Γ A B} (ΣA : SigWRedTyPack0@{k} Γ A B)
+    (ΣAad : SigWRedTyAdequate0 (LR (LogRelRec@{i j k} l)) ΣA)
+    : [ LogRel@{i j k l} l | Γ ||- A  ≅ B] :=
+    LRbuild (LRSigW0 (LogRelRec l) ΣA ΣAad).
 
 End MoreDefs.
 

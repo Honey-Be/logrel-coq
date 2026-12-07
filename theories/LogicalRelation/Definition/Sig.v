@@ -108,3 +108,105 @@ Lemma PairLRPair' `{ta : tag} `{WfContext ta}
 Proof. subst; now eapply PairLRPair. Qed.
 
 Ltac pair_lrpair := unshelve eapply PairLRPair'; try (match goal with |- @eq grade _ _ => reflexivity end).
+
+(** ** Stage O: reducibility of grade-0 dependent sums *)
+
+(** A grade-0 pair has an irrelevant first component: [tFst 0] is not typable, so the term
+    relation compares second components only.  A pair keeps the typing of its first
+    component (needed by [isWfPair] for η) but no reducibility of it. *)
+
+Definition SigRedTyPack0 `{ta : tag} `{WfContext ta} `{WfType ta} `{ConvType ta} `{RedType ta} :=
+  ParamRedTyPack0 (T:=tSig).
+
+Definition SigRedTyAdequate0@{i j} `{ta : tag} `{WfContext ta} `{WfType ta} `{ConvType ta} `{RedType ta}
+    {Γ : context} {A B : term} (R : RedRel@{i j}) (ΣA : SigRedTyPack0@{i} Γ A B)
+  : Type@{j} := ArrRedPackAdequate R ΣA.
+
+Module SigRedTyPack0 := ParamRedTyPack0.
+
+Inductive isLRPair0 `{ta : tag} `{WfContext ta}
+  `{WfType ta} `{ConvType ta} `{RedType ta} `{Typing ta} `{ConvTerm ta} `{ConvNeuConv ta}
+  {Γ : context} {A B : term} (ΣA : SigRedTyPack0 Γ A B) : term -> Type :=
+| PairLRPair0 : forall (A' B' a b : term)
+      (wtydom : [Γ |- A'])
+      (convtydom : [Γ |- SigRedTyPack0.domL ΣA ≅ A'])
+      (wtyfst : [Γ |- a : SigRedTyPack0.domL ΣA])
+      (wtycod : [Γ |- B'[a..]])
+      (convtycod : [Γ |- SigRedTyPack0.codL ΣA ≅ B'[a..]])
+  (rsnd : forall {Δ} (ρ : Δ ≤ Γ) (h : [ |- Δ ]),
+      [ΣA.(ArrRedPack.posRed) ρ h | Δ ||- b⟨ρ⟩ ≅ b⟨ρ⟩ : (SigRedTyPack0.codL ΣA)⟨ρ⟩ ]),
+
+  isLRPair0 ΣA (tPair (SigRedTyPack0.grd ΣA) A' B' a b)
+
+| NeLRPair0 : forall p : term, [Γ |- p ~ p : SigRedTyPack0.outTy0 ΣA] -> isLRPair0 ΣA p.
+
+Module SigRedTmEq0.
+
+  Record SigRedTm0 `{ta : tag} `{WfContext ta}
+    `{WfType ta} `{ConvType ta} `{RedType ta}
+    `{Typing ta} `{ConvTerm ta} `{ConvNeuConv ta} `{RedTerm ta}
+    {Γ : context} {A B : term} {ΣA : SigRedTyPack0 Γ A B} {t : term}
+  : Type := {
+    nf : term;
+    red : [ Γ |- t :⤳*: nf : SigRedTyPack0.outTy0 ΣA ];
+    ispair : isLRPair0 ΣA nf;
+  }.
+
+  Arguments SigRedTm0 {_ _ _ _ _ _ _ _ _ _ _ _}.
+
+  Lemma whnf `{GenericTypingProperties} {Γ A B} {ΣA : SigRedTyPack0 Γ A B} {t} :
+    forall (red : SigRedTm0 ΣA t), whnf (nf red).
+  Proof.
+    intros [? ? ispair]; simpl; destruct ispair; constructor; tea.
+    now eapply convneu_whne.
+  Qed.
+
+  Definition whred `{GenericTypingProperties} {Γ A B} {ΣA : SigRedTyPack0 Γ A B} {t} :
+    SigRedTm0 ΣA t -> [Γ |- t ↘  SigRedTyPack0.outTy0 ΣA].
+  Proof.
+    intros [?? ispair]; econstructor; tea.
+    destruct ispair; constructor; now eapply convneu_whne.
+  Defined.
+
+  Record SigRedTmEq0 `{ta : tag} `{WfContext ta}
+    `{WfType ta} `{ConvType ta} `{RedType ta}
+    `{Typing ta} `{ConvTerm ta} `{ConvNeuConv ta} `{RedTerm ta}
+    {Γ : context} {A B : term} {ΣA : SigRedTyPack0 Γ A B} {t u : term}
+  : Type := {
+    redL : SigRedTm0 ΣA t ;
+    redR : SigRedTm0 ΣA u ;
+    eq : [ Γ |- redL.(nf) ≅ redR.(nf) : SigRedTyPack0.outTy0 ΣA ];
+    eqSnd [Δ] (ρ : Δ ≤ Γ) (h : [ |- Δ ]) :
+      [ΣA.(ArrRedPack.posRed) ρ h | Δ ||- tSnd ΣA.(SigRedTyPack0.grd) redL.(nf)⟨ρ⟩ ≅ tSnd ΣA.(SigRedTyPack0.grd) redR.(nf)⟨ρ⟩ : (SigRedTyPack0.codL ΣA)⟨ρ⟩] ;
+  }.
+
+  Arguments SigRedTmEq0 {_ _ _ _ _ _ _ _ _ _ _ _}.
+
+  Definition whredL `{GenericTypingProperties} {Γ A B} {ΣA : SigRedTyPack0 Γ A B} {t u} :
+    SigRedTmEq0 ΣA t u -> [Γ |- t ↘  SigRedTyPack0.outTy0 ΣA ].
+  Proof. intros []; now eapply whred. Defined.
+
+  Definition whredR `{GenericTypingProperties} {Γ A B} {ΣA : SigRedTyPack0 Γ A B} {t u} :
+    SigRedTmEq0 ΣA t u -> [Γ |- u ↘  SigRedTyPack0.outTy0 ΣA ].
+  Proof. intros []; now eapply whred. Defined.
+
+End SigRedTmEq0.
+
+Export SigRedTmEq0(SigRedTm0,Build_SigRedTm0, SigRedTmEq0,Build_SigRedTmEq0).
+
+(** See [PairLRPair']. *)
+Lemma PairLRPair0' `{ta : tag} `{WfContext ta}
+  `{WfType ta} `{ConvType ta} `{RedType ta} `{Typing ta} `{ConvTerm ta} `{ConvNeuConv ta}
+  {Γ : context} {A B : term} (ΣA : SigRedTyPack0 Γ A B) (g : grade) (A' B' a b : term)
+      (eqg : g = SigRedTyPack0.grd ΣA)
+      (wtydom : [Γ |- A'])
+      (convtydom : [Γ |- SigRedTyPack0.domL ΣA ≅ A'])
+      (wtyfst : [Γ |- a : SigRedTyPack0.domL ΣA])
+      (wtycod : [Γ |- B'[a..]])
+      (convtycod : [Γ |- SigRedTyPack0.codL ΣA ≅ B'[a..]])
+  (rsnd : forall {Δ} (ρ : Δ ≤ Γ) (h : [ |- Δ ]),
+      [ΣA.(ArrRedPack.posRed) ρ h | Δ ||- b⟨ρ⟩ ≅ b⟨ρ⟩ : (SigRedTyPack0.codL ΣA)⟨ρ⟩ ]) :
+  isLRPair0 ΣA (tPair g A' B' a b).
+Proof. subst; now eapply PairLRPair0. Qed.
+
+Ltac pair_lrpair0 := unshelve eapply PairLRPair0'; try (match goal with |- @eq grade _ _ => reflexivity end).
