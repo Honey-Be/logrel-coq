@@ -36,7 +36,10 @@
     so they belong to type presence (stage O12), not here.
 
     For the interval grades ([rho_wbz], [rho_presence]): with the code table [rdecode]
-    and [bz := ε], a variable of grade [0] has no relevant occurrence. *)
+    and [bz := ε], a variable of grade [0] has no relevant occurrence.
+
+    Also: renaming and substitution ([usageL_ren], [usageL_subst], [usageL_subst1],
+    [usageL_subst2]), as in [Usage.v]. *)
 From Stdlib Require Import Arith Lia.
 From LogRel.AutoSubst Require Import core unscoped Ast.
 From LogRel.Syntax Require Import BasicAst.
@@ -431,6 +434,247 @@ Section UsageL.
 End UsageL.
 
 Arguments ul_var {R decode prA bz}.
+
+(** * Renaming and substitution
+
+    As for [usage] ([Usage.usage_ren], [Usage.usage_subst]); an annotation or a proof is
+    charged [bz] times its usage, which renaming and substitution carry along. *)
+Section Subst.
+  Variable R : Modality.
+  Variable decode : grade -> M R.
+  Variable prA : grade -> Prop.
+  Variable bz : M R.
+
+  Local Notation usageL := (usageL R decode prA bz).
+  Local Notation push := (push R).
+  Local Notation tgt := (tgt R).
+  Local Notation "p ⊕ q" := (add R p q) (at level 50, left associativity).
+  Local Notation "p ⊙ q" := (mul R p q) (at level 40, left associativity).
+
+  Ltac pc ι y :=
+    unfold push, Usage.push, vadd, vmul, vmeet, vnr, vzero, vtl; cbn;
+    destruct (ι y); cbn;
+    rewrite ?add_0_l, ?mul_0_r, ?meet_idem, ?nr_zero, ?add_0_l, ?mul_0_r, ?add_0_l; try reflexivity.
+
+  Lemma push_vtl2 ι e y : vtl (vtl (push (upInv (upInv ι)) e)) y = push ι (vtl (vtl e)) y.
+  Proof. unfold vtl, Usage.push; cbn. now destruct (ι y). Qed.
+
+  Lemma usageL_ren γ t : usageL γ t ->
+    forall ρ ι, RenInv ρ ι -> usageL (push ι γ) (ren_term ρ t).
+  Proof.
+    induction 1; intros ρ ι Hρ; cbn [ren_term].
+    - eapply usageL_eq; [apply ul_var|]. intros y. unfold Usage.push, unitv.
+      destruct Hρ as [H1 H2].
+      destruct (ι y) as [x'|] eqn:Ey.
+      + rewrite <- (H2 _ _ Ey).
+        destruct (Nat.eqb_spec x' x) as [->|Hne].
+        * now rewrite Nat.eqb_refl.
+        * destruct (Nat.eqb_spec (ρ x') (ρ x)) as [He|]; [|reflexivity].
+          exfalso; apply Hne. pose proof (H1 x') as Hx'. rewrite He, H1 in Hx'.
+          injection Hx' as ->; reflexivity.
+      + destruct (Nat.eqb_spec y (ρ x)) as [->|]; [|reflexivity].
+        rewrite H1 in Ey; discriminate.
+    - eapply ul_sub; [apply (IHusageL ρ ι Hρ)|]. intros y; unfold Usage.push.
+      destruct (ι y); [apply H0|apply le_refl].
+    - eapply usageL_eq; [apply ul_sort|]. intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_prod; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 _ _ (RenInv_up _ _ Hρ))]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_lam; [apply (IHusageL1 ρ ι Hρ)|]|].
+      + eapply usageL_eq; [apply (IHusageL2 _ _ (RenInv_up _ _ Hρ))|]. intros y; now rewrite push_up.
+      + intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_app; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_nat|]. intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_zero|]. intros z0; pc ι z0.
+    - now apply ul_succ, (IHusageL ρ ι Hρ).
+    - eapply usageL_eq; [apply ul_natelim; [apply (IHusageL1 _ _ (RenInv_up _ _ Hρ))|apply (IHusageL2 ρ ι Hρ)
+        |apply (IHusageL3 ρ ι Hρ)|apply (IHusageL4 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_empty|]. intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_emptyelim; [apply (IHusageL1 _ _ (RenInv_up _ _ Hρ))|apply (IHusageL2 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_sig; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 _ _ (RenInv_up _ _ Hρ))]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_pair; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 _ _ (RenInv_up _ _ Hρ))
+        |apply (IHusageL3 ρ ι Hρ)|apply (IHusageL4 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - apply ul_fst; [assumption|apply (IHusageL ρ ι Hρ)].
+    - now apply ul_snd, (IHusageL ρ ι Hρ).
+    - eapply usageL_eq; [apply ul_id; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 ρ ι Hρ)|apply (IHusageL3 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_refl; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_idelim; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 ρ ι Hρ)
+        |apply (IHusageL3 _ _ (RenInv_up _ _ (RenInv_up _ _ Hρ)))|apply (IHusageL4 ρ ι Hρ)
+        |apply (IHusageL5 ρ ι Hρ)|apply (IHusageL6 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_sigW; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 _ _ (RenInv_up _ _ Hρ))]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_pairW; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 _ _ (RenInv_up _ _ Hρ))
+        |apply (IHusageL3 ρ ι Hρ)|apply (IHusageL4 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [eapply (ul_prodrec _ _ _ _ _ _ _ _ (push ι d));
+        [assumption|assumption|apply (IHusageL1 _ _ (RenInv_up _ _ Hρ))|apply (IHusageL2 ρ ι Hρ)|]|].
+      + eapply usageL_eq; [apply (IHusageL3 _ _ (RenInv_up _ _ (RenInv_up _ _ Hρ)))|].
+        intros [|[|y]]; unfold Usage.push; cbn; [reflexivity|reflexivity|]. now destruct (ι y).
+      + intros z0; pc ι z0.
+    - now apply ul_list, (IHusageL ρ ι Hρ).
+    - eapply usageL_eq; [apply ul_nil, (IHusageL ρ ι Hρ)|]. intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_cons; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 ρ ι Hρ)|apply (IHusageL3 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [eapply (ul_listelim _ _ _ _ _ _ _ _ _ _ _ _ (push ι c));
+        [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 _ _ (RenInv_up _ _ Hρ))|apply (IHusageL3 ρ ι Hρ)
+        |apply (IHusageL4 ρ ι Hρ)|apply (IHusageL5 ρ ι Hρ)|exact H4|]|].
+      + destruct H5 as [Hc1 Hc2]; split; intros z; unfold Usage.push, vadd, vmul.
+        * destruct (ι z); [apply Hc1|apply le_refl].
+        * destruct (ι z); [apply Hc2|]. rewrite mul_0_r, add_0_l. apply le_refl.
+      + intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_prop|]. intros z0; pc ι z0.
+    - now apply ul_prf, (IHusageL ρ ι Hρ).
+    - eapply usageL_eq; [apply ul_pall; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 _ _ (RenInv_up _ _ Hρ))]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_plam; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 _ _ (RenInv_up _ _ Hρ))]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_papp; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+    - eapply usageL_eq; [apply ul_pabsurd; [apply (IHusageL1 ρ ι Hρ)|apply (IHusageL2 ρ ι Hρ)]|].
+      intros z0; pc ι z0.
+  Qed.
+
+  Lemma usageL_shift k δ a : usageL δ a -> usageL (shv R k δ) (ren_term (fun i => k + i) a).
+  Proof.
+    intros H.
+    eapply usageL_eq; [eapply (usageL_ren _ _ H _ (fun y => if Nat.ltb y k then None else Some (y - k)))|].
+    - split.
+      + intros x; cbv beta. destruct (Nat.ltb_spec (k + x) k); [lia|]. f_equal; lia.
+      + intros y x; cbv beta. destruct (Nat.ltb_spec y k); [discriminate|]. intros [= <-]; lia.
+    - intros y; unfold shv, Usage.push; cbv beta. now destruct (Nat.ltb y k).
+  Qed.
+
+  Lemma usageL_wk1 δ a : usageL δ a -> usageL (scons (zero R) δ) (ren_term S a).
+  Proof.
+    intros H. eapply usageL_eq; [eapply (usageL_shift 1); exact H|].
+    intros [|y]; unfold shv; cbn; [reflexivity|]. now rewrite Nat.sub_0_r.
+  Qed.
+
+  Lemma tgt_vtl2 k e d y : vtl (vtl (tgt (S (S k)) e d)) y = tgt k (vtl (vtl e)) d y.
+  Proof. unfold vtl at 1. rewrite (tgt_vtl R (S k) e d (S y)). apply tgt_vtl. Qed.
+
+  Lemma tgt_add' k g g' d y : tgt k (vadd g g') d y = tgt k g d y ⊕ tgt k g' d y.
+  Proof. apply tgt_add. Qed.
+  Lemma tgt_mul' k p g d y : tgt k (vmul p g) d y = p ⊙ tgt k g d y.
+  Proof. apply tgt_mul. Qed.
+  Lemma tgt_vtl' k e d y : tgt k (vtl e) d y = tgt (S k) e d (S y).
+  Proof. symmetry. apply (tgt_vtl R k e d y). Qed.
+
+  Ltac tc := intros ?y; repeat progress (rewrite ?tgt_add', ?tgt_mul', ?tgt_vtl');
+    unfold vadd, vmul, vtl; try reflexivity.
+
+  Lemma usageL_subst γ t : usageL γ t ->
+    forall k a δ, usageL δ a -> usageL (tgt k γ δ) (subst_term (sk k a) t).
+  Proof.
+    induction 1; intros kk aa dd Ha; cbn [subst_term];
+      rewrite ?(ext_term _ _ (up2_sk kk aa)), ?(ext_term _ _ (up_sk kk aa)).
+    - (* variable *)
+      unfold sk. destruct (Nat.compare_spec x kk) as [->|Hlt|Hgt].
+      + eapply usageL_eq; [apply (usageL_shift kk dd aa Ha)|].
+        intros y; unfold tgt, Usage.tgt, rmv, unitv; rewrite Nat.eqb_refl, mul_1_l.
+        destruct (Nat.ltb_spec y kk); destruct (Nat.eqb_spec y kk), (Nat.eqb_spec (S y) kk);
+          try lia; now rewrite add_0_l.
+      + eapply usageL_eq; [apply ul_var|].
+        intros y; unfold tgt, Usage.tgt, rmv, unitv.
+        destruct (Nat.eqb_spec kk x); [lia|]. rewrite mul_0_l, madd_0_r.
+        destruct (Nat.ltb_spec y kk); [reflexivity|].
+        destruct (Nat.eqb_spec y x), (Nat.eqb_spec (S y) x); try lia; reflexivity.
+      + eapply usageL_eq; [apply ul_var|].
+        intros y; unfold tgt, Usage.tgt, rmv, unitv.
+        destruct (Nat.eqb_spec kk x); [lia|]. rewrite mul_0_l, madd_0_r.
+        destruct (Nat.ltb_spec y kk).
+        * destruct (Nat.eqb_spec y x), (Nat.eqb_spec y (Nat.pred x)); try lia; reflexivity.
+        * destruct (Nat.eqb_spec (S y) x), (Nat.eqb_spec y (Nat.pred x)); try lia; reflexivity.
+    - eapply ul_sub; [apply (IHusageL kk aa dd Ha)|]. now apply tgt_mono.
+    - eapply usageL_eq; [apply ul_sort|]. intros y; apply tgt_zero.
+    - eapply usageL_eq; [apply ul_prod; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 (S kk) aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_lam; [apply (IHusageL1 kk aa dd Ha)|]|].
+      + eapply usageL_eq; [apply (IHusageL2 (S kk) aa dd Ha)|]. intros y; now rewrite tgt_scons.
+      + tc.
+    - eapply usageL_eq; [apply ul_app; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 kk aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_nat|]. intros y; apply tgt_zero.
+    - eapply usageL_eq; [apply ul_zero|]. intros y; apply tgt_zero.
+    - now apply ul_succ, (IHusageL kk aa dd Ha).
+    - eapply ul_sub; [apply ul_natelim; [apply (IHusageL1 (S kk) aa dd Ha)|apply (IHusageL2 kk aa dd Ha)
+        |apply (IHusageL3 kk aa dd Ha)|apply (IHusageL4 kk aa dd Ha)]|].
+      intros y. rewrite tgt_add'. eapply le_trans; [apply add_mono; [apply tgt_nr|apply le_refl]|].
+      rewrite tgt_mul', tgt_vtl'. unfold vadd, vmul, vtl. apply le_refl.
+    - eapply usageL_eq; [apply ul_empty|]. intros y; apply tgt_zero.
+    - eapply usageL_eq; [apply ul_emptyelim; [apply (IHusageL1 (S kk) aa dd Ha)|apply (IHusageL2 kk aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_sig; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 (S kk) aa dd Ha)]|]. tc.
+    - eapply ul_sub; [apply ul_pair; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 (S kk) aa dd Ha)
+        |apply (IHusageL3 kk aa dd Ha)|apply (IHusageL4 kk aa dd Ha)]|].
+      intros y. rewrite tgt_add'. eapply le_trans; [apply add_mono; [apply tgt_meet|apply le_refl]|].
+      unfold vmeet. repeat progress (rewrite ?tgt_add', ?tgt_mul', ?tgt_vtl'). unfold vadd, vmul, vtl.
+      apply le_refl.
+    - apply ul_fst; [assumption|apply (IHusageL kk aa dd Ha)].
+    - now apply ul_snd, (IHusageL kk aa dd Ha).
+    - eapply usageL_eq; [apply ul_id; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 kk aa dd Ha)
+        |apply (IHusageL3 kk aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_refl; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 kk aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_idelim; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 kk aa dd Ha)
+        |apply (IHusageL3 (S (S kk)) aa dd Ha)|apply (IHusageL4 kk aa dd Ha)
+        |apply (IHusageL5 kk aa dd Ha)|apply (IHusageL6 kk aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_sigW; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 (S kk) aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_pairW; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 (S kk) aa dd Ha)
+        |apply (IHusageL3 kk aa dd Ha)|apply (IHusageL4 kk aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [eapply (ul_prodrec _ _ _ _ _ _ _ _ (tgt kk d dd));
+        [assumption|assumption|apply (IHusageL1 (S kk) aa dd Ha)|apply (IHusageL2 kk aa dd Ha)|]|].
+      + eapply usageL_eq; [apply (IHusageL3 (S (S kk)) aa dd Ha)|].
+        intros y. rewrite tgt_scons. destruct y as [|y]; cbn; [reflexivity|]. now rewrite tgt_scons.
+      + tc.
+    - now apply ul_list, (IHusageL kk aa dd Ha).
+    - eapply usageL_eq; [apply ul_nil, (IHusageL kk aa dd Ha)|]. tc.
+    - eapply usageL_eq; [apply ul_cons; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 kk aa dd Ha)
+        |apply (IHusageL3 kk aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [eapply (ul_listelim _ _ _ _ _ _ _ _ _ _ _ _ (tgt kk c dd));
+        [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 (S kk) aa dd Ha)|apply (IHusageL3 kk aa dd Ha)
+        |apply (IHusageL4 kk aa dd Ha)|apply (IHusageL5 kk aa dd Ha)|exact H4|]|].
+      + destruct H5 as [Hc1 Hc2]; split.
+        * now apply tgt_mono.
+        * intros z. eapply le_trans; [apply (tgt_mono _ _ _ _ _ Hc2)|].
+          rewrite tgt_add'. unfold vadd. rewrite tgt_mul'. apply le_refl.
+      + tc.
+    - eapply usageL_eq; [apply ul_prop|]. intros y; apply tgt_zero.
+    - now apply ul_prf, (IHusageL kk aa dd Ha).
+    - eapply usageL_eq; [apply ul_pall; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 (S kk) aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_plam; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 (S kk) aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_papp; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 kk aa dd Ha)]|]. tc.
+    - eapply usageL_eq; [apply ul_pabsurd; [apply (IHusageL1 kk aa dd Ha)|apply (IHusageL2 kk aa dd Ha)]|]. tc.
+  Qed.
+
+  (** The case used by β: [t[a..]] for [t] of usage [p, γ] and [a] of usage [δ]. *)
+  Lemma usageL_subst1 p γ δ t a :
+    usageL (scons p γ) t -> usageL δ a -> usageL (vadd γ (vmul p δ)) (subst_term (scons a tRel) t).
+  Proof.
+    intros Ht Ha. erewrite ext_term; [|apply sk0].
+    eapply usageL_eq; [apply (usageL_subst _ _ Ht 0 a δ Ha)|].
+    intros y; unfold tgt, Usage.tgt, rmv, shv, vadd, vmul; cbn. now rewrite Nat.sub_0_r.
+  Qed.
+
+  (** The case used by the β rule of [prodrec]: [u[b .: a..]] for [u] of usage
+      [q, p, γ]. *)
+  Lemma usageL_subst2 p q γ δa δb u a b :
+    usageL (scons q (scons p γ)) u -> usageL δa a -> usageL δb b ->
+    usageL (vadd (vadd γ (vmul p δa)) (vmul q δb)) (subst_term (scons b (scons a tRel)) u).
+  Proof.
+    intros Hu Ha Hb.
+    pose proof (usageL_subst _ _ (usageL_subst _ _ Hu 1 a δa Ha) 0 b δb Hb) as H.
+    rewrite (compSubstSubst_term _ _ (scons b (scons a tRel))) in H.
+    2:{ intros [|[|x]]; cbn; unfold funcomp, sk; cbn; [apply rinstId'_term| |reflexivity].
+        rewrite renSubst_term. apply idSubst_term. intros y; reflexivity. }
+    eapply usageL_eq; [exact H|].
+    intros y; unfold tgt, Usage.tgt, rmv, shv, vadd, vmul; cbn.
+    now rewrite !Nat.sub_0_r, mul_0_r, madd_0_r.
+  Qed.
+End Subst.
 
 (** * The hypotheses of presence are needed
 
