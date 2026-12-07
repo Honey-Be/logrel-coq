@@ -22,7 +22,8 @@ Section UAlgoConvWh.
     subst PEq PRedEq PNeEq ; cbn.
     apply UAlgoConvInduction.
     all: intros ; prod_splitter ; prod_hyp_splitter.
-    all: first [now constructor | now eapply isPrfHead_whnf].
+    all: first [assumption | now constructor | now eapply isPrfHead_whnf
+      | now (eapply whne_tCastSigW; [apply PeanoNat.Nat.eqb_refl|])].
   Qed.
 
 End UAlgoConvWh.
@@ -551,6 +552,40 @@ Section UConvSound.
     intros [] h.
     - eapply termGen' in h as (?&(?&[-> ???])&Hc); eexists; exact Hc.
     - eapply termGen' in h as (?&(?&?&[-> ????])&Hc); eexists; exact Hc.
+    - eapply termGen' in h as (?&[-> ??]&Hc); eexists; exact Hc.
+    - eapply termGen' in h as (?&[-> ?]&Hc); eexists; exact Hc.
+    - eapply termGen' in h as (?&[-> ??????]&Hc); eexists; exact Hc.
+  Qed.
+
+  (** Stage OB: helpers for the stuck equalities and casts. *)
+  Lemma neu_type_univ Γ A : [Γ |-[de] A] -> whne A -> [Γ |-[de] A : U].
+  Proof.
+    intros h w; inversion h; subst; refold; try solve [inversion w]; assumption.
+  Qed.
+
+  Lemma neu_ih_at_l Γ m n T' :
+    (∑ T, [Γ |-[de] m ~ n : T]) -> [Γ |-[de] m : T'] -> [Γ |-[de] m ~ n : T'].
+  Proof.
+    intros [T h] ht.
+    eapply neuConvConv; [exact h|].
+    destruct (conv_neu_typing_unique _ _ _ _ h) as [_ hl _].
+    now eapply hl.
+  Qed.
+
+  Lemma neu_ih_at_r Γ m n T' :
+    (∑ T, [Γ |-[de] m ~ n : T]) -> [Γ |-[de] n : T'] -> [Γ |-[de] m ~ n : T'].
+  Proof.
+    intros [T h] ht.
+    eapply neuConvConv; [exact h|].
+    now eapply conv_neu_typing.
+  Qed.
+
+  Lemma pairW_gr Γ g A0 B0 a b gr A B :
+    [Γ |-[de] tPairW g A0 B0 a b : tSigW gr A B] -> g = gr.
+  Proof.
+    intros (?&[-> ????]&hc)%termGen'.
+    unshelve eapply ty_conv_inj in hc; try constructor.
+    cbn in hc; now destruct hc.
   Qed.
 
   Lemma uconv_sound_decl :
@@ -962,6 +997,166 @@ Section UConvSound.
     - intros * HA [IHA_ty _] * [Hconcl]%dup.
       eapply neuPAbsurdCongAlg_prem0, IHA_ty in Hconcl.
       eexists; now eapply neuPAbsurdCongAlg_concl.
+    (* Stage OB: stuck equalities. *)
+    - intros * wA wA' _ IHA _ [_ IHa] _ [_ IHb] * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA ha hb]&_).
+      eapply termGen' in hr as (?&[-> hA' ha' hb']&_).
+      assert (hAA : [Γ |-[de] A ~ A' : U]).
+      { eapply neu_ih_at_l; [eapply IHA; split; eexists; now eapply neu_type_univ|].
+        now eapply neu_type_univ. }
+      assert [Γ |-[de] A' ≅ A] by (eapply TypeSym, convUniv, conv_neu_sound; tea).
+      eexists; eapply neuConvEq; tea.
+      + eapply IHa; split; tea; now eapply wfTermConv.
+      + eapply IHb; split; tea; now eapply wfTermConv.
+    - intros * _ IHa _ [_ IHb] * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> _ ha hb]&_).
+      eapply termGen' in hr as (?&[-> _ ha' hb']&_).
+      eexists; eapply neuConvEqNatL.
+      + eapply neu_ih_at_l; [eapply IHa; split; eexists; eassumption|exact ha].
+      + eapply IHb; split; tea.
+    - intros * _ IHb * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> _ _ hb]&_).
+      eapply termGen' in hr as (?&[-> _ _ hb']&_).
+      eexists; eapply neuConvEqNatZeroR.
+      eapply neu_ih_at_l; [eapply IHb; split; eexists; eassumption|exact hb].
+    - intros * _ [_ IHm] _ IHb * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> _ hm hb]&_).
+      eapply termGen' in hr as (?&[-> _ hm' hb']&_).
+      eapply obs_succ_inv in hm; eapply obs_succ_inv in hm'.
+      eexists; eapply neuConvEqNatSuccR.
+      + eapply IHm; split; tea.
+      + eapply neu_ih_at_l; [eapply IHb; split; eexists; eassumption|exact hb].
+    - intros * _ [IHA _] _ IHa _ [_ IHb] * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hLA ha hb]&_).
+      eapply termGen' in hr as (?&[-> hLA' ha' hb']&_).
+      assert [Γ |-[de] A ≅ A'] by (eapply IHA; split; now eapply list_ty_inv).
+      assert (hLL : [Γ |-[de] tList A ≅ tList A']) by now eapply TypeListCong.
+      eexists; eapply neuConvEqListL; tea.
+      + eapply neu_ih_at_l; [eapply IHa; split; eexists; eassumption|exact ha].
+      + eapply IHb; split; tea.
+        eapply wfTermConv; [exact hb'|now eapply TypeSym].
+    - intros * _ [IHA _] _ IHb * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hLA hn hb]&_).
+      eapply termGen' in hr as (?&[-> hLA' hn' hb']&_).
+      assert [Γ |-[de] A ≅ A'] by (eapply IHA; split; now eapply list_ty_inv).
+      assert (hLL : [Γ |-[de] tList A ≅ tList A']) by now eapply TypeListCong.
+      eexists; eapply neuConvEqListNilR; tea.
+      + eapply termNilCongAlg_concl; split; tea.
+        eapply wfTermConv; [exact hn'|now eapply TypeSym].
+      + eapply neu_ih_at_l; [eapply IHb; split; eexists; eassumption|exact hb].
+    - intros * _ [IHA _] _ [_ IHh] _ [_ IHt] _ IHb * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hLA hc hb]&_).
+      eapply termGen' in hr as (?&[-> hLA' hc' hb']&_).
+      assert [Γ |-[de] A ≅ A'] by (eapply IHA; split; now eapply list_ty_inv).
+      assert (hLL : [Γ |-[de] tList A ≅ tList A']) by now eapply TypeListCong.
+      assert (hcc : [Γ |-[de] tCons A0 h t : tList A] × [Γ |-[de] tCons A0' h' t' : tList A])
+        by (split; [exact hc|eapply wfTermConv; [exact hc'|now eapply TypeSym]]).
+      assert [Γ |-[de] h ≅ h' : A] by (eapply IHh, termConsCongAlg_prem0; exact hcc).
+      eexists; eapply neuConvEqListConsR; tea.
+      + eapply termConsCongAlg_concl; [tea| |exact hcc].
+        eapply IHt, termConsCongAlg_prem1; [tea|exact hcc].
+      + eapply neu_ih_at_l; [eapply IHb; split; eexists; eassumption|exact hb].
+    - intros * _ [IHA _] _ [IHB _] _ IHa _ [_ IHb] * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hS ha hb]&_).
+      eapply termGen' in hr as (?&[-> hS' ha' hb']&_).
+      assert [Γ |-[de] A ≅ A'] by (eapply IHA, typeSigWCongAlg_prem0; split; tea).
+      assert [Γ,, A |-[de] B ≅ B'] by (eapply IHB, typeSigWCongAlg_prem1; tea; split; tea).
+      assert (hSS : [Γ |-[de] tSigW gr A B ≅ tSigW gr A' B'])
+        by (eapply TypeSigWCong; tea; exact (fst (sigW_ty_inv _ _ _ hS))).
+      eexists; eapply neuConvEqSigWL; tea.
+      + eapply neu_ih_at_l; [eapply IHa; split; eexists; eassumption|exact ha].
+      + eapply IHb; split; tea.
+        eapply wfTermConv; [exact hb'|now eapply TypeSym].
+    - intros * _ [IHA _] _ [IHB _] _ [_ IHa1] _ [_ IHa2] _ IHb * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hS hp hb]&_).
+      eapply termGen' in hr as (?&[-> hS' hp' hb']&_).
+      assert [Γ |-[de] A ≅ A'] by (eapply IHA, typeSigWCongAlg_prem0; split; tea).
+      assert [Γ,, A |-[de] B ≅ B'] by (eapply IHB, typeSigWCongAlg_prem1; tea; split; tea).
+      assert (hSS : [Γ |-[de] tSigW gr A B ≅ tSigW gr A' B'])
+        by (eapply TypeSigWCong; tea; exact (fst (sigW_ty_inv _ _ _ hS))).
+      assert (hp'' : [Γ |-[de] tPairW g0' A0' B0' a1' a2' : tSigW gr A B])
+        by (eapply wfTermConv; [exact hp'|now eapply TypeSym]).
+      pose proof (pairW_gr _ _ _ _ _ _ _ _ _ hp) as ->.
+      pose proof (pairW_gr _ _ _ _ _ _ _ _ _ hp'') as ->.
+      assert (hpp : [Γ |-[de] tPairW gr A0 B0 a1 a2 : tSigW gr A B]
+        × [Γ |-[de] tPairW gr A0' B0' a1' a2' : tSigW gr A B]) by (split; tea).
+      assert [Γ |-[de] a1 ≅ a1' : A] by (eapply IHa1, termPairWCongAlg_prem0; exact hpp).
+      eexists; eapply neuConvEqSigWR; tea.
+      + eapply termPairWCongAlg_concl; [tea| |exact hpp].
+        eapply IHa2, termPairWCongAlg_prem1; [tea|exact hpp].
+      + eapply neu_ih_at_l; [eapply IHb; split; eexists; eassumption|exact hb].
+    - intros * wA wA' _ IHA _ [IHB _] * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA hB]&_).
+      eapply termGen' in hr as (?&[-> hA' hB']&_).
+      eexists; eapply neuConvEqTyL.
+      + eapply neu_ih_at_l; [eapply IHA; split; eexists; now eapply neu_type_univ|].
+        now eapply neu_type_univ.
+      + eapply IHB; split; tea.
+    - intros * hhA hhA' _ [IHA _] wB wB' _ IHB * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA hB]&_).
+      eapply termGen' in hr as (?&[-> hA' hB']&_).
+      eexists; eapply neuConvEqTyR; tea.
+      + eapply IHA; split; tea.
+      + eapply neu_ih_at_l; [eapply IHB; split; eexists; now eapply neu_type_univ|].
+        now eapply neu_type_univ.
+    (* Stage OB: stuck casts. *)
+    - intros * wc wc' wA wA' _ IHA _ [IHB _] _ IHt * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA hB he ht]&_).
+      eapply termGen' in hr as (?&[-> hA' hB' he' ht']&_).
+      eexists; eapply neuConvCastL; tea.
+      + eapply neu_ih_at_l; [eapply IHA; split; eexists; now eapply neu_type_univ|].
+        now eapply neu_type_univ.
+      + eapply IHB; split; tea.
+      + eapply neu_ih_at_l; [eapply IHt; split; eexists; eassumption|exact ht].
+    - intros * hhA hhA' _ [IHA _] wB wB' _ IHB _ [_ IHt] * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA hB he ht]&_).
+      eapply termGen' in hr as (?&[-> hA' hB' he' ht']&_).
+      assert [Γ |-[de] A ≅ A'] by (eapply IHA; split; tea).
+      eexists; eapply neuConvCastR; tea.
+      + eapply neu_ih_at_l; [eapply IHB; split; eexists; now eapply neu_type_univ|].
+        now eapply neu_type_univ.
+      + eapply IHt; split; tea.
+        eapply wfTermConv; [exact ht'|now eapply TypeSym].
+    - intros * ?????? _ [IHA _] _ [IHB _] _ [_ IHt] * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA hB he ht]&_).
+      eapply termGen' in hr as (?&[-> hA' hB' he' ht']&_).
+      assert [Γ |-[de] A ≅ A'] by (eapply IHA; split; tea).
+      eexists; eapply neuConvCastHead; tea.
+      + eapply IHB; split; tea.
+      + eapply IHt; split; tea.
+        eapply wfTermConv; [exact ht'|now eapply TypeSym].
+    - intros * _ [IHS _] _ [IHS2 _] _ IHt * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA hB he ht]&_).
+      eapply termGen' in hr as (?&[-> hA' hB' he' ht']&_).
+      eexists; eapply neuConvCastSigW; tea.
+      + eapply IHS; split; tea.
+      + eapply IHS2; split; tea.
+      + eapply neu_ih_at_l; [eapply IHt; split; eexists; eassumption|exact ht].
+    - intros * _ [IHS _] _ [IHS2 _] _ IHt * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA hB he ht]&_).
+      eapply termGen' in hr as (?&[-> hA' hB' he' ht']&_).
+      eexists; eapply neuConvCastList; tea.
+      + eapply IHS; split; tea.
+      + eapply IHS2; split; tea.
+      + eapply neu_ih_at_l; [eapply IHt; split; eexists; eassumption|exact ht].
+    - intros * _ [IHS _] _ [IHS2 _] _ IHt * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA hB he ht]&_).
+      eapply termGen' in hr as (?&[-> hA' hB' he' ht']&_).
+      eexists; eapply neuConvCastId; tea.
+      + eapply IHS; split; tea.
+      + eapply IHS2; split; tea.
+      + eapply neu_ih_at_l; [eapply IHt; split; eexists; eassumption|exact ht].
+    (* Stage OB: Cast-Refl on neutrals. *)
+    - intros * wc _ [IHAB _] _ IHt * [[? hl] [? hr]].
+      eapply termGen' in hl as (?&[-> hA hB he ht]&_).
+      eexists; eapply neuConvCastReflL; tea.
+      + eapply IHAB; split; tea.
+      + eapply neu_ih_at_l; [eapply IHt; split; eexists; eassumption|exact ht].
+    - intros * wc _ [IHAB _] _ IHt * [[? hl] [? hr]].
+      eapply termGen' in hr as (?&[-> hA hB he ht]&_).
+      eexists; eapply neuConvCastReflR; tea.
+      + eapply IHAB; split; tea.
+      + eapply neu_ih_at_r; [eapply IHt; split; eexists; eassumption|exact ht].
   Qed.
 
 End UConvSound.
