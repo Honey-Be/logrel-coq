@@ -26,9 +26,10 @@
       [1 ≠ 0] and [p ∧ q = 0 → p = q = 0] follow, [wbz_one], [wbz_meet]),
     - [bz ≠ 0], and
     - [decode g = 0 → g = 0] (only the code [0] denotes the grade [0]).
-    The last three are needed ([presence_needs_bz], [presence_needs_decode],
-    [presence_needs_rfv]): the map's PRESENCE blocker (stage-O mapping, graded-prop area)
-    lists four counterexamples to presence as stated in grade-rocq's L; (c), a code
+    The last two are needed ([presence_needs_bz], [presence_needs_decode]), and so is the
+    restriction to relevant occurrences ([presence_needs_rfv]); no lemma here shows the
+    need for each well-behaved-zero law.  The map's PRESENCE blocker (stage-O mapping,
+    graded-prop area) lists four counterexamples to presence as stated in grade-rocq's L; (c), a code
     [g ≠ 0] with [decode g = 0], and (d), an argument at grade [0], concern the subject and
     are [presence_needs_decode] and [presence_needs_rfv]; (a) (no context closure) and (b)
     (a type known only up to conversion) concern the type of a typed term and need typing,
