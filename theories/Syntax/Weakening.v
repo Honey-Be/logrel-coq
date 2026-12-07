@@ -458,6 +458,39 @@ Proof. now bsimpl. Qed.
 Lemma wk_pairW {gr A B a b Γ Δ} (ρ : Δ ≤ Γ) : tPairW gr A⟨ρ⟩ B⟨wk_up A ρ⟩ a⟨ρ⟩ b⟨ρ⟩ = (tPairW gr A B a b)⟨ρ⟩.
 Proof. now bsimpl. Qed.
 
+(** Stage O: weakening of the grade-0 shapes.  The codomain (body, second-component type)
+    [B0⟨↑⟩] of a grade-0 former weakens to [B0⟨ρ⟩⟨↑⟩], so the weakened former is again in
+    the grade-0 shape, with [B0⟨ρ⟩] in the weakened outer context. *)
+
+Lemma wk_shift0 {A t0 Γ Δ} (ρ : Δ ≤ Γ) : t0⟨↑⟩⟨wk_up A ρ⟩ = t0⟨ρ⟩⟨↑⟩.
+Proof. now bsimpl. Qed.
+
+Lemma wk_prod0 {gr A B0 Γ Δ} (ρ : Δ ≤ Γ) : tProd gr A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩ = (tProd gr A B0⟨↑⟩)⟨ρ⟩.
+Proof. now bsimpl. Qed.
+
+Lemma wk_sig0 {gr A B0 Γ Δ} (ρ : Δ ≤ Γ) : tSig gr A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩ = (tSig gr A B0⟨↑⟩)⟨ρ⟩.
+Proof. now bsimpl. Qed.
+
+Lemma wk_sigW0 {gr A B0 Γ Δ} (ρ : Δ ≤ Γ) : tSigW gr A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩ = (tSigW gr A B0⟨↑⟩)⟨ρ⟩.
+Proof. now bsimpl. Qed.
+
+Lemma wk_lam0 {gr A t0 Γ Δ} (ρ : Δ ≤ Γ) : tLambda gr A⟨ρ⟩ t0⟨ρ⟩⟨↑⟩ = (tLambda gr A t0⟨↑⟩)⟨ρ⟩.
+Proof. now bsimpl. Qed.
+
+Lemma wk_pair0 {gr A B0 a b Γ Δ} (ρ : Δ ≤ Γ) :
+  tPair gr A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩ a⟨ρ⟩ b⟨ρ⟩ = (tPair gr A B0⟨↑⟩ a b)⟨ρ⟩.
+Proof. now bsimpl. Qed.
+
+Lemma wk_pairW0 {gr A B0 a b Γ Δ} (ρ : Δ ≤ Γ) :
+  tPairW gr A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩ a⟨ρ⟩ b⟨ρ⟩ = (tPairW gr A B0⟨↑⟩ a b)⟨ρ⟩.
+Proof. now bsimpl. Qed.
+
+(** The [prodrec] branch shape [u0⟨upRen ↑⟩] under the branch weakening
+    [wk_up B (wk_up A ρ)]: [u0] lives in [Γ,, B0] and weakens along [wk_up B0 ρ]. *)
+Lemma wk_upshift0 {A B B0 u0 Γ Δ} (ρ : Δ ≤ Γ) :
+  u0⟨upRen_term_term ↑⟩⟨wk_up B (wk_up A ρ)⟩ = u0⟨wk_up B0 ρ⟩⟨upRen_term_term ↑⟩.
+Proof. bsimpl. apply extRen_term; intros [|n]; reflexivity. Qed.
+
 Lemma prodRecMotive_subst gr A B C σ :
   (prodRecMotive gr A B C)[up_term_term (up_term_term σ)] =
   prodRecMotive gr A[σ] B[up_term_term σ] C[up_term_term σ].

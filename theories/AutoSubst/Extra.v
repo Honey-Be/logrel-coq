@@ -138,3 +138,148 @@ Definition pImp (P Q : term) : term := tPall (tPrf P) Q⟨↑⟩.
 
 Equations Derive NoConfusion EqDec for sort.
 Equations Derive NoConfusion Subterm EqDec for term.
+(** ** Stage O: the grade-0 shapes
+
+    At a zero grade ([is0 g = true]) binders are non-dependent: a codomain, a body or a
+    second-component type is [t0⟨↑⟩] for a [t0] in the outer context, and a [prodrec]
+    branch is [u0⟨upRen ↑⟩] (it does not use the first component).  The lemmas below are
+    the rewrites these shapes need; the decision procedure ([unlift]), the side conditions
+    ([Shaped], [ShapedU]) and [irr_eq] are in [Syntax.GradeZero]. *)
+
+Lemma shift_inj {t u : term} : t⟨↑⟩ = u⟨↑⟩ -> t = u.
+Proof.
+  intros e.
+  rewrite <- (shift_one_eq t (tRel 0)), <- (shift_one_eq u (tRel 0)).
+  now rewrite e.
+Qed.
+
+Lemma upshift_retract (u : term) :
+  u⟨upRen_term_term ↑⟩[tRel 0 .: (tRel 0 .: (↑ >> tRel))] = u.
+Proof.
+  asimpl. etransitivity. 2: apply instId'_term.
+  apply ext_term; intros [|n]; reflexivity.
+Qed.
+
+Lemma upRen_shift_inj {t u : term} : t⟨upRen_term_term ↑⟩ = u⟨upRen_term_term ↑⟩ -> t = u.
+Proof.
+  intros e.
+  rewrite <- (upshift_retract t), <- (upshift_retract u).
+  now rewrite e.
+Qed.
+
+Lemma shift_scons_eq (t a : term) (σ : nat -> term) : t⟨↑⟩[a .: σ] = t[σ].
+Proof. now asimpl. Qed.
+
+Lemma shift_upRen_eq (t : term) (ρ : nat -> nat) :
+  t⟨↑⟩⟨upRen_term_term ρ⟩ = t⟨ρ⟩⟨↑⟩.
+Proof. now asimpl. Qed.
+
+(** The [prodrec] branch shape [u0⟨upRen ↑⟩]. *)
+
+Lemma upshift_upRen_eq (u : term) (ρ : nat -> nat) :
+  u⟨upRen_term_term ↑⟩⟨upRen_term_term (upRen_term_term ρ)⟩ =
+  u⟨upRen_term_term ρ⟩⟨upRen_term_term ↑⟩.
+Proof.
+  asimpl. apply extRen_term; intros [|n]; reflexivity.
+Qed.
+
+Lemma upshift_up_eq (u : term) (σ : nat -> term) :
+  u⟨upRen_term_term ↑⟩[up_term_term (up_term_term σ)] =
+  u[up_term_term σ]⟨upRen_term_term ↑⟩.
+Proof.
+  asimpl. apply ext_term; intros [|n]; cbn; [reflexivity|].
+  unfold funcomp. now asimpl.
+Qed.
+
+Lemma upshift_scons2_eq (u a b : term) (σ : nat -> term) :
+  u⟨upRen_term_term ↑⟩[b .: (a .: σ)] = u[b .: σ].
+Proof.
+  asimpl. apply ext_term; intros [|n]; reflexivity.
+Qed.
+
+Lemma upshift_beta (u a b : term) : u⟨upRen_term_term ↑⟩[b .: a..] = u[b..].
+Proof. apply upshift_scons2_eq. Qed.
+
+(** Renaming and substitution of the grade-0 type and term formers. *)
+
+Lemma ren_prod0 g A B0 (ρ : nat -> nat) :
+  (tProd g A B0⟨↑⟩)⟨ρ⟩ = tProd g A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩.
+Proof. now asimpl. Qed.
+
+Lemma ren_sig0 g A B0 (ρ : nat -> nat) :
+  (tSig g A B0⟨↑⟩)⟨ρ⟩ = tSig g A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩.
+Proof. now asimpl. Qed.
+
+Lemma ren_sigW0 g A B0 (ρ : nat -> nat) :
+  (tSigW g A B0⟨↑⟩)⟨ρ⟩ = tSigW g A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩.
+Proof. now asimpl. Qed.
+
+Lemma ren_lam0 g A t0 (ρ : nat -> nat) :
+  (tLambda g A t0⟨↑⟩)⟨ρ⟩ = tLambda g A⟨ρ⟩ t0⟨ρ⟩⟨↑⟩.
+Proof. now asimpl. Qed.
+
+Lemma ren_pair0 g A B0 a b (ρ : nat -> nat) :
+  (tPair g A B0⟨↑⟩ a b)⟨ρ⟩ = tPair g A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩ a⟨ρ⟩ b⟨ρ⟩.
+Proof. now asimpl. Qed.
+
+Lemma ren_pairW0 g A B0 a b (ρ : nat -> nat) :
+  (tPairW g A B0⟨↑⟩ a b)⟨ρ⟩ = tPairW g A⟨ρ⟩ B0⟨ρ⟩⟨↑⟩ a⟨ρ⟩ b⟨ρ⟩.
+Proof. now asimpl. Qed.
+
+Lemma subst_prod0 g A B0 (σ : nat -> term) :
+  (tProd g A B0⟨↑⟩)[σ] = tProd g A[σ] B0[σ]⟨↑⟩.
+Proof. now asimpl. Qed.
+
+Lemma subst_sig0 g A B0 (σ : nat -> term) :
+  (tSig g A B0⟨↑⟩)[σ] = tSig g A[σ] B0[σ]⟨↑⟩.
+Proof. now asimpl. Qed.
+
+Lemma subst_sigW0 g A B0 (σ : nat -> term) :
+  (tSigW g A B0⟨↑⟩)[σ] = tSigW g A[σ] B0[σ]⟨↑⟩.
+Proof. now asimpl. Qed.
+
+Lemma subst_lam0 g A t0 (σ : nat -> term) :
+  (tLambda g A t0⟨↑⟩)[σ] = tLambda g A[σ] t0[σ]⟨↑⟩.
+Proof. now asimpl. Qed.
+
+Lemma subst_pair0 g A B0 a b (σ : nat -> term) :
+  (tPair g A B0⟨↑⟩ a b)[σ] = tPair g A[σ] B0[σ]⟨↑⟩ a[σ] b[σ].
+Proof. now asimpl. Qed.
+
+Lemma subst_pairW0 g A B0 a b (σ : nat -> term) :
+  (tPairW g A B0⟨↑⟩ a b)[σ] = tPairW g A[σ] B0[σ]⟨↑⟩ a[σ] b[σ].
+Proof. now asimpl. Qed.
+
+#[local] Ltac shape0_simpl :=
+  asimpl; unfold funcomp; cbn beta; rewrite ?rinstInst'_term; reflexivity.
+
+(** The eliminators' step types at a shifted (constant) motive are themselves in the
+    grade-0 shape: with [P = P0⟨↑⟩] the outer [Π] of [elimSuccHypTy] (resp. both outer
+    [Π]s of [elimConsHypTy]) are non-dependent. *)
+
+Lemma elimSuccHypTy_shape0 gp gq P0 :
+  elimSuccHypTy gp gq P0⟨↑⟩ = tProd gp tNat (arr gq P0 P0)⟨↑⟩.
+Proof. unfold elimSuccHypTy. shape0_simpl. Qed.
+
+Lemma elimConsHypTy_shape0 gp gq gr A P0 :
+  elimConsHypTy gp gq gr A P0⟨↑⟩ =
+  tProd gp A (tProd gq (tList A) (arr gr P0 P0)⟨↑⟩)⟨↑⟩.
+Proof. unfold elimConsHypTy, consVars. shape0_simpl. Qed.
+
+Lemma elimConsHypTy_shape0' gp gq gr A P0 :
+  elimConsHypTy gp gq gr A P0⟨↑⟩ =
+  tProd gp A (tProd gq (tList A⟨↑⟩) (arr gr P0 P0)⟨↑⟩⟨↑⟩).
+Proof. unfold elimConsHypTy, consVars. shape0_simpl. Qed.
+
+(** The pair of the [prodrec] branch at a shifted second-component type is a pair in the
+    grade-0 shape (its type annotation is [B0⟨↑⟩⟨↑⟩⟨↑⟩]), so at grade 0 the branch type
+    [prodRecMotive] is the motive at a grade-0 pair. *)
+
+Lemma pairWVars_shape0 gr A B0 :
+  pairWVars gr A B0⟨↑⟩ = tPairW gr A⟨↑⟩⟨↑⟩ B0⟨↑⟩⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0).
+Proof. unfold pairWVars. shape0_simpl. Qed.
+
+Lemma prodRecMotive_shape0 gr A B0 C :
+  prodRecMotive gr A B0⟨↑⟩ C =
+  C[tPairW gr A⟨↑⟩⟨↑⟩ B0⟨↑⟩⟨↑⟩⟨↑⟩ (tRel 1) (tRel 0) .: (↑ >> (↑ >> tRel))].
+Proof. unfold prodRecMotive. now rewrite pairWVars_shape0. Qed.
