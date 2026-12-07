@@ -147,6 +147,8 @@ theories/Graded/CountFund.v
 theories/Graded/CountInst.v
 theories/Graded/CountRT.v
 theories/Graded/CountExamples.v
+theories/Graded/RhoMod.v
+theories/Graded/RhoCount.v
 
 theories/PropLogic/Connectives.v
 theories/PropLogic/Rules.v
