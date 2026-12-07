@@ -246,8 +246,12 @@ Lemma le_rho p q : le Rho_mod p q <-> le RT (remb p) (remb q).
 Proof. apply rle_remb. Qed.
 
 (** * The names *)
-Lemma exact_wf n : oleb n (Some n) = true.
-Proof. apply Nat.leb_refl. Qed.
+(** A proof of [b = true] that computes to [eq_refl] on a closed [b], so that closed
+    names and codes are canonical ([rdecode 2 = rone] by conversion). *)
+Definition true_canon (b : bool) : b = true -> b = true :=
+  match b as b' return b' = true -> b' = true with true => fun _ => eq_refl | false => fun H => H end.
+
+Definition exact_wf n : oleb n (Some n) = true := true_canon _ (Nat.leb_refl n).
 
 Definition rrho (a : nat) (b : ninf) (H : oleb a b = true) : Rho := Some (mkI a b H).
 Definition rexact (n : nat) : Rho := Some (mkI n (Some n) (exact_wf n)).   (* n = ρ_{n,n} *)
@@ -280,7 +284,7 @@ Proof.
 Qed.
 
 Definition icode (m : nat) : I :=
-  match Cantor.of_nat m with (a, k) => mkI a (icode_hi a k) (icode_wf a k) end.
+  match Cantor.of_nat m with (a, k) => mkI a (icode_hi a k) (true_canon _ (icode_wf a k)) end.
 
 (** The code table of the interval grades: code [0] is the grade [0]. *)
 Definition rdecode (g : grade) : Rho := match g with 0 => None | S m => Some (icode m) end.
@@ -315,10 +319,7 @@ Proof. intros Hg H. apply Hg, rdecode_zero_iff, H. Qed.
 Lemma rdecode_table :
   rdecode 1 = reps /\ rdecode 2 = rone /\ rdecode 3 = romega /\ rdecode 4 = rexact 2 /\
   rdecode 5 = rpi /\ rdecode 6 = ralpha.
-Proof.
-  repeat split; cbv [rdecode icode reps rone romega rexact rpi ralpha iomega itop ione izero]; cbn;
-    f_equal; apply I_ext; reflexivity.
-Qed.
+Proof. repeat split; exact eq_refl. Qed.
 
 (** * Counting laws *)
 Lemma rt_laws : CountLaws RT.
