@@ -46,7 +46,31 @@ Section Symmetry.
     destruct ΠA; cbn in *; unshelve econstructor.
     6,7: eassumption.
     1,2: now symmetry.
-    now eapply symPoly.
+    1: now eapply symPoly.
+    assumption.
+  Defined.
+
+  (** Stage O: the non-dependent polynomials of the grade-0 formers. *)
+  Definition symArr {Γ l A A' B B'} (ΠA : ArrRed Γ l A A' B B')
+    (ihdom: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.shpRed ΠA ρ h))
+    (ihcod: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.posRed ΠA ρ h))
+      : ArrRed Γ l A' A B' B.
+  Proof.
+    unshelve econstructor.
+    * intros; now unshelve eapply symRed, ihdom.
+    * intros; now unshelve eapply symRed, ihcod.
+  Defined.
+
+  Definition symParamRedTy0 {T Γ l A A'} (ΠA : ParamRedTy0 T Γ l A A')
+    (ihdom: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.shpRed ΠA ρ h))
+    (ihcod: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.posRed ΠA ρ h))
+      : ParamRedTy0 T Γ l A' A.
+  Proof.
+    destruct ΠA; cbn in *; unshelve econstructor.
+    6,7: eassumption.
+    1,2: now symmetry.
+    1: now eapply symArr.
+    assumption.
   Defined.
 
   Section SymΠ.
@@ -201,6 +225,140 @@ Section Symmetry.
     Definition symLRΣw : sym (LRSigW' ΣA).
     Proof. exists (LRSigW' symΣw); intros; cbn; split; eapply symSigWRedTmEq. Qed.
   End SymΣw.
+
+  (** Stage O: the grade-0 formers.  Their codomain does not depend on an argument, so the
+      symmetric codomain needs no irrelevance; in the Π0 relation the two arguments of
+      [eqApp] swap places. *)
+  Section SymΠ0.
+    Context {Γ l A A'} (ΠA : [Γ ||-Π0<l> A ≅ A'])
+      (ihdom: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.shpRed ΠA ρ h))
+      (ihcod: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.posRed ΠA ρ h)).
+
+    Let symΠ := symParamRedTy0 ΠA ihdom ihcod.
+
+    Definition symIsLRFun0 {t} : isLRFun0 ΠA t <≈> isLRFun0 symΠ t.
+    Proof.
+      split.
+      - intros [???? Rbody|].
+        * lam_lrfun0; tea.
+          1: etransitivity; tea; eapply ParamRedTy0.eqdom.
+          intros ? a b ρ h ha hb.
+          eapply ihcod, Rbody; now eapply ihdom.
+        * constructor; eapply convneu_conv; tea; first [exact (ParamRedTy0.eq ΠA) | exact (ParamRedTy0.eq symΠ) | exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣ)].
+      - intros [???? Rbody|].
+        * lam_lrfun0; tea.
+          1: etransitivity; tea; eapply ParamRedTy0.eqdom.
+          intros ? a b ρ h ha hb.
+          eapply ihcod, Rbody; now eapply ihdom.
+        * constructor; eapply convneu_conv; tea; first [exact (ParamRedTy0.eq ΠA) | exact (ParamRedTy0.eq symΠ) | exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣ)].
+    Qed.
+
+    Definition symPiRedTm0 {t} : PiRedTm0 ΠA t <≈> PiRedTm0 symΠ t.
+    Proof.
+      split; intros [?? ?%symIsLRFun0]; econstructor; tea.
+      all: eapply redtmwf_conv; tea; first [exact (ParamRedTy0.eq ΠA) | exact (ParamRedTy0.eq symΠ) | exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣ)].
+    Defined.
+
+    Definition symPiRedTmEq0 {t u} : PiRedTmEq0 ΠA t u <≈> PiRedTmEq0 symΠ u t.
+    Proof.
+      split; intros []; unshelve econstructor; try now eapply symPiRedTm0.
+      1,3: cbn; eapply convtm_conv; [now symmetry| first [exact (ParamRedTy0.eq ΠA) | exact (ParamRedTy0.eq symΠ) | exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣ) | exact (ParamRedTy0.eq symΣw)]].
+      all: cbn; intros; eapply ihcod, eqApp; now eapply ihdom.
+    Qed.
+
+    Definition symLRΠ0 : sym (LRPi0' ΠA).
+    Proof. exists (LRPi0' symΠ); intros; cbn; split; eapply symPiRedTmEq0. Qed.
+  End SymΠ0.
+
+  Section SymΣ0.
+    Context {Γ l A A'} (ΣA : [Γ ||-Σ0<l> A ≅ A'])
+      (ihdom: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.shpRed ΣA ρ h))
+      (ihcod: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.posRed ΣA ρ h)).
+
+    Let symΣ := symParamRedTy0 ΣA ihdom ihcod.
+
+    (** The two codomains are convertible in [Γ] (escape of the codomain at [wk_id]). *)
+    Lemma sym0_codconv : [Γ |- ParamRedTy0.codL ΣA ≅ ParamRedTy0.codR ΣA].
+    Proof.
+      assert (wfΓ : [|- Γ]) by (destruct (ParamRedTy0.redL ΣA); gtyping).
+      pose proof (escapeEq (ArrRed.posRed ΣA wk_id wfΓ)) as e.
+      now rewrite 2!wk_id_ren_on in e.
+    Qed.
+
+    Definition symIsLRPair0 {t} : isLRPair0 ΣA t <≈> isLRPair0 symΣ t.
+    Proof.
+      pose proof sym0_codconv.
+      pose proof (ParamRedTy0.eqdom ΣA).
+      split.
+      - intros [?????? r2|].
+        * pair_lrpair0; tea.
+          + etransitivity; tea; now symmetry.
+          + now eapply ty_conv.
+          + etransitivity; tea; now symmetry.
+          + intros; now eapply ihcod.
+        * constructor; eapply convneu_conv; tea; first [exact (ParamRedTy0.eq ΠA) | exact (ParamRedTy0.eq symΠ) | exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣ)].
+      - intros [?????? r2|].
+        * pair_lrpair0; tea.
+          + etransitivity; tea.
+          + eapply ty_conv; tea; now symmetry.
+          + etransitivity; tea.
+          + intros; now eapply ihcod.
+        * constructor; eapply convneu_conv; tea; first [exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣ)].
+    Qed.
+
+    Definition symSigRedTm0 {t} : SigRedTm0 ΣA t <≈> SigRedTm0 symΣ t.
+    Proof.
+      split; intros [?? ?%symIsLRPair0]; econstructor; tea.
+      all: eapply redtmwf_conv; tea; first [exact (ParamRedTy0.eq ΠA) | exact (ParamRedTy0.eq symΠ) | exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣ)].
+    Defined.
+
+    Definition symSigRedTmEq0 {t u} : SigRedTmEq0 ΣA t u <≈> SigRedTmEq0 symΣ u t.
+    Proof.
+      split; intros []; unshelve econstructor; try now eapply symSigRedTm0.
+      1,3: cbn; eapply convtm_conv; [now symmetry| first [exact (ParamRedTy0.eq ΠA) | exact (ParamRedTy0.eq symΠ) | exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣ) | exact (ParamRedTy0.eq symΣw)]].
+      all: cbn; intros; now eapply ihcod.
+    Qed.
+
+    Definition symLRΣ0 : sym (LRSig0' ΣA).
+    Proof. exists (LRSig0' symΣ); intros; cbn; split; eapply symSigRedTmEq0. Qed.
+  End SymΣ0.
+
+  Section SymΣw0.
+    Context {Γ l A A'} (ΣA : [Γ ||-Σw0<l> A ≅ A'])
+      (ihdom: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.shpRed ΣA ρ h))
+      (ihcod: forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]), sym (ArrRed.posRed ΣA ρ h)).
+
+    Let symΣw := symParamRedTy0 ΣA ihdom ihcod.
+
+    (** The unary reducibility of the two first components swaps; they stay unrelated. *)
+    Lemma symSigWPropEq0 {t u} : SigWPropEq0 ΣA t u <≈> SigWPropEq0 symΣw u t.
+    Proof.
+      pose proof (ParamRedTy0.eq ΣA).
+      split.
+      - intros [?????????????? r1 r1' r2|].
+        * pairw_req0; tea; cbn in *.
+          1,2: etransitivity; [now symmetry|]; tea.
+          1,2: intros; now eapply ihdom.
+          intros; now eapply ihcod.
+        * constructor; eapply symNeNf, NeNf.conv_; tea.
+      - intros [?????????????? r1 r1' r2|].
+        * pairw_req0; tea; cbn in *.
+          1,2: etransitivity; tea.
+          1,2: intros; now eapply ihdom.
+          intros; now eapply ihcod.
+        * constructor; eapply symNeNf, NeNf.conv_; tea; now symmetry.
+    Qed.
+
+    Lemma symSigWRedTmEq0 {t u} : SigWRedTmEq0 ΣA t u <≈> SigWRedTmEq0 symΣw u t.
+    Proof.
+      split; intros [????? ?%symSigWPropEq0]; econstructor; tea.
+      3,6: eapply convtm_conv; [now symmetry|]; first [exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣw)].
+      all: eapply redtmwf_conv; tea; first [exact (ParamRedTy0.eq ΣA) | exact (ParamRedTy0.eq symΣw)].
+    Qed.
+
+    Definition symLRΣw0 : sym (LRSigW0' ΣA).
+    Proof. exists (LRSigW0' symΣw); intros; cbn; split; eapply symSigWRedTmEq0. Qed.
+  End SymΣw0.
 
   Section SymId.
   Context {Γ l A B} (IA: [Γ ||-Id< l > A ≅ B]) (ihdom:  sym (IdRedTy.tyRed IA)).
@@ -366,6 +524,10 @@ Section Symmetry.
         all: first [eapply redtmwf_conv; tea; eapply convty_term, convtm_prf; first [eassumption | now symmetry]
           | intros hn; eapply convneu_conv; [first [now apply nel | now apply ner]|];
             eapply convty_term, convtm_prf; first [eassumption | now symmetry]].
+    (* Stage O: the grade-0 formers *)
+    - intros ΠA ihdom ihcod ih; eapply symLRΠ0; intros; eauto.
+    - intros ΣA ihdom ihcod ih; eapply symLRΣ0; intros; eauto.
+    - intros ΣA ihdom ihcod ih; eapply symLRΣw0; intros; eauto.
   Qed.
 
 
