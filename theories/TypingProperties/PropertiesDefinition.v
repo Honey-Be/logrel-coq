@@ -57,18 +57,30 @@ Section Properties.
       ∑ T'', [Γ |- T ⤳* T''] × isType T'' ;
   }.
 
+  (** Stage O: at grade 0 the codomains are shifted and convertible in [Γ]. The algorithm
+      compares grade-0 codomains in [Γ], and the clause in [Γ,, A] alone does not give that
+      without strengthening. *)
+  Definition codom0_conv (Γ : context) (gr : grade) (B B' : term) : Type :=
+    is0 gr = true -> ∑ B0 B0', [× B = B0⟨↑⟩, B' = B0'⟨↑⟩ & [Γ |- B0 ≅ B0']].
+
+  Definition codom0_convU (Γ : context) (gr : grade) (B B' : term) : Type :=
+    is0 gr = true -> ∑ B0 B0', [× B = B0⟨↑⟩, B' = B0'⟨↑⟩ & [Γ |- B0 ≅ B0' : U]].
+
   Definition type_hd_view (Γ : context) {T T' : term}
     (nfT : isType T) (nfT' : isType T') : Type :=
 
     match nfT, nfT' with
       | @UnivType s, @UnivType s' => s = s'
-      | @ProdType gr A B, @ProdType gr' A' B' => [× gr' = gr, [Γ |- A' ≅ A] & [Γ,, A' |- B ≅ B']]
+      | @ProdType gr A B, @ProdType gr' A' B' =>
+        [× gr' = gr, [Γ |- A' ≅ A], [Γ,, A' |- B ≅ B'] & codom0_conv Γ gr B B']
       | NatType, NatType => True
       | EmptyType, EmptyType => True
       | NeType _, NeType _ => [Γ |- T ≅ T' : U]
-      | @SigType gr A B, @SigType gr' A' B' => [× gr = gr', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']]
+      | @SigType gr A B, @SigType gr' A' B' =>
+        [× gr = gr', [Γ |- A ≅ A'], [Γ,, A |- B ≅ B'] & codom0_conv Γ gr B B']
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A'], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
-      | @SigWType gr A B, @SigWType gr' A' B' => [× gr = gr', [Γ |- A ≅ A'] & [Γ,, A |- B ≅ B']]
+      | @SigWType gr A B, @SigWType gr' A' B' =>
+        [× gr = gr', [Γ |- A ≅ A'], [Γ,, A |- B ≅ B'] & codom0_conv Γ gr B B']
       | @ListType A, @ListType A' => [Γ |- A ≅ A']
       | PropSortType, PropSortType => True
       | @PrfType P, @PrfType P' => [Γ |- P ≅ P' : tProp]
@@ -92,14 +104,17 @@ Section Properties.
   Definition univ_hd_view (Γ : context) {T T' : term} (nfT : isType T) (nfT' : isType T') : Type :=
     match nfT, nfT' with
       | @UnivType s, @UnivType s' => False
-      | @ProdType gr A B, @ProdType gr' A' B' => [× gr' = gr, [Γ |- A' ≅ A : U] & [Γ,, A' |- B ≅ B' : U]]
+      | @ProdType gr A B, @ProdType gr' A' B' =>
+        [× gr' = gr, [Γ |- A' ≅ A : U], [Γ,, A' |- B ≅ B' : U] & codom0_convU Γ gr B B']
       | NatType, NatType => True
       | EmptyType, EmptyType => True
       | NeType _, NeType _ => [Γ |- T ≅ T' : U]
-      | @SigType gr A B, @SigType gr' A' B' => [× gr = gr', [Γ |- A ≅ A' : U] & [Γ,, A |- B ≅ B' : U]]
+      | @SigType gr A B, @SigType gr' A' B' =>
+        [× gr = gr', [Γ |- A ≅ A' : U], [Γ,, A |- B ≅ B' : U] & codom0_convU Γ gr B B']
 
       | @IdType A x y, @IdType A' x' y' => [× [Γ |- A ≅ A' : U], [Γ |- x ≅ x' : A] & [Γ |- y ≅ y' : A]]
-      | @SigWType gr A B, @SigWType gr' A' B' => [× gr = gr', [Γ |- A ≅ A' : U] & [Γ,, A |- B ≅ B' : U]]
+      | @SigWType gr A B, @SigWType gr' A' B' =>
+        [× gr = gr', [Γ |- A ≅ A' : U], [Γ,, A |- B ≅ B' : U] & codom0_convU Γ gr B B']
       | @ListType A, @ListType A' => [Γ |- A ≅ A' : U]
       | @PrfType P, @PrfType P' => [Γ |- P ≅ P' : tProp]
       | _, _ => False
@@ -153,7 +168,8 @@ Section Properties.
 
 
   (** Weak pairs: the annotations of each pair are convertible (as Σ types) to the type at which
-      the pairs are compared, and the components are convertible. *)
+      the pairs are compared, and the components are convertible. Stage O: at grade 0 the
+      first components are only typed, not compared ([tPairW 0 ℕ ℕ 0 0 ≅ tPairW 0 ℕ ℕ 1 0]). *)
   Definition pairW_hd_view (Γ : context) (gr : grade) (A B : term) {t t' : term}
     (nft : isPairW t) (nft' : isPairW t') : Type :=
     match nft, nft' with
@@ -161,7 +177,9 @@ Section Properties.
         [× gr0 = gr, gr1 = gr,
           [Γ |- tSigW gr A B ≅ tSigW gr A0 B0],
           [Γ |- tSigW gr A B ≅ tSigW gr A1 B1],
-          [Γ |- a ≅ a' : A] &
+          (is0 gr = false -> [Γ |- a ≅ a' : A]),
+          [Γ |- a : A],
+          [Γ |- a' : A] &
           [Γ |- b ≅ b' : B[a..]]]
       | NePairW _, NePairW _ => [Γ |- t ≅ t' : tSigW gr A B]
       | _, _ => False
@@ -291,7 +309,12 @@ Section Properties.
   Definition ne_view (Γ : context) (T : term) {n n' : term} (ne : whne n) (ne' : whne n') : Type :=
   match ne, ne' with
     | @whne_tRel v, @whne_tRel v' => ∑ T', [× v' = v, in_ctx Γ v T' & [Γ |- T' ≅ T] ]
-    | @whne_tApp gr t u _, @whne_tApp gr' t' u' _ => ∑ A B, [× gr' = gr, [Γ |- t ≅ t' : tProd gr A B], [Γ |- u ≅ u' : A] & [Γ |- B[u..] ≅ T]]
+    (* Stage O: grade-0 arguments are only typed, not compared ([neuConvApp0]). *)
+    | @whne_tApp gr t u _, @whne_tApp gr' t' u' _ =>
+      ∑ A B, [× gr' = gr, [Γ |- t ≅ t' : tProd gr A B],
+        [Γ |- u : A], [Γ |- u' : A],
+        (is0 gr = false -> [Γ |- u ≅ u' : A]) &
+        [Γ |- B[u..] ≅ T]]
     | @whne_tNatElim gp gq P hz hs n _, @whne_tNatElim gp' gq' P' hz' hs' n' _ =>
       [× gp' = gp, gq' = gq, [Γ |- n ≅ n' : tNat],
         [Γ ,, tNat |- P ≅ P'],
@@ -304,6 +327,7 @@ Section Properties.
         [Γ |- e ≅ e' : tEmpty] &
         [Γ |- P[e..] ≅ T]]
         
+    (* Stage O: vacuous at grade 0, where [tFst] is not typable ([fst0_untypable]). *)
     | @whne_tFst gr p _, @whne_tFst gr' p' _ => ∑ A B, [× gr' = gr, [Γ |- p ≅ p' : tSig gr A B] & [Γ |- A ≅ T]]
     | @whne_tSnd gr p _, @whne_tSnd gr' p' _ => ∑ A B, [× gr' = gr, [Γ |- p ≅ p' : tSig gr A B] & [Γ |- B[(tFst gr p)..] ≅ T]]
 
