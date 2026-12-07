@@ -1,0 +1,778 @@
+(** * Stage J8 / OB5: η-long normal forms — the relation, its generic properties, and an
+    executable normaliser
+
+    Every well-typed term has an η-long normal form, computed by a type-directed relation that
+    follows the typed algorithmic conversion of the fork: at a Π type a term is normalised by
+    η-expansion, at a Σ type through its projections, at [Prf P] every proof has the same normal
+    form [nProof] (definitional proof irrelevance), and elsewhere the term is reduced to a
+    weak-head normal form whose subterms are normalised.  Normal forms are written in an
+    annotation-free syntax [nf]: like algorithmic conversion, they forget the type annotations of
+    [λ], [refl] (with its Forded indices and proof), weak pairs, [nil], [cons], and the
+    annotations of the eliminators of [Id] and [List] that the scrutinee's type fixes.
+
+    Stage OB (observational equality) adds the stuck equalities [tEq], [tEqTy] and the stuck
+    casts [tCast].  A stuck cast between types with the same normal form is identified with its
+    argument (Cast-Refl): the rule [nfNeCastRefl] gives it the normal form of its argument.  The
+    other cast rules record the normal forms of both types, and ask for them to differ, so that
+    normal forms stay unique.  Since Cast-Refl is a conversion rule, the Refl rule also asks for
+    an evidence [RC Γ A B] that the two types are convertible: the relation is a family indexed
+    by [RC].  The executable normaliser of this file computes the relation with [RC] trivial
+    ([rcU]); the theorems of [EtaLong] use the relation with [RC] declarative conversion. *)
+From Stdlib Require Import Lia PeanoNat.
+From LogRel Require Import Utils Syntax.All GenericTyping AlgorithmicJudgments.
+
+(** ** Normal forms *)
+
+Inductive nf : Set :=
+  (** types and codes of types *)
+  | nU | nNat | nEmpty | nProp
+  | nProd (g : grade) (A B : nf) | nSig (g : grade) (A B : nf) | nSigW (g : grade) (A B : nf)
+  | nId (A x y : nf) | nList (A : nf) | nPrf (P : nf) | nPall (A B : nf)
+  (** introduction forms; [nLam] and [nPair] are the η-long forms at Π and Σ *)
+  | nZero | nSucc (t : nf) | nLam (t : nf) | nPair (a b : nf) | nRefl | nPairW (a b : nf)
+  | nNil | nCons (hd tl : nf)
+  (** every proof *)
+  | nProof
+  (** neutrals *)
+  | nRel (n : nat) | nApp (g : grade) (m t : nf)
+  | nNatElim (gp gq : grade) (P hz hs m : nf) | nEmptyElim (P m : nf)
+  | nFst (g : grade) (m : nf) | nSnd (g : grade) (m : nf)
+  | nIdElim (P hr m : nf) | nProdRec (r g : grade) (C m u : nf)
+  | nListElim (gp gq gr : grade) (P hn hc m : nf) | nPAbsurd (A : nf)
+  (** Stage OB: stuck equalities and casts *)
+  | nEq (A a b : nf) | nEqTy (A B : nf) | nCast (A B t : nf).
+
+Definition nf_eq_dec (v w : nf) : {v = w} + {v <> w}.
+Proof. decide equality; apply grade_eq_dec. Defined.
+
+(** The neutral normal forms. *)
+Definition ne_nf (v : nf) : Prop :=
+  match v with
+  | nRel _ | nApp _ _ _ | nNatElim _ _ _ _ _ _ | nEmptyElim _ _ | nFst _ _ | nSnd _ _
+  | nIdElim _ _ _ | nProdRec _ _ _ _ _ | nListElim _ _ _ _ _ _ _ | nPAbsurd _
+  | nEq _ _ _ | nEqTy _ _ | nCast _ _ _ => True
+  | _ => False
+  end.
+
+(** The heads of the normal forms of types, as [head_eqb] for terms. *)
+Definition nf_head_eqb (v w : nf) : bool :=
+  match v, w with
+  | nU, nU | nNat, nNat | nEmpty, nEmpty | nProp, nProp => true
+  | nProd g _ _, nProd g' _ _ | nSig g _ _, nSig g' _ _ | nSigW g _ _, nSigW g' _ _ => Nat.eqb g g'
+  | nId _ _ _, nId _ _ _ | nList _, nList _ | nPrf _, nPrf _ => true
+  | _, _ => false
+  end.
+
+(** ** The normalisation relation *)
+
+(** [NfTy RC Γ A v]: the type [A] has normal form [v]; [NfNe RC Γ T m v]: the neutral [m] has
+    normal form [v] and inferred type [T]; [NfTm RC Γ A t v]: the term [t] at type [A] has
+    normal form [v].  The [Red] variants take weak-head normal inputs.  [RC Γ A B] is the
+    evidence asked by Cast-Refl that [A] and [B] are convertible. *)
+Section NfRel.
+Context {RC : context -> term -> term -> Type}.
+
+Inductive NfTy : context -> term -> nf -> Type :=
+  | nfTy {Γ A A' v} : [A ⤳* A'] -> NfTyRed Γ A' v -> NfTy Γ A v
+with NfTyRed : context -> term -> nf -> Type :=
+  | nfTyPi {Γ gr A B a b} : NfTy Γ A a -> NfTy (Γ,,A) B b -> NfTyRed Γ (tProd gr A B) (nProd gr a b)
+  | nfTyU {Γ} : NfTyRed Γ U nU
+  | nfTyNat {Γ} : NfTyRed Γ tNat nNat
+  | nfTyEmpty {Γ} : NfTyRed Γ tEmpty nEmpty
+  | nfTySig {Γ gr A B a b} : NfTy Γ A a -> NfTy (Γ,,A) B b -> NfTyRed Γ (tSig gr A B) (nSig gr a b)
+  | nfTyId {Γ A x y a vx vy} : NfTy Γ A a -> NfTm Γ A x vx -> NfTm Γ A y vy ->
+      NfTyRed Γ (tId A x y) (nId a vx vy)
+  | nfTySigW {Γ gr A B a b} : NfTy Γ A a -> NfTy (Γ,,A) B b -> NfTyRed Γ (tSigW gr A B) (nSigW gr a b)
+  | nfTyList {Γ A a} : NfTy Γ A a -> NfTyRed Γ (tList A) (nList a)
+  | nfTyNeu {Γ M T v} : whne M -> NfNe Γ T M v -> NfTyRed Γ M v
+  | nfTyProp {Γ} : NfTyRed Γ tProp nProp
+  | nfTyPrf {Γ P v} : NfTm Γ tProp P v -> NfTyRed Γ (tPrf P) (nPrf v)
+with NfNe : context -> term -> term -> nf -> Type :=
+  | nfNeVar {Γ n decl} : in_ctx Γ n decl -> NfNe Γ decl (tRel n) (nRel n)
+  | nfNeApp {Γ gr m t A B vm vt} : NfNeRed Γ (tProd gr A B) m vm -> NfTm Γ A t vt ->
+      NfNe Γ B[t..] (tApp gr m t) (nApp gr vm vt)
+  | nfNeNatElim {Γ gp gq n P hz hs vn vP vz vs} : NfNeRed Γ tNat n vn -> NfTy (Γ,,tNat) P vP ->
+      NfTm Γ P[tZero..] hz vz -> NfTm Γ (elimSuccHypTy gp gq P) hs vs ->
+      NfNe Γ P[n..] (tNatElim gp gq P hz hs n) (nNatElim gp gq vP vz vs vn)
+  | nfNeEmptyElim {Γ P e vP ve} : NfNeRed Γ tEmpty e ve -> NfTy (Γ,,tEmpty) P vP ->
+      NfNe Γ P[e..] (tEmptyElim P e) (nEmptyElim vP ve)
+  | nfNeFst {Γ gr m A B vm} : NfNeRed Γ (tSig gr A B) m vm -> NfNe Γ A (tFst gr m) (nFst gr vm)
+  | nfNeSnd {Γ gr m A B vm} : NfNeRed Γ (tSig gr A B) m vm ->
+      NfNe Γ B[(tFst gr m)..] (tSnd gr m) (nSnd gr vm)
+  | nfNeIdElim {Γ A A'' x x'' P hr y y'' e ve vP vr} : NfNeRed Γ (tId A'' x'' y'') e ve ->
+      NfTy (Γ,, A,, tId A⟨@wk1 Γ A⟩ x⟨@wk1 Γ A⟩ (tRel 0)) P vP ->
+      NfTm Γ P[(reflAt A x) .: x..] hr vr ->
+      NfNe Γ P[e .: y..] (tIdElim A x P hr y e) (nIdElim vP vr ve)
+  | nfNeProdRec {Γ r gr A B C n u vn vC vu} : NfNeRed Γ (tSigW gr A B) n vn ->
+      NfTy (Γ,, tSigW gr A B) C vC -> NfTm (Γ,, A,, B) (prodRecMotive gr A B C) u vu ->
+      NfNe Γ C[n..] (tProdRec r gr C n u) (nProdRec r gr vC vn vu)
+  | nfNeListElim {Γ gp gq gr A A'' P hn hc n vn vP vhn vhc} : NfNeRed Γ (tList A'') n vn ->
+      NfTy (Γ,, tList A) P vP -> NfTm Γ P[(tNil A)..] hn vhn -> NfTm Γ (elimConsHypTy gp gq gr A P) hc vhc ->
+      NfNe Γ P[n..] (tListElim gp gq gr A P hn hc n) (nListElim gp gq gr vP vhn vhc vn)
+  | nfNePAbsurd {Γ A e vA} : NfTy Γ A vA -> NfNe Γ A (tPAbsurd A e) (nPAbsurd vA)
+  (** Stage OB: stuck equalities, one rule per algorithmic neutral rule. *)
+  | nfNeEq {Γ A a b vA va vb} : whne A -> NfNeRed Γ U A vA -> NfTm Γ A a va -> NfTm Γ A b vb ->
+      NfNe Γ tProp (tEq A a b) (nEq vA va vb)
+  | nfNeEqNatL {Γ a b va vb} : NfNeRed Γ tNat a va -> NfTm Γ tNat b vb ->
+      NfNe Γ tProp (tEq tNat a b) (nEq nNat va vb)
+  | nfNeEqNatZeroR {Γ b vb} : NfNeRed Γ tNat b vb ->
+      NfNe Γ tProp (tEq tNat tZero b) (nEq nNat nZero vb)
+  | nfNeEqNatSuccR {Γ m b vm vb} : NfTm Γ tNat m vm -> NfNeRed Γ tNat b vb ->
+      NfNe Γ tProp (tEq tNat (tSucc m) b) (nEq nNat (nSucc vm) vb)
+  | nfNeEqListL {Γ A A'' a b vA va vb} : NfTy Γ A vA -> NfNeRed Γ (tList A'') a va ->
+      NfTm Γ (tList A) b vb -> NfNe Γ tProp (tEq (tList A) a b) (nEq (nList vA) va vb)
+  | nfNeEqListNilR {Γ A A'' A0 b vA vb} : NfTy Γ A vA -> NfNeRed Γ (tList A'') b vb ->
+      NfNe Γ tProp (tEq (tList A) (tNil A0) b) (nEq (nList vA) nNil vb)
+  | nfNeEqListConsR {Γ A A'' A0 h t b vA vh vt vb} : NfTy Γ A vA -> NfTm Γ A h vh ->
+      NfTm Γ (tList A) t vt -> NfNeRed Γ (tList A'') b vb ->
+      NfNe Γ tProp (tEq (tList A) (tCons A0 h t) b) (nEq (nList vA) (nCons vh vt) vb)
+  | nfNeEqSigWL {Γ gr A B T a b vA vB va vb} : NfTy Γ A vA -> NfTy (Γ,,A) B vB ->
+      NfNeRed Γ T a va -> NfTm Γ (tSigW gr A B) b vb ->
+      NfNe Γ tProp (tEq (tSigW gr A B) a b) (nEq (nSigW gr vA vB) va vb)
+  | nfNeEqSigWR {Γ gr A B T g0 A0 B0 a1 a2 b vA vB va1 va2 vb} : NfTy Γ A vA ->
+      NfTy (Γ,,A) B vB -> NfTm Γ A a1 va1 -> NfTm Γ B[a1..] a2 va2 -> NfNeRed Γ T b vb ->
+      NfNe Γ tProp (tEq (tSigW gr A B) (tPairW g0 A0 B0 a1 a2) b)
+        (nEq (nSigW gr vA vB) (nPairW va1 va2) vb)
+  | nfNeEqTyL {Γ A B vA vB} : whne A -> NfNeRed Γ U A vA -> NfTy Γ B vB ->
+      NfNe Γ tProp (tEqTy A B) (nEqTy vA vB)
+  | nfNeEqTyR {Γ A B vA vB} : isHeadType A -> NfTy Γ A vA -> whne B -> NfNeRed Γ U B vB ->
+      NfNe Γ tProp (tEqTy A B) (nEqTy vA vB)
+  (** Stage OB: stuck casts between types with different normal forms, one rule per algorithmic
+      neutral rule. *)
+  | nfNeCastL {Γ A B T e t vA vB vt} : whne (tCast A B e t) -> whne A -> NfNeRed Γ U A vA ->
+      NfTy Γ B vB -> NfNeRed Γ T t vt -> vA <> vB -> NfNe Γ B (tCast A B e t) (nCast vA vB vt)
+  | nfNeCastR {Γ A B e t vA vB vt} : isHeadType A -> NfTy Γ A vA -> whne B -> NfNeRed Γ U B vB ->
+      NfTm Γ A t vt -> vA <> vB -> NfNe Γ B (tCast A B e t) (nCast vA vB vt)
+  | nfNeCastHead {Γ A B e t vA vB vt} : isHeadType A -> isHeadType B -> head_eqb A B = false ->
+      NfTy Γ A vA -> NfTy Γ B vB -> NfTm Γ A t vt -> vA <> vB ->
+      NfNe Γ B (tCast A B e t) (nCast vA vB vt)
+  | nfNeCastSigW {Γ gr A B C D T e t vS vT vt} : NfTy Γ (tSigW gr A B) vS ->
+      NfTy Γ (tSigW gr C D) vT -> NfNeRed Γ T t vt -> vS <> vT ->
+      NfNe Γ (tSigW gr C D) (tCast (tSigW gr A B) (tSigW gr C D) e t) (nCast vS vT vt)
+  | nfNeCastList {Γ A C T e t vS vT vt} : NfTy Γ (tList A) vS -> NfTy Γ (tList C) vT ->
+      NfNeRed Γ T t vt -> vS <> vT ->
+      NfNe Γ (tList C) (tCast (tList A) (tList C) e t) (nCast vS vT vt)
+  | nfNeCastId {Γ A x y C u v T e t vS vT vt} : NfTy Γ (tId A x y) vS -> NfTy Γ (tId C u v) vT ->
+      NfNeRed Γ T t vt -> vS <> vT ->
+      NfNe Γ (tId C u v) (tCast (tId A x y) (tId C u v) e t) (nCast vS vT vt)
+  (** Cast-Refl: a stuck cast between types with the same normal form, convertible by [RC],
+      has the normal form of its argument. *)
+  | nfNeCastRefl {Γ A B T e t a v} : whne (tCast A B e t) -> NfTy Γ A a -> NfTy Γ B a ->
+      RC Γ A B -> NfNe Γ T t v -> NfNe Γ B (tCast A B e t) v
+with NfNeRed : context -> term -> term -> nf -> Type :=
+  | nfNeRed {Γ m A A' v} : NfNe Γ A m v -> [A ⤳* A'] -> whnf A' -> NfNeRed Γ A' m v
+with NfTm : context -> term -> term -> nf -> Type :=
+  | nfTm {Γ t t' A A' v} : [A ⤳* A'] -> [t ⤳* t'] -> NfTmRed Γ A' t' v -> NfTm Γ A t v
+with NfTmRed : context -> term -> term -> nf -> Type :=
+  | nfTmPi {Γ gr A B a b} : NfTm Γ U A a -> NfTm (Γ,,A) U B b ->
+      NfTmRed Γ U (tProd gr A B) (nProd gr a b)
+  | nfTmNat {Γ} : NfTmRed Γ U tNat nNat
+  | nfTmZero {Γ} : NfTmRed Γ tNat tZero nZero
+  | nfTmSucc {Γ t v} : NfTm Γ tNat t v -> NfTmRed Γ tNat (tSucc t) (nSucc v)
+  | nfTmEmpty {Γ} : NfTmRed Γ U tEmpty nEmpty
+  | nfTmFun {Γ gr f A B v} : whnf f -> NfTm (Γ,,A) B (eta_expand gr f) v ->
+      NfTmRed Γ (tProd gr A B) f (nLam v)
+  | nfTmSig {Γ gr A B a b} : NfTm Γ U A a -> NfTm (Γ,,A) U B b ->
+      NfTmRed Γ U (tSig gr A B) (nSig gr a b)
+  | nfTmPair {Γ gr p A B va vb} : whnf p -> NfTm Γ A (tFst gr p) va ->
+      NfTm Γ B[(tFst gr p)..] (tSnd gr p) vb -> NfTmRed Γ (tSig gr A B) p (nPair va vb)
+  | nfTmId {Γ A x y a vx vy} : NfTm Γ U A a -> NfTm Γ A x vx -> NfTm Γ A y vy ->
+      NfTmRed Γ U (tId A x y) (nId a vx vy)
+  | nfTmRefl {Γ A A' x x' y y' p} : NfTmRed Γ (tId A' x' y') (tRefl A x y p) nRefl
+  | nfTmSigW {Γ gr A B a b} : NfTm Γ U A a -> NfTm (Γ,,A) U B b ->
+      NfTmRed Γ U (tSigW gr A B) (nSigW gr a b)
+  | nfTmPairW {Γ gr A B A' B' a b va vb} : NfTm Γ A a va -> NfTm Γ B[a..] b vb ->
+      NfTmRed Γ (tSigW gr A B) (tPairW gr A' B' a b) (nPairW va vb)
+  | nfTmList {Γ A a} : NfTm Γ U A a -> NfTmRed Γ U (tList A) (nList a)
+  | nfTmNil {Γ A A'} : NfTmRed Γ (tList A) (tNil A') nNil
+  | nfTmCons {Γ A A' hd tl vh vt} : NfTm Γ A hd vh -> NfTm Γ (tList A) tl vt ->
+      NfTmRed Γ (tList A) (tCons A' hd tl) (nCons vh vt)
+  | nfTmNeu {Γ m T P v} : NfNe Γ T m v -> isPosType P -> NfTmRed Γ P m v
+  | nfTmPrfTy {Γ P v} : NfTm Γ tProp P v -> NfTmRed Γ U (tPrf P) (nPrf v)
+  | nfTmPall {Γ A B a b} : NfTy Γ A a -> NfTm (Γ,,A) tProp B b -> NfTmRed Γ tProp (tPall A B) (nPall a b)
+  | nfTmPrf {Γ P t T v} : whnf t -> (whne t -> NfNe Γ T t v) -> NfTmRed Γ (tPrf P) t nProof.
+
+Scheme
+  Minimality for NfTy Sort Type with
+  Minimality for NfTyRed Sort Type with
+  Minimality for NfNe Sort Type with
+  Minimality for NfNeRed Sort Type with
+  Minimality for NfTm Sort Type with
+  Minimality for NfTmRed Sort Type.
+
+Combined Scheme NfInd from NfTy_rect_nodep, NfTyRed_rect_nodep, NfNe_rect_nodep,
+  NfNeRed_rect_nodep, NfTm_rect_nodep, NfTmRed_rect_nodep.
+
+Definition NfIndConcl (PTy PTyRed : context -> term -> nf -> Type)
+  (PNe PNeRed PTm PTmRed : context -> term -> term -> nf -> Type) : Type :=
+  Datatypes.prod (forall Γ A v, NfTy Γ A v -> PTy Γ A v) (Datatypes.prod (forall Γ A v, NfTyRed Γ A v -> PTyRed Γ A v)
+  (Datatypes.prod (forall Γ T m v, NfNe Γ T m v -> PNe Γ T m v) (Datatypes.prod (forall Γ T m v, NfNeRed Γ T m v -> PNeRed Γ T m v)
+  (Datatypes.prod (forall Γ A t v, NfTm Γ A t v -> PTm Γ A t v) (forall Γ A t v, NfTmRed Γ A t v -> PTmRed Γ A t v))))).
+
+End NfRel.
+
+Arguments NfTy : clear implicits.
+Arguments NfTyRed : clear implicits.
+Arguments NfNe : clear implicits.
+Arguments NfNeRed : clear implicits.
+Arguments NfTm : clear implicits.
+Arguments NfTmRed : clear implicits.
+Arguments NfIndConcl : clear implicits.
+
+(** The two instances: no evidence (the executable normaliser), and declarative conversion
+    (the theorems of [EtaLong]). *)
+Definition rcU : context -> term -> term -> Type := fun _ _ _ => unit.
+
+(** ** Weak-head shape *)
+
+Lemma head_whnf {A} : isHeadType A -> whnf A.
+Proof. destruct 1; constructor. Qed.
+
+Section Generic.
+Context {RC : context -> term -> term -> Type}.
+
+Lemma nf_wh : NfIndConcl RC (fun _ _ _ => unit) (fun _ A _ => isType A)
+  (fun _ _ m _ => whne m) (fun _ T m _ => whne m × whnf T)
+  (fun _ _ _ _ => unit) (fun _ A t _ => isType A × whnf t).
+Proof.
+  apply NfInd.
+  all: intros; prod_splitter; prod_hyp_splitter.
+  all: try solve [now constructor | eauto using isPosType_isType | econstructor; eauto using Nat.eqb_refl].
+Qed.
+
+Lemma nf_ne_whne {Γ T m v} : NfNe RC Γ T m v -> whne m.
+Proof. destruct nf_wh as (_&_&h&_); apply h. Qed.
+
+Lemma nf_ner_wh {Γ T m v} : NfNeRed RC Γ T m v -> whne m × whnf T.
+Proof. destruct nf_wh as (_&_&_&h&_); apply h. Qed.
+
+Lemma nf_tyr_wh {Γ A v} : NfTyRed RC Γ A v -> isType A.
+Proof. destruct nf_wh as (_&h&_); apply h. Qed.
+
+Lemma nf_tmr_wh {Γ A t v} : NfTmRed RC Γ A t v -> isType A × whnf t.
+Proof. destruct nf_wh as (_&_&_&_&_&h); apply h. Qed.
+
+(** The normal form of a neutral is a neutral normal form. *)
+Lemma nf_ne_out_all : NfIndConcl RC (fun _ _ _ => unit) (fun _ _ _ => unit)
+  (fun _ _ _ v => ne_nf v) (fun _ _ _ v => ne_nf v) (fun _ _ _ _ => unit) (fun _ _ _ _ => unit).
+Proof. apply NfInd; intros; first [exact tt | exact I | assumption]. Qed.
+
+Lemma nf_ne_out {Γ T m v} : NfNe RC Γ T m v -> ne_nf v.
+Proof. destruct nf_ne_out_all as (_&_&h&_); apply h. Qed.
+
+Lemma nf_ner_out {Γ T m v} : NfNeRed RC Γ T m v -> ne_nf v.
+Proof. destruct nf_ne_out_all as (_&_&_&h&_); apply h. Qed.
+
+(** Inversions of the reduction steps. *)
+
+Lemma nfTy_inv {Γ A v} : NfTy RC Γ A v -> ∑ A', [A ⤳* A'] × NfTyRed RC Γ A' v.
+Proof. intros h; destruct h; eexists; split; eassumption. Qed.
+
+Lemma nfNeRed_inv {Γ T m v} : NfNeRed RC Γ T m v -> ∑ T0, [× NfNe RC Γ T0 m v, [T0 ⤳* T] & whnf T].
+Proof. intros h; destruct h; eexists; split; eassumption. Qed.
+
+Lemma nfTm_inv {Γ A t v} : NfTm RC Γ A t v -> ∑ A' t', [× [A ⤳* A'], [t ⤳* t'] & NfTmRed RC Γ A' t' v].
+Proof. intros h; destruct h; do 2 eexists; split; eassumption. Qed.
+
+Lemma nf_ty_whnf {Γ A v} : whnf A -> NfTy RC Γ A v -> NfTyRed RC Γ A v.
+Proof. intros w h; destruct (nfTy_inv h) as [A' [r h']]; now rewrite (red_whnf _ _ r w). Qed.
+
+(** A neutral type's normal form is the normal form of the neutral. *)
+Lemma ne_to_ty {Γ T A v} : NfNeRed RC Γ T A v -> NfTy RC Γ A v.
+Proof.
+  intros h; destruct (nfNeRed_inv h) as [T0 [h0 _ _]].
+  econstructor; [reflexivity|]; econstructor; [now eapply nf_ne_whne|exact h0].
+Qed.
+
+Lemma nf_ty_ne_inv {Γ A v} : whne A -> NfTy RC Γ A v -> ∑ T, NfNe RC Γ T A v.
+Proof.
+  intros w h; eapply nf_ty_whnf in h; [|now constructor].
+  inversion h; subst; try solve [inversion w]; eexists; eassumption.
+Qed.
+
+(** ** Heads of the normal forms of types *)
+
+Lemma nf_ty_head_not_ne {Γ A v} : isHeadType A -> NfTy RC Γ A v -> ~ ne_nf v.
+Proof.
+  intros hd h; eapply nf_ty_whnf in h; [|now eapply head_whnf].
+  destruct hd; inversion h; subst; try solve [intros []];
+  match goal with w : whne _ |- _ => exfalso; inversion w end.
+Qed.
+
+Lemma nf_ty_whne_ne {Γ A v} : whne A -> NfTy RC Γ A v -> ne_nf v.
+Proof. intros w h; destruct (nf_ty_ne_inv w h) as [T h']; now eapply nf_ne_out. Qed.
+
+Lemma nf_head_eqb_spec {Γ Δ A B a b} : isHeadType A -> isHeadType B ->
+  NfTy RC Γ A a -> NfTy RC Δ B b -> nf_head_eqb a b = head_eqb A B.
+Proof.
+  intros hA hB ha hb.
+  eapply nf_ty_whnf in ha; [|now eapply head_whnf].
+  eapply nf_ty_whnf in hb; [|now eapply head_whnf].
+  destruct hA; inversion ha; subst; try (match goal with w : whne _ |- _ => exfalso; inversion w end);
+  destruct hB; inversion hb; subst; try (match goal with w : whne _ |- _ => exfalso; inversion w end);
+  reflexivity.
+Qed.
+
+Lemma nf_ty_head_neq {Γ Δ A B a b} : isHeadType A -> isHeadType B -> head_eqb A B = false ->
+  NfTy RC Γ A a -> NfTy RC Δ B b -> a <> b.
+Proof.
+  intros hA hB e ha hb ->.
+  pose proof (nf_head_eqb_spec hA hB ha hb) as e1.
+  pose proof (nf_head_eqb_spec hA hA ha ha) as e2.
+  rewrite e1 in e2; rewrite e in e2.
+  destruct hA; cbn in e2; rewrite ?Nat.eqb_refl in e2; discriminate.
+Qed.
+
+(** The normal forms of a head type and a neutral type differ. *)
+Lemma nf_ty_head_ne_neq {Γ Δ A B a b} : isHeadType A -> whne B ->
+  NfTy RC Γ A a -> NfTy RC Δ B b -> a <> b.
+Proof.
+  intros hA wB ha hb ->.
+  eapply nf_ty_head_not_ne; [exact hA|exact ha|].
+  eapply nf_ty_whne_ne; eassumption.
+Qed.
+
+End Generic.
+
+(** ** Determinism *)
+
+Ltac nf_refute :=
+  match goal with
+  | h : NfNe _ _ _ ?t _ |- _ => let w := fresh "w" in pose proof (nf_ne_whne h) as w; solve [inversion w]
+  | h : NfNeRed _ _ _ ?t _ |- _ => let w := fresh "w" in pose proof (fst (nf_ner_wh h)) as w; solve [inversion w]
+  | h : whne _ |- _ => solve [inversion h]
+  | h : isPosType _ |- _ => solve [inversion h; subst; match goal with w : whne _ |- _ => inversion w end]
+  | h1 : isHeadType ?A, h2 : whne ?A |- _ => exfalso; exact (isHeadType_whne h1 h2)
+  | h : head_eqb _ _ = false |- _ => solve [cbn in h; rewrite ?Nat.eqb_refl in h; discriminate h]
+  end.
+
+Ltac nf_red_det :=
+  repeat match goal with
+  | r1 : [?A ⤳* ?A1], r2 : [?A ⤳* ?A2], h1 : NfTyRed _ _ ?A1 _, h2 : NfTyRed _ _ ?A2 _ |- _ =>
+      assert (A1 = A2) by (eapply whred_det; tea; eapply isType_whnf, nf_tyr_wh; eassumption);
+      subst A2; clear r2
+  | r1 : [?A ⤳* ?A1], r2 : [?A ⤳* ?A2], h1 : NfTmRed _ _ ?A1 _ _, h2 : NfTmRed _ _ ?A2 _ _ |- _ =>
+      assert (A1 = A2) by (eapply whred_det; tea; eapply isType_whnf, (fun h => fst (nf_tmr_wh h)); eassumption);
+      subst A2; clear r2
+  | r1 : [?t ⤳* ?t1], r2 : [?t ⤳* ?t2], h1 : NfTmRed _ _ _ ?t1 _, h2 : NfTmRed _ _ _ ?t2 _ |- _ =>
+      assert (t1 = t2) by (eapply whred_det; tea; eapply (fun h => snd (nf_tmr_wh h)); eassumption);
+      subst t2; clear r2
+  end.
+
+Ltac nf_use_ih :=
+  repeat match goal with
+  | ih : forall w, NfTy _ ?Γ ?A w -> _ = w, h : NfTy _ ?Γ ?A _ |- _ => apply ih in h; subst
+  | ih : forall w, NfTy _ ?Γ ?A w -> _ = w, h : NfNeRed _ ?Γ _ ?A _ |- _ => apply ne_to_ty, ih in h; subst
+  | ih : forall w, NfTyRed _ ?Γ ?A w -> _ = w, h : NfTyRed _ ?Γ ?A _ |- _ => apply ih in h; subst
+  | ih : forall w, NfTm _ ?Γ ?A ?t w -> _ = w, h : NfTm _ ?Γ ?A ?t _ |- _ => apply ih in h; subst
+  | ih : forall w, NfTmRed _ ?Γ ?A ?t w -> _ = w, h : NfTmRed _ ?Γ ?A ?t _ |- _ => apply ih in h; subst
+  | ih : forall T' w, NfNe _ ?Γ T' ?m w -> _ = w, h : NfNe _ ?Γ _ ?m _ |- _ => apply ih in h; subst
+  | ih : forall T' w, NfNe _ ?Γ T' ?m w -> _ = w, h : NfTy _ ?Γ ?m _, wm : whne ?m |- _ =>
+      let T := fresh "T" in let h' := fresh "h" in
+      destruct (nf_ty_ne_inv wm h) as [T h']; clear h; apply ih in h'; subst
+  | ih : forall T' w, NfNe _ ?Γ T' ?m w -> _, h : NfNe _ ?Γ _ ?m _ |- _ =>
+      apply ih in h as [? ?]; subst
+  | ih : forall T' w, NfNeRed _ ?Γ T' ?m w -> _, h : NfNeRed _ ?Γ _ ?m _ |- _ =>
+      apply ih in h as [? ?]; subst
+  | e : tProd _ _ _ = tProd _ _ _ |- _ => injection e; clear e; intros; subst
+  | e : tSig _ _ _ = tSig _ _ _ |- _ => injection e; clear e; intros; subst
+  | e : tSigW _ _ _ = tSigW _ _ _ |- _ => injection e; clear e; intros; subst
+  | e : tId _ _ _ = tId _ _ _ |- _ => injection e; clear e; intros; subst
+  | e : tList _ = tList _ |- _ => injection e; clear e; intros; subst
+  end.
+
+Section Det.
+Context {RC : context -> term -> term -> Type}.
+
+Lemma nf_det : NfIndConcl RC
+  (fun Γ A v => forall w, NfTy RC Γ A w -> v = w)
+  (fun Γ A v => forall w, NfTyRed RC Γ A w -> v = w)
+  (fun Γ T m v => forall T' w, NfNe RC Γ T' m w -> T = T' × v = w)
+  (fun Γ T m v => (forall T' w, NfNeRed RC Γ T' m w -> T = T' × v = w) ×
+                  (forall T' w, NfNe RC Γ T' m w -> v = w))
+  (fun Γ A t v => forall w, NfTm RC Γ A t w -> v = w)
+  (fun Γ A t v => forall w, NfTmRed RC Γ A t w -> v = w).
+Proof.
+  apply NfInd.
+  all: intros.
+  all: lazymatch goal with
+  | |- prod (forall _ _, NfNeRed _ _ _ _ _ -> _) _ =>
+      match goal with ih : forall T' w, NfNe _ _ T' _ w -> _ |- _ =>
+        split; intros T'' w' h';
+        [ inversion h'; subst;
+          match goal with h0 : NfNe _ _ _ _ w' |- _ => destruct (ih _ _ h0) as [e1 e2] end;
+          subst; split; [eapply whred_det; eassumption|reflexivity]
+        | now destruct (ih _ _ h') ] end
+  | |- _ => match goal with h : _ |- _ => inversion h; subst end
+  end.
+  all: try nf_refute.
+  all: repeat match goal with h : prod _ _ |- _ => destruct h end.
+  all: nf_red_det.
+  all: nf_use_ih.
+  all: try solve [easy | split; reflexivity | f_equal; eauto | exfalso; eauto].
+  all: try (split; [|reflexivity]; eapply in_ctx_inj; eassumption).
+Qed.
+
+Corollary nf_ty_det {Γ A v w} : NfTy RC Γ A v -> NfTy RC Γ A w -> v = w.
+Proof. intros h1 h2; destruct nf_det as (H&_); exact (H _ _ _ h1 _ h2). Qed.
+
+Corollary nf_tyr_det {Γ A v w} : NfTyRed RC Γ A v -> NfTyRed RC Γ A w -> v = w.
+Proof. intros h1 h2; destruct nf_det as (_&H&_); exact (H _ _ _ h1 _ h2). Qed.
+
+Corollary nf_ne_det {Γ T T' m v w} : NfNe RC Γ T m v -> NfNe RC Γ T' m w -> T = T' × v = w.
+Proof. intros h1 h2; destruct nf_det as (_&_&H&_); exact (H _ _ _ _ h1 _ _ h2). Qed.
+
+Corollary nf_ner_det {Γ T T' m v w} : NfNeRed RC Γ T m v -> NfNeRed RC Γ T' m w -> T = T' × v = w.
+Proof. intros h1 h2; destruct nf_det as (_&_&_&H&_); exact (fst (H _ _ _ _ h1) _ _ h2). Qed.
+
+Corollary nf_tm_det {Γ A t v w} : NfTm RC Γ A t v -> NfTm RC Γ A t w -> v = w.
+Proof. intros h1 h2; destruct nf_det as (_&_&_&_&H&_); exact (H _ _ _ _ h1 _ h2). Qed.
+
+Corollary nf_tmr_det {Γ A t v w} : NfTmRed RC Γ A t v -> NfTmRed RC Γ A t w -> v = w.
+Proof. intros h1 h2; destruct nf_det as (_&_&_&_&_&H); exact (H _ _ _ _ h1 _ h2). Qed.
+
+End Det.
+
+(** ** A normal form derivation is an algorithmic self-conversion
+
+    When the evidence of Cast-Refl is an algorithmic conversion (or implies one). *)
+Section Self.
+Context {RC : context -> term -> term -> Type}
+  (HRC : forall Γ A B, RC Γ A B -> ConvTypeAlg Γ A B).
+
+Lemma nf_self : NfIndConcl RC
+  (fun Γ A _ => ConvTypeAlg Γ A A) (fun Γ A _ => ConvTypeRedAlg Γ A A)
+  (fun Γ T m _ => ConvNeuAlg Γ T m m) (fun Γ T m _ => ConvNeuRedAlg Γ T m m)
+  (fun Γ A t _ => ConvTermAlg Γ A t t) (fun Γ A t _ => ConvTermRedAlg Γ A t t).
+Proof.
+  apply NfInd.
+  all: intros.
+  all: try solve [econstructor; eauto].
+  (* Cast-Refl: through the argument on both sides *)
+  eapply neuCastReflLAlg; [assumption|now eapply HRC|].
+  eapply neuCastReflRAlg; [assumption|now eapply HRC|eassumption].
+Qed.
+
+End Self.
+
+(** ** Shapes of normal forms *)
+
+Section Shapes.
+Context {RC : context -> term -> term -> Type}.
+
+Lemma nf_ty_sigW_shape {Γ g A B v} : NfTy RC Γ (tSigW g A B) v -> ∑ a b, v = nSigW g a b.
+Proof. intros h; eapply nf_ty_whnf in h; [|constructor]; inversion h; subst; try nf_refute; now do 2 eexists. Qed.
+
+Lemma nf_ty_list_shape {Γ A v} : NfTy RC Γ (tList A) v -> ∑ a, v = nList a.
+Proof. intros h; eapply nf_ty_whnf in h; [|constructor]; inversion h; subst; try nf_refute; now eexists. Qed.
+
+Lemma nf_ty_id_shape {Γ A x y v} : NfTy RC Γ (tId A x y) v -> ∑ a vx vy, v = nId a vx vy.
+Proof. intros h; eapply nf_ty_whnf in h; [|constructor]; inversion h; subst; try nf_refute; now do 3 eexists. Qed.
+
+(** A stuck cast whose top rule is Cast-Refl. *)
+Definition refl_shape (Γ : context) (T o : term) (v : nf) : Type :=
+  ∑ X Y ep o0 x T0, [× o = tCast X Y ep o0, T = Y, whne o, NfTy RC Γ X x, NfTy RC Γ Y x, RC Γ X Y
+    & NfNe RC Γ T0 o0 v].
+
+Definition notReflTop (Γ : context) (o : term) (v : nf) : Type := forall T, refl_shape Γ T o v -> False.
+
+End Shapes.
+
+Arguments refl_shape : clear implicits.
+Arguments notReflTop : clear implicits.
+
+Ltac ne_out_refute :=
+  match goal with
+  | o : ne_nf _ |- _ => solve [cbn in o; destruct o]
+  | h : NfNe _ _ _ _ _ |- _ => let o := fresh "o" in pose proof (nf_ne_out h) as o; solve [cbn in o; destruct o]
+  | h : NfNeRed _ _ _ _ _ |- _ => let o := fresh "o" in pose proof (nf_ner_out h) as o; solve [cbn in o; destruct o]
+  | n : ~ ne_nf _ |- _ => solve [exfalso; apply n; exact I]
+  | n : ~ ne_nf ?v, h : NfNeRed _ _ _ _ ?v |- _ => solve [exfalso; exact (n (nf_ner_out h))]
+  | n : ~ ne_nf ?v, h : NfNe _ _ _ _ ?v |- _ => solve [exfalso; exact (n (nf_ne_out h))]
+  | o : ne_nf ?v, h : NfTy _ _ ?A ?v |- _ =>
+      solve [exfalso; refine (nf_ty_head_not_ne _ h o); first [assumption | constructor]]
+  end.
+
+Ltac refl_refute :=
+  match goal with nr : notReflTop _ _ _ _ |- _ =>
+    solve [exfalso; eapply nr; do 6 eexists; split;
+      first [reflexivity | eassumption]] end.
+
+Ltac head_refute :=
+  match goal with
+  | e : nf_head_eqb ?a ?b = false, ha : NfTy _ _ ?A ?a, hb : NfTy _ _ ?B ?b |- _ =>
+      solve [exfalso; rewrite (nf_head_eqb_spec (A := A) (B := B) ltac:(constructor) ltac:(constructor) ha hb) in e;
+        cbn in e; rewrite ?Nat.eqb_refl in e; discriminate e]
+  | e : head_eqb ?A ?B = false, hA : isHeadType ?A, hB : isHeadType ?B,
+    ha : NfTy _ _ ?A ?a, hb : NfTy _ _ ?B ?b |- _ =>
+      solve [exfalso; rewrite <- (nf_head_eqb_spec hA hB ha hb) in e;
+        cbn in e; rewrite ?Nat.eqb_refl in e; discriminate e]
+  | h : NfTy _ _ ?A ?v |- _ =>
+      let e := fresh "e" in
+      solve [first [destruct (nf_ty_list_shape h) as [? e] | destruct (nf_ty_sigW_shape h) as [? [? e]]
+        | destruct (nf_ty_id_shape h) as [? [? [? e]]]]; discriminate e]
+  end.
+
+Ltac nf_inv_tac h :=
+  inversion h; subst; try ne_out_refute; try nf_refute; try refl_refute; try head_refute;
+  repeat match goal with
+  | |- sigT _ => eexists
+  | |- prod _ _ => split
+  | |- and3 _ _ _ => split
+  | |- and4 _ _ _ _ => split
+  | |- and5 _ _ _ _ _ => split
+  | |- and6 _ _ _ _ _ _ => split
+  | |- and7 _ _ _ _ _ _ _ => split
+  | |- and8 _ _ _ _ _ _ _ _ => split
+  end;
+  lazymatch goal with |- _ = _ => first [reflexivity | eassumption] | |- _ => eassumption end.
+
+(** ** Inversions of normal form derivations with a given normal form *)
+
+Section NfInv.
+  Context {RC : context -> term -> term -> Type} {Γ : context}.
+
+  Lemma tyr_pi_inv {C g a b} : NfTyRed RC Γ C (nProd g a b) ->
+    ∑ A2 B2, [× C = tProd g A2 B2, NfTy RC Γ A2 a & NfTy RC (Γ,, A2) B2 b].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_sig_inv {C g a b} : NfTyRed RC Γ C (nSig g a b) ->
+    ∑ A2 B2, [× C = tSig g A2 B2, NfTy RC Γ A2 a & NfTy RC (Γ,, A2) B2 b].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_sigW_inv {C g a b} : NfTyRed RC Γ C (nSigW g a b) ->
+    ∑ A2 B2, [× C = tSigW g A2 B2, NfTy RC Γ A2 a & NfTy RC (Γ,, A2) B2 b].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_id_inv {C a vx vy} : NfTyRed RC Γ C (nId a vx vy) ->
+    ∑ A2 x2 y2, [× C = tId A2 x2 y2, NfTy RC Γ A2 a, NfTm RC Γ A2 x2 vx & NfTm RC Γ A2 y2 vy].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_list_inv {C a} : NfTyRed RC Γ C (nList a) -> ∑ A2, C = tList A2 × NfTy RC Γ A2 a.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_prf_inv {C vp} : NfTyRed RC Γ C (nPrf vp) -> ∑ Q, C = tPrf Q × NfTm RC Γ tProp Q vp.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_U_inv {C} : NfTyRed RC Γ C nU -> C = U.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_nat_inv {C} : NfTyRed RC Γ C nNat -> C = tNat.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_empty_inv {C} : NfTyRed RC Γ C nEmpty -> C = tEmpty.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_prop_inv {C} : NfTyRed RC Γ C nProp -> C = tProp.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tyr_ne_inv {C v} : ne_nf v -> NfTyRed RC Γ C v -> whne C × ∑ T, NfNe RC Γ T C v.
+  Proof. intros o h; nf_inv_tac h. Qed.
+
+  Lemma ne_rel_inv {T u k} : NfNe RC Γ T u (nRel k) -> notReflTop RC Γ u (nRel k) ->
+    u = tRel k × in_ctx Γ k T.
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_app_inv {T u g vm vt} : NfNe RC Γ T u (nApp g vm vt) -> notReflTop RC Γ u (nApp g vm vt) ->
+    ∑ n2 u2 A2 B2, [× u = tApp g n2 u2, T = B2[u2..], NfNeRed RC Γ (tProd g A2 B2) n2 vm & NfTm RC Γ A2 u2 vt].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_natElim_inv {T u gp gq vP vz vs vn} : NfNe RC Γ T u (nNatElim gp gq vP vz vs vn) ->
+    notReflTop RC Γ u (nNatElim gp gq vP vz vs vn) ->
+    ∑ P2 hz2 hs2 n2, [× u = tNatElim gp gq P2 hz2 hs2 n2, T = P2[n2..], NfNeRed RC Γ tNat n2 vn,
+      NfTy RC (Γ,, tNat) P2 vP, NfTm RC Γ P2[tZero..] hz2 vz & NfTm RC Γ (elimSuccHypTy gp gq P2) hs2 vs].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_emptyElim_inv {T u vP ve} : NfNe RC Γ T u (nEmptyElim vP ve) ->
+    notReflTop RC Γ u (nEmptyElim vP ve) ->
+    ∑ P2 e2, [× u = tEmptyElim P2 e2, T = P2[e2..], NfNeRed RC Γ tEmpty e2 ve & NfTy RC (Γ,, tEmpty) P2 vP].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_fst_inv {T u g vm} : NfNe RC Γ T u (nFst g vm) -> notReflTop RC Γ u (nFst g vm) ->
+    ∑ n2 A2 B2, [× u = tFst g n2, T = A2 & NfNeRed RC Γ (tSig g A2 B2) n2 vm].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_snd_inv {T u g vm} : NfNe RC Γ T u (nSnd g vm) -> notReflTop RC Γ u (nSnd g vm) ->
+    ∑ n2 A2 B2, [× u = tSnd g n2, T = B2[(tFst g n2)..] & NfNeRed RC Γ (tSig g A2 B2) n2 vm].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_idElim_inv {T u vP vr ve} : NfNe RC Γ T u (nIdElim vP vr ve) ->
+    notReflTop RC Γ u (nIdElim vP vr ve) ->
+    ∑ A2 x2 P2 hr2 y2 e2 A3 x3 y3, [× u = tIdElim A2 x2 P2 hr2 y2 e2, T = P2[e2 .: y2..],
+      NfNeRed RC Γ (tId A3 x3 y3) e2 ve,
+      NfTy RC (Γ,, A2,, tId A2⟨@wk1 Γ A2⟩ x2⟨@wk1 Γ A2⟩ (tRel 0)) P2 vP
+      & NfTm RC Γ P2[(reflAt A2 x2) .: x2..] hr2 vr].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_prodRec_inv {T u r g vC vn vu} : NfNe RC Γ T u (nProdRec r g vC vn vu) ->
+    notReflTop RC Γ u (nProdRec r g vC vn vu) ->
+    ∑ C2 n2 u2 A2 B2, [× u = tProdRec r g C2 n2 u2, T = C2[n2..], NfNeRed RC Γ (tSigW g A2 B2) n2 vn,
+      NfTy RC (Γ,, tSigW g A2 B2) C2 vC & NfTm RC (Γ,, A2,, B2) (prodRecMotive g A2 B2 C2) u2 vu].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_listElim_inv {T u gp gq gr vP vhn vhc vn} : NfNe RC Γ T u (nListElim gp gq gr vP vhn vhc vn) ->
+    notReflTop RC Γ u (nListElim gp gq gr vP vhn vhc vn) ->
+    ∑ A2 P2 hn2 hc2 n2 A3, [× u = tListElim gp gq gr A2 P2 hn2 hc2 n2, T = P2[n2..],
+      NfNeRed RC Γ (tList A3) n2 vn, NfTy RC (Γ,, tList A2) P2 vP, NfTm RC Γ P2[(tNil A2)..] hn2 vhn
+      & NfTm RC Γ (elimConsHypTy gp gq gr A2 P2) hc2 vhc].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_pAbsurd_inv {T u vA} : NfNe RC Γ T u (nPAbsurd vA) -> notReflTop RC Γ u (nPAbsurd vA) ->
+    ∑ A2 e2, [× u = tPAbsurd A2 e2, T = A2 & NfTy RC Γ A2 vA].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+
+  (** Stage OB: the stuck equalities. *)
+  Lemma ne_eq_ne_inv {T u vA va vb} : ne_nf vA -> NfNe RC Γ T u (nEq vA va vb) ->
+    notReflTop RC Γ u (nEq vA va vb) ->
+    ∑ A2 a2 b2, [× u = tEq A2 a2 b2, T = tProp, whne A2, NfNeRed RC Γ U A2 vA,
+      NfTm RC Γ A2 a2 va & NfTm RC Γ A2 b2 vb].
+  Proof. intros o h nr; nf_inv_tac h. Qed.
+  Lemma ne_eq_natL_inv {T u va vb} : ne_nf va -> NfNe RC Γ T u (nEq nNat va vb) ->
+    notReflTop RC Γ u (nEq nNat va vb) ->
+    ∑ a2 b2, [× u = tEq tNat a2 b2, T = tProp, NfNeRed RC Γ tNat a2 va & NfTm RC Γ tNat b2 vb].
+  Proof. intros o h nr; nf_inv_tac h. Qed.
+  Lemma ne_eq_natZ_inv {T u vb} : NfNe RC Γ T u (nEq nNat nZero vb) ->
+    notReflTop RC Γ u (nEq nNat nZero vb) ->
+    ∑ b2, [× u = tEq tNat tZero b2, T = tProp & NfNeRed RC Γ tNat b2 vb].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_eq_natS_inv {T u vm vb} : NfNe RC Γ T u (nEq nNat (nSucc vm) vb) ->
+    notReflTop RC Γ u (nEq nNat (nSucc vm) vb) ->
+    ∑ m2 b2, [× u = tEq tNat (tSucc m2) b2, T = tProp, NfTm RC Γ tNat m2 vm & NfNeRed RC Γ tNat b2 vb].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_eq_listL_inv {T u vA va vb} : ne_nf va -> NfNe RC Γ T u (nEq (nList vA) va vb) ->
+    notReflTop RC Γ u (nEq (nList vA) va vb) ->
+    ∑ A2 A3 a2 b2, [× u = tEq (tList A2) a2 b2, T = tProp, NfTy RC Γ A2 vA,
+      NfNeRed RC Γ (tList A3) a2 va & NfTm RC Γ (tList A2) b2 vb].
+  Proof. intros o h nr; nf_inv_tac h. Qed.
+  Lemma ne_eq_listN_inv {T u vA vb} : NfNe RC Γ T u (nEq (nList vA) nNil vb) ->
+    notReflTop RC Γ u (nEq (nList vA) nNil vb) ->
+    ∑ A2 A3 A0 b2, [× u = tEq (tList A2) (tNil A0) b2, T = tProp, NfTy RC Γ A2 vA
+      & NfNeRed RC Γ (tList A3) b2 vb].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_eq_listC_inv {T u vA vh vt vb} : NfNe RC Γ T u (nEq (nList vA) (nCons vh vt) vb) ->
+    notReflTop RC Γ u (nEq (nList vA) (nCons vh vt) vb) ->
+    ∑ A2 A3 A0 h2 t2 b2, [× u = tEq (tList A2) (tCons A0 h2 t2) b2, T = tProp, NfTy RC Γ A2 vA,
+      NfTm RC Γ A2 h2 vh, NfTm RC Γ (tList A2) t2 vt & NfNeRed RC Γ (tList A3) b2 vb].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_eq_sigWL_inv {T u g vA vB va vb} : ne_nf va -> NfNe RC Γ T u (nEq (nSigW g vA vB) va vb) ->
+    notReflTop RC Γ u (nEq (nSigW g vA vB) va vb) ->
+    ∑ A2 B2 T2 a2 b2, [× u = tEq (tSigW g A2 B2) a2 b2, T = tProp, NfTy RC Γ A2 vA,
+      NfTy RC (Γ,, A2) B2 vB, NfNeRed RC Γ T2 a2 va & NfTm RC Γ (tSigW g A2 B2) b2 vb].
+  Proof. intros o h nr; nf_inv_tac h. Qed.
+  Lemma ne_eq_sigWR_inv {T u g vA vB va1 va2 vb} :
+    NfNe RC Γ T u (nEq (nSigW g vA vB) (nPairW va1 va2) vb) ->
+    notReflTop RC Γ u (nEq (nSigW g vA vB) (nPairW va1 va2) vb) ->
+    ∑ A2 B2 T2 g0 A0 B0 a1 a2 b2, [× u = tEq (tSigW g A2 B2) (tPairW g0 A0 B0 a1 a2) b2, T = tProp,
+      NfTy RC Γ A2 vA, NfTy RC (Γ,, A2) B2 vB, NfTm RC Γ A2 a1 va1, NfTm RC Γ B2[a1..] a2 va2
+      & NfNeRed RC Γ T2 b2 vb].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_eqTy_L_inv {T u vA vB} : ne_nf vA -> NfNe RC Γ T u (nEqTy vA vB) ->
+    notReflTop RC Γ u (nEqTy vA vB) ->
+    ∑ A2 B2, [× u = tEqTy A2 B2, T = tProp, whne A2, NfNeRed RC Γ U A2 vA & NfTy RC Γ B2 vB].
+  Proof. intros o h nr; nf_inv_tac h. Qed.
+  Lemma ne_eqTy_R_inv {T u vA vB} : ~ ne_nf vA -> NfNe RC Γ T u (nEqTy vA vB) ->
+    notReflTop RC Γ u (nEqTy vA vB) ->
+    ∑ A2 B2, [× u = tEqTy A2 B2, T = tProp, isHeadType A2, NfTy RC Γ A2 vA, whne B2
+      & NfNeRed RC Γ U B2 vB].
+  Proof. intros o h nr; nf_inv_tac h. Qed.
+
+  (** Stage OB: the stuck casts that are not Cast-Refl. *)
+  Lemma ne_cast_L_inv {T u vA vB vt} : ne_nf vA -> NfNe RC Γ T u (nCast vA vB vt) ->
+    notReflTop RC Γ u (nCast vA vB vt) ->
+    ∑ A2 B2 T2 e2 t2, [× u = tCast A2 B2 e2 t2, T = B2, whne u, whne A2, NfNeRed RC Γ U A2 vA,
+      NfTy RC Γ B2 vB & NfNeRed RC Γ T2 t2 vt].
+  Proof. intros o h nr; nf_inv_tac h. Qed.
+  Lemma ne_cast_R_inv {T u vA vB vt} : ~ ne_nf vA -> ne_nf vB -> NfNe RC Γ T u (nCast vA vB vt) ->
+    notReflTop RC Γ u (nCast vA vB vt) ->
+    ∑ A2 B2 e2 t2, [× u = tCast A2 B2 e2 t2, T = B2, isHeadType A2, NfTy RC Γ A2 vA, whne B2,
+      NfNeRed RC Γ U B2 vB & NfTm RC Γ A2 t2 vt].
+  Proof. intros o o' h nr; nf_inv_tac h. Qed.
+  Lemma ne_cast_Head_inv {T u vA vB vt} : ~ ne_nf vA -> ~ ne_nf vB -> nf_head_eqb vA vB = false ->
+    NfNe RC Γ T u (nCast vA vB vt) -> notReflTop RC Γ u (nCast vA vB vt) ->
+    ∑ A2 B2 e2 t2, [× u = tCast A2 B2 e2 t2, T = B2, isHeadType A2, isHeadType B2, head_eqb A2 B2 = false,
+      NfTy RC Γ A2 vA, NfTy RC Γ B2 vB & NfTm RC Γ A2 t2 vt].
+  Proof. intros o o' e h nr; nf_inv_tac h. Qed.
+  Lemma ne_cast_SigW_inv {T u g a b c d vt} : NfNe RC Γ T u (nCast (nSigW g a b) (nSigW g c d) vt) ->
+    notReflTop RC Γ u (nCast (nSigW g a b) (nSigW g c d) vt) ->
+    ∑ A2 B2 C2 D2 T2 e2 t2, [× u = tCast (tSigW g A2 B2) (tSigW g C2 D2) e2 t2, T = tSigW g C2 D2,
+      NfTy RC Γ (tSigW g A2 B2) (nSigW g a b), NfTy RC Γ (tSigW g C2 D2) (nSigW g c d)
+      & NfNeRed RC Γ T2 t2 vt].
+  Proof.
+    intros h nr; inversion h; subst; try ne_out_refute; try nf_refute; try refl_refute; try head_refute.
+    all: match goal with hS : NfTy _ _ (tSigW ?gr _ _) (nSigW ?g _ _) |- _ =>
+      let e := fresh "e" in let e1 := fresh "e" in let e2 := fresh "e" in let e3 := fresh "e" in
+      destruct (nf_ty_sigW_shape hS) as [? [? e]]; injection e; intros e1 e2 e3; subst end.
+    all: do 7 eexists; split; lazymatch goal with |- _ = _ => first [reflexivity | eassumption] | |- _ => eassumption end.
+  Qed.
+  Lemma ne_cast_List_inv {T u a c vt} : NfNe RC Γ T u (nCast (nList a) (nList c) vt) ->
+    notReflTop RC Γ u (nCast (nList a) (nList c) vt) ->
+    ∑ A2 C2 T2 e2 t2, [× u = tCast (tList A2) (tList C2) e2 t2, T = tList C2,
+      NfTy RC Γ (tList A2) (nList a), NfTy RC Γ (tList C2) (nList c) & NfNeRed RC Γ T2 t2 vt].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+  Lemma ne_cast_Id_inv {T u a vx vy c vu vv vt} :
+    NfNe RC Γ T u (nCast (nId a vx vy) (nId c vu vv) vt) ->
+    notReflTop RC Γ u (nCast (nId a vx vy) (nId c vu vv) vt) ->
+    ∑ A2 x2 y2 C2 u2 v2 T2 e2 t2, [× u = tCast (tId A2 x2 y2) (tId C2 u2 v2) e2 t2, T = tId C2 u2 v2,
+      NfTy RC Γ (tId A2 x2 y2) (nId a vx vy), NfTy RC Γ (tId C2 u2 v2) (nId c vu vv)
+      & NfNeRed RC Γ T2 t2 vt].
+  Proof. intros h nr; nf_inv_tac h. Qed.
+
+  Lemma tmr_pi_inv {u g a b} : NfTmRed RC Γ U u (nProd g a b) ->
+    ∑ A2 B2, [× u = tProd g A2 B2, NfTm RC Γ U A2 a & NfTm RC (Γ,, A2) U B2 b].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_sig_inv {u g a b} : NfTmRed RC Γ U u (nSig g a b) ->
+    ∑ A2 B2, [× u = tSig g A2 B2, NfTm RC Γ U A2 a & NfTm RC (Γ,, A2) U B2 b].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_sigW_inv {u g a b} : NfTmRed RC Γ U u (nSigW g a b) ->
+    ∑ A2 B2, [× u = tSigW g A2 B2, NfTm RC Γ U A2 a & NfTm RC (Γ,, A2) U B2 b].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_nat_inv {u} : NfTmRed RC Γ U u nNat -> u = tNat.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_empty_inv {u} : NfTmRed RC Γ U u nEmpty -> u = tEmpty.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_zero_inv {u} : NfTmRed RC Γ tNat u nZero -> u = tZero.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_succ_inv {u w} : NfTmRed RC Γ tNat u (nSucc w) -> ∑ u1, u = tSucc u1 × NfTm RC Γ tNat u1 w.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_lam_inv {u g A B w} : NfTmRed RC Γ (tProd g A B) u (nLam w) ->
+    whnf u × NfTm RC (Γ,, A) B (eta_expand g u) w.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_pair_inv {u g A B va vb} : NfTmRed RC Γ (tSig g A B) u (nPair va vb) ->
+    [× whnf u, NfTm RC Γ A (tFst g u) va & NfTm RC Γ B[(tFst g u)..] (tSnd g u) vb].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_id_inv {u a vx vy} : NfTmRed RC Γ U u (nId a vx vy) ->
+    ∑ A2 x2 y2, [× u = tId A2 x2 y2, NfTm RC Γ U A2 a, NfTm RC Γ A2 x2 vx & NfTm RC Γ A2 y2 vy].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_refl_inv {u A x y} : NfTmRed RC Γ (tId A x y) u nRefl -> ∑ A2 x2 y2 p2, u = tRefl A2 x2 y2 p2.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_pairW_inv {u g A B va vb} : NfTmRed RC Γ (tSigW g A B) u (nPairW va vb) ->
+    ∑ A2 B2 a2 b2, [× u = tPairW g A2 B2 a2 b2, NfTm RC Γ A a2 va & NfTm RC Γ B[a2..] b2 vb].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_list_inv {u a} : NfTmRed RC Γ U u (nList a) -> ∑ A2, u = tList A2 × NfTm RC Γ U A2 a.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_nil_inv {u A} : NfTmRed RC Γ (tList A) u nNil -> ∑ A2, u = tNil A2.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_cons_inv {u A vh vt} : NfTmRed RC Γ (tList A) u (nCons vh vt) ->
+    ∑ A2 h2 t2, [× u = tCons A2 h2 t2, NfTm RC Γ A h2 vh & NfTm RC Γ (tList A) t2 vt].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_prfTy_inv {u vp} : NfTmRed RC Γ U u (nPrf vp) -> ∑ Q, u = tPrf Q × NfTm RC Γ tProp Q vp.
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_pall_inv {u a b} : NfTmRed RC Γ tProp u (nPall a b) ->
+    ∑ A2 B2, [× u = tPall A2 B2, NfTy RC Γ A2 a & NfTm RC (Γ,, A2) tProp B2 b].
+  Proof. intros h; nf_inv_tac h. Qed.
+  Lemma tmr_ne_inv {P u v} : ne_nf v -> NfTmRed RC Γ P u v -> ∑ T, NfNe RC Γ T u v.
+  Proof. intros o h; nf_inv_tac h. Qed.
+  Lemma tmr_prf_inv {P u v} : NfTmRed RC Γ (tPrf P) u v ->
+    whnf u × ∑ T w, (whne u -> NfNe RC Γ T u w).
+  Proof. intros h; nf_inv_tac h. Qed.
+End NfInv.
+
+(** ** Peeling Cast-Refl off the right *)
+
+(** A property of neutrals that holds of every neutral whose top rule is not Cast-Refl, and
+    passes from the argument of a Cast-Refl cast to the cast, holds of every neutral. *)
+Section Peel.
+  Context {RC : context -> term -> term -> Type} {Γ : context}.
+
+  Ltac det_refute :=
+    repeat match goal with
+    | h1 : NfNeRed _ ?Γ _ ?A _, h2 : NfTy _ ?Γ ?A _ |- _ =>
+        pose proof (nf_ty_det (ne_to_ty h1) h2); subst; clear h2
+    | h1 : NfTy _ ?Γ ?A ?a, h2 : NfTy _ ?Γ ?A ?b |- _ =>
+        tryif constr_eq a b then fail else (pose proof (nf_ty_det h1 h2); subst; clear h2)
+    end; contradiction.
+
+  Lemma nf_peel (F : term -> Type) :
+    (forall o T v, NfNe RC Γ T o v -> notReflTop RC Γ o v -> F o) ->
+    (forall X Y ep o0 x T0 v, whne (tCast X Y ep o0) -> NfTy RC Γ X x -> NfTy RC Γ Y x -> RC Γ X Y ->
+      NfNe RC Γ T0 o0 v -> F o0 -> F (tCast X Y ep o0)) ->
+    forall o T v, NfNe RC Γ T o v -> F o.
+  Proof.
+    intros H1 H2 o T v h; pose proof h as h0; revert H1 H2 h0; induction h; intros H1 H2 h0.
+    all: try solve [eapply H2; tea; eauto].
+    all: eapply H1; [exact h0|]; intros T' (X0&Y0&ep0&o00&x0&T00&[eo eT wo hX hY hrc hoo]).
+    all: try discriminate eo.
+    all: injection eo; intros; subst; det_refute.
+  Qed.
+End Peel.

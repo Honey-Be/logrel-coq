@@ -119,6 +119,7 @@ theories/Algorithmic/UntypedTypedConv.v
 theories/Algorithmic/AlgorithmicTypingProperties.v
 theories/Algorithmic/Strengthening.v
 
+theories/Checkers/EtaLongBase.v
 theories/Checkers/Functions.v
 theories/Checkers/Views.v
 theories/Checkers/CtxAccessCorrectness.v
