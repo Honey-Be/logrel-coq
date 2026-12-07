@@ -32,9 +32,17 @@ Section Definitions.
       | wfTypeU {Γ} : 
           [ |- Γ ] -> 
           [ Γ |- U ] 
-      | wfTypeProd {Γ} {gr A B} : 
-          [ Γ |- A ] -> 
-          [Γ ,, A |- B ] -> 
+      | wfTypeProd {Γ} {gr A B} :
+          [ Γ |- A ] ->
+          [Γ ,, A |- B ] ->
+          is0 gr = false ->
+          [ Γ |- tProd gr A B ]
+      | wfTypeProd0 {Γ} {gr A B B0} :
+          [ Γ |- A ] ->
+          [Γ ,, A |- B ] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          [ Γ |- B0 ] ->
           [ Γ |- tProd gr A B ]
       | wfTypeNat {Γ} : 
           [|- Γ] ->
@@ -42,9 +50,17 @@ Section Definitions.
       | wfTypeEmpty {Γ} : 
           [|- Γ] ->
           [Γ |- tEmpty]
-      | wfTypeSig {Γ} {gr A B} : 
-          [ Γ |- A ] -> 
-          [Γ ,, A |- B ] -> 
+      | wfTypeSig {Γ} {gr A B} :
+          [ Γ |- A ] ->
+          [Γ ,, A |- B ] ->
+          is0 gr = false ->
+          [ Γ |- tSig gr A B ]
+      | wfTypeSig0 {Γ} {gr A B B0} :
+          [ Γ |- A ] ->
+          [Γ ,, A |- B ] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          [ Γ |- B0 ] ->
           [ Γ |- tSig gr A B ]
       | wftTypeId {Γ} {A x y} :
           [Γ |- A] ->
@@ -54,6 +70,14 @@ Section Definitions.
       | wfTypeSigW {Γ} {gr A B} :
           [ Γ |- A ] ->
           [Γ ,, A |- B ] ->
+          is0 gr = false ->
+          [ Γ |- tSigW gr A B ]
+      | wfTypeSigW0 {Γ} {gr A B B0} :
+          [ Γ |- A ] ->
+          [Γ ,, A |- B ] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          [ Γ |- B0 ] ->
           [ Γ |- tSigW gr A B ]
       | wfTypeList {Γ} {A} :
           [ Γ |- A ] ->
@@ -74,12 +98,30 @@ Section Definitions.
           in_ctx Γ n decl ->
           [ Γ |- tRel n : decl ]
       | wfTermProd {Γ} {gr A B} :
-          [ Γ |- A : U] -> 
+          [ Γ |- A : U] ->
           [Γ ,, A |- B : U ] ->
+          is0 gr = false ->
+          [ Γ |- tProd gr A B : U ]
+      | wfTermProd0 {Γ} {gr A B B0} :
+          [ Γ |- A : U] ->
+          [Γ ,, A |- B : U ] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          [ Γ |- B0 : U ] ->
           [ Γ |- tProd gr A B : U ]
       | wfTermLam {Γ} {gr A B t} :
-          [ Γ |- A ] ->        
-          [ Γ ,, A |- t : B ] -> 
+          [ Γ |- A ] ->
+          [ Γ ,, A |- t : B ] ->
+          is0 gr = false ->
+          [ Γ |- tLambda gr A t : tProd gr A B]
+      (** Stage O: the body of a grade-0 λ does not use its variable. *)
+      | wfTermLam0 {Γ} {gr A B t B0 t0} :
+          [ Γ |- A ] ->
+          [ Γ ,, A |- t : B ] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          t = t0⟨↑⟩ ->
+          [ Γ |- t0 : B0 ] ->
           [ Γ |- tLambda gr A t : tProd gr A B]
       | wfTermApp {Γ} {gr f a A B} :
           [ Γ |- f : tProd gr A B ] -> 
@@ -99,6 +141,9 @@ Section Definitions.
         [Γ |- hz : P[tZero..]] ->
         [Γ |- hs : elimSuccHypTy gp gq P] ->
         [Γ |- n : tNat] ->
+        (** Stage O: at [gp] zero the step type's outer [Π] is non-dependent, so the motive
+            is constant. *)
+        Shaped (is0 gp) P ->
         [Γ |- tNatElim gp gq P hz hs n : P[n..]]
       | wfTermEmpty {Γ} :
           [|-Γ] ->
@@ -108,17 +153,37 @@ Section Definitions.
         [Γ |- e : tEmpty] ->
         [Γ |- tEmptyElim P e : P[e..]]
       | wfTermSig {Γ} {gr A B} :
-        [ Γ |- A : U] -> 
+        [ Γ |- A : U] ->
         [Γ ,, A |- B : U ] ->
+        is0 gr = false ->
+        [ Γ |- tSig gr A B : U ]
+      | wfTermSig0 {Γ} {gr A B B0} :
+        [ Γ |- A : U] ->
+        [Γ ,, A |- B : U ] ->
+        is0 gr = true ->
+        B = B0⟨↑⟩ ->
+        [ Γ |- B0 : U ] ->
         [ Γ |- tSig gr A B : U ]
       | wfTermPair {Γ} {gr A B a b} :
         [Γ |- A] ->
         [Γ,, A |- B] ->
-        [Γ |- a : A] -> 
+        [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
+        is0 gr = false ->
         [Γ |- tPair gr A B a b : tSig gr A B]
+      | wfTermPair0 {Γ} {gr A B a b B0} :
+        [Γ |- A] ->
+        [Γ,, A |- B] ->
+        [Γ |- a : A] ->
+        [Γ |- b : B[a..]] ->
+        is0 gr = true ->
+        B = B0⟨↑⟩ ->
+        [Γ |- B0] ->
+        [Γ |- tPair gr A B a b : tSig gr A B]
+      (** Stage O: the first projection of a grade-0 pair is not typable. *)
       | wfTermFst {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
+        is0 gr = false ->
         [Γ |- tFst gr p : A]
       | wfTermSnd {Γ gr A B p} :
         [Γ |- p : tSig gr A B] ->
@@ -143,12 +208,30 @@ Section Definitions.
       | wfTermSigW {Γ} {gr A B} :
         [ Γ |- A : U] ->
         [Γ ,, A |- B : U ] ->
+        is0 gr = false ->
+        [ Γ |- tSigW gr A B : U ]
+      | wfTermSigW0 {Γ} {gr A B B0} :
+        [ Γ |- A : U] ->
+        [Γ ,, A |- B : U ] ->
+        is0 gr = true ->
+        B = B0⟨↑⟩ ->
+        [ Γ |- B0 : U ] ->
         [ Γ |- tSigW gr A B : U ]
       | wfTermPairW {Γ} {gr A B a b} :
         [Γ |- A] ->
         [Γ,, A |- B] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
+        is0 gr = false ->
+        [Γ |- tPairW gr A B a b : tSigW gr A B]
+      | wfTermPairW0 {Γ} {gr A B a b B0} :
+        [Γ |- A] ->
+        [Γ,, A |- B] ->
+        [Γ |- a : A] ->
+        [Γ |- b : B[a..]] ->
+        is0 gr = true ->
+        B = B0⟨↑⟩ ->
+        [Γ |- B0] ->
         [Γ |- tPairW gr A B a b : tSigW gr A B]
       | wfTermProdRec {Γ r gr A B C t u} :
         [Γ |- A] ->
@@ -156,6 +239,8 @@ Section Definitions.
         [Γ,, tSigW gr A B |- C] ->
         [Γ |- t : tSigW gr A B] ->
         [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
+        (** Stage O: at grade 0 the branch does not use the first component. *)
+        ShapedU (is0 gr) u ->
         [Γ |- tProdRec r gr C t u : C[t..]]
       | wfTermList {Γ} {A} :
         [Γ |- A : U] ->
@@ -174,6 +259,8 @@ Section Definitions.
         [Γ |- hn : P[(tNil A)..]] ->
         [Γ |- hc : elimConsHypTy gp gq gr A P] ->
         [Γ |- l : tList A] ->
+        (** Stage O: at [gp] or [gq] zero the motive is constant. *)
+        Shaped (is0 gp || is0 gq) P ->
         [Γ |- tListElim gp gq gr A P hn hc l : P[l..]]
       (** Stage J: impredicative propositions. *)
       | wfTermPrf {Γ} {P} :
@@ -208,11 +295,31 @@ Section Definitions.
           [ Γ |- A] ->
           [ Γ |- A ≅ B] ->
           [ Γ ,, A |- C ≅ D] ->
+          is0 gr = false ->
+          [ Γ |- tProd gr A C ≅ tProd gr B D]
+      | TypePiCong0 {Γ} {gr A B C D C0 D0} :
+          [ Γ |- A] ->
+          [ Γ |- A ≅ B] ->
+          [ Γ ,, A |- C ≅ D] ->
+          is0 gr = true ->
+          C = C0⟨↑⟩ ->
+          D = D0⟨↑⟩ ->
+          [ Γ |- C0 ≅ D0] ->
           [ Γ |- tProd gr A C ≅ tProd gr B D]
       | TypeSigCong {Γ} {gr A B C D} :
           [ Γ |- A] ->
           [ Γ |- A ≅ B] ->
           [ Γ ,, A |- C ≅ D] ->
+          is0 gr = false ->
+          [ Γ |- tSig gr A C ≅ tSig gr B D]
+      | TypeSigCong0 {Γ} {gr A B C D C0 D0} :
+          [ Γ |- A] ->
+          [ Γ |- A ≅ B] ->
+          [ Γ ,, A |- C ≅ D] ->
+          is0 gr = true ->
+          C = C0⟨↑⟩ ->
+          D = D0⟨↑⟩ ->
+          [ Γ |- C0 ≅ D0] ->
           [ Γ |- tSig gr A C ≅ tSig gr B D]
       | TypeIdCong {Γ A A' x x' y y'} :
           (* [Γ |- A] -> ?  *)
@@ -224,6 +331,16 @@ Section Definitions.
           [ Γ |- A] ->
           [ Γ |- A ≅ B] ->
           [ Γ ,, A |- C ≅ D] ->
+          is0 gr = false ->
+          [ Γ |- tSigW gr A C ≅ tSigW gr B D]
+      | TypeSigWCong0 {Γ} {gr A B C D C0 D0} :
+          [ Γ |- A] ->
+          [ Γ |- A ≅ B] ->
+          [ Γ ,, A |- C ≅ D] ->
+          is0 gr = true ->
+          C = C0⟨↑⟩ ->
+          D = D0⟨↑⟩ ->
+          [ Γ |- C0 ≅ D0] ->
           [ Γ |- tSigW gr A C ≅ tSigW gr B D]
       | TypeListCong {Γ} {A A'} :
           [ Γ |- A ≅ A'] ->
@@ -250,25 +367,63 @@ Section Definitions.
               [ Γ |- A ] ->
               [ Γ ,, A |- t : B ] ->
               [ Γ |- a : A ] ->
+              is0 gr = false ->
+              [ Γ |- tApp gr (tLambda gr A t) a ≅ t[a..] : B[a..] ]
+      | TermBRed0 {Γ} {gr a t A B B0 t0} :
+              [ Γ |- A ] ->
+              [ Γ ,, A |- t : B ] ->
+              [ Γ |- a : A ] ->
+              is0 gr = true ->
+              B = B0⟨↑⟩ ->
+              t = t0⟨↑⟩ ->
+              [ Γ |- t0 : B0 ] ->
               [ Γ |- tApp gr (tLambda gr A t) a ≅ t[a..] : B[a..] ]
       | TermPiCong {Γ} {gr A B C D} :
           [ Γ |- A : U] ->
           [ Γ |- A ≅ B : U ] ->
           [ Γ ,, A |- C ≅ D : U ] ->
+          is0 gr = false ->
+          [ Γ |- tProd gr A C ≅ tProd gr B D : U ]
+      | TermPiCong0 {Γ} {gr A B C D C0 D0} :
+          [ Γ |- A : U] ->
+          [ Γ |- A ≅ B : U ] ->
+          [ Γ ,, A |- C ≅ D : U ] ->
+          is0 gr = true ->
+          C = C0⟨↑⟩ ->
+          D = D0⟨↑⟩ ->
+          [ Γ |- C0 ≅ D0 : U ] ->
           [ Γ |- tProd gr A C ≅ tProd gr B D : U ]
       | TermAppCong {Γ} {gr a b f g A B} :
           [ Γ |- f ≅ g : tProd gr A B ] ->
           [ Γ |- a ≅ b : A ] ->
           [ Γ |- tApp gr f a ≅ tApp gr g b : B[a..] ]
+      (** Stage O: grade-0 arguments are irrelevant. *)
+      | TermAppIrr0 {Γ} {gr f f' a a' A B B0} :
+          [ Γ |- f ≅ f' : tProd gr A B ] ->
+          [ Γ |- a : A ] ->
+          [ Γ |- a' : A ] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          [ Γ |- tApp gr f a ≅ tApp gr f' a' : B0 ]
       | TermLambdaCong {Γ} {gr t u A A' A'' B} :
           [ Γ |- A ] ->
           [ Γ |- A ≅ A' ] ->
           [ Γ |- A ≅ A'' ] ->
           [ Γ,, A |- t ≅ u : B ] ->
+          is0 gr = false ->
           [ Γ |- tLambda gr A' t ≅ tLambda gr A'' u : tProd gr A B ]
       | TermFunEta {Γ} {gr f A B} :
           [ Γ |- f : tProd gr A B ] ->
+          is0 gr = false ->
           [ Γ |- tLambda gr A (eta_expand gr f) ≅ f : tProd gr A B ]
+      (** Stage O: η at grade 0 ([λ0 x. f·0 x] is not typable) is extensionality. *)
+      | TermFunExt0 {Γ} {gr f g A B B0} :
+          [ Γ |- f : tProd gr A B ] ->
+          [ Γ |- g : tProd gr A B ] ->
+          [ Γ ,, A |- eta_expand gr f ≅ eta_expand gr g : B0⟨↑⟩ ] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          [ Γ |- f ≅ g : tProd gr A B ]
       | TermSuccCong {Γ} {n n'} :
           [Γ |- n ≅ n' : tNat] ->
           [Γ |- tSucc n ≅ tSucc n' : tNat]
@@ -277,17 +432,21 @@ Section Definitions.
           [Γ |- hz ≅ hz' : P[tZero..]] ->
           [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P] ->
           [Γ |- n ≅ n' : tNat] ->
-          [Γ |- tNatElim gp gq P hz hs n ≅ tNatElim gp gq P' hz' hs' n' : P[n..]]        
+          Shaped (is0 gp) P ->
+          Shaped (is0 gp) P' ->
+          [Γ |- tNatElim gp gq P hz hs n ≅ tNatElim gp gq P' hz' hs' n' : P[n..]]
       | TermNatElimZero {Γ gp gq P hz hs} :
           [Γ ,, tNat |- P ] ->
           [Γ |- hz : P[tZero..]] ->
           [Γ |- hs : elimSuccHypTy gp gq P] ->
+          Shaped (is0 gp) P ->
           [Γ |- tNatElim gp gq P hz hs tZero ≅ hz : P[tZero..]]
       | TermNatElimSucc {Γ gp gq P hz hs n} :
           [Γ ,, tNat |- P ] ->
           [Γ |- hz : P[tZero..]] ->
           [Γ |- hs : elimSuccHypTy gp gq P] ->
           [Γ |- n : tNat] ->
+          Shaped (is0 gp) P ->
           [Γ |- tNatElim gp gq P hz hs (tSucc n) ≅ tApp gq (tApp gp hs n) (tNatElim gp gq P hz hs n) : P[(tSucc n)..]]
       | TermEmptyElimCong {Γ P P' e e'} :
           [Γ ,, tEmpty |- P ≅ P'] ->
@@ -297,6 +456,16 @@ Section Definitions.
           [ Γ |- A : U] ->
           [ Γ |- A ≅ A' : U ] ->
           [ Γ ,, A |- B ≅ B' : U ] ->
+          is0 gr = false ->
+          [ Γ |- tSig gr A B ≅ tSig gr A' B' : U ]
+      | TermSigCong0 {Γ} {gr A A' B B' B0 B0'} :
+          [ Γ |- A : U] ->
+          [ Γ |- A ≅ A' : U ] ->
+          [ Γ ,, A |- B ≅ B' : U ] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          B' = B0'⟨↑⟩ ->
+          [ Γ |- B0 ≅ B0' : U ] ->
           [ Γ |- tSig gr A B ≅ tSig gr A' B' : U ]
       | TermPairCong {Γ gr A A' A'' B B' B'' a a' b b'} :
           [Γ |- A] ->
@@ -306,18 +475,30 @@ Section Definitions.
           [Γ,, A |- B ≅ B''] ->
           [Γ |- a ≅ a' : A] ->
           [Γ |- b ≅ b' : B[a..]] ->
+          is0 gr = false ->
           [Γ |- tPair gr A' B' a b ≅ tPair gr A'' B'' a' b' : tSig gr A B]
       | TermPairEta {Γ} {gr A B p} :
           [Γ |- p : tSig gr A B] ->
+          is0 gr = false ->
           [Γ |- tPair gr A B (tFst gr p) (tSnd gr p) ≅ p : tSig gr A B]
+      (** Stage O: η at grade 0 compares second components only. *)
+      | TermSigExt0 {Γ} {gr A B B0 p q} :
+          [Γ |- p : tSig gr A B] ->
+          [Γ |- q : tSig gr A B] ->
+          [Γ |- tSnd gr p ≅ tSnd gr q : B0] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          [Γ |- p ≅ q : tSig gr A B]
       | TermFstCong {Γ gr A B p p'} :
         [Γ |- p ≅ p' : tSig gr A B] ->
+        is0 gr = false ->
         [Γ |- tFst gr p ≅ tFst gr p' : A]
       | TermFstBeta {Γ gr A B a b} :
         [Γ |- A] ->
         [Γ ,, A |- B] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
+        is0 gr = false ->
         [Γ |- tFst gr (tPair gr A B a b) ≅ a : A]
       | TermSndCong {Γ gr A B p p'} :
         [Γ |- p ≅ p' : tSig gr A B] ->
@@ -327,6 +508,16 @@ Section Definitions.
         [Γ ,, A |- B] ->
         [Γ |- a : A] ->
         [Γ |- b : B[a..]] ->
+        is0 gr = false ->
+        [Γ |- tSnd gr (tPair gr A B a b) ≅ b : B[(tFst gr (tPair gr A B a b))..]]
+      | TermSndBeta0 {Γ gr A B a b B0} :
+        [Γ |- A] ->
+        [Γ ,, A |- B] ->
+        [Γ |- a : A] ->
+        [Γ |- b : B[a..]] ->
+        is0 gr = true ->
+        B = B0⟨↑⟩ ->
+        [Γ |- B0] ->
         [Γ |- tSnd gr (tPair gr A B a b) ≅ b : B[(tFst gr (tPair gr A B a b))..]]
       | TermIdCong {Γ A A' x x' y y'} :
         (* [Γ |- A] -> ?  *)
@@ -367,6 +558,16 @@ Section Definitions.
           [ Γ |- A : U] ->
           [ Γ |- A ≅ A' : U ] ->
           [ Γ ,, A |- B ≅ B' : U ] ->
+          is0 gr = false ->
+          [ Γ |- tSigW gr A B ≅ tSigW gr A' B' : U ]
+      | TermSigWCong0 {Γ} {gr A A' B B' B0 B0'} :
+          [ Γ |- A : U] ->
+          [ Γ |- A ≅ A' : U ] ->
+          [ Γ ,, A |- B ≅ B' : U ] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          B' = B0'⟨↑⟩ ->
+          [ Γ |- B0 ≅ B0' : U ] ->
           [ Γ |- tSigW gr A B ≅ tSigW gr A' B' : U ]
       | TermPairWCong {Γ gr A A' A'' B B' B'' a a' b b'} :
           (* Weak pairs are compared through their Σ types: there is no context conversion
@@ -388,6 +589,30 @@ Section Definitions.
           [Γ |- b : B'[a..]] ->
           [Γ |- a' : A''] ->
           [Γ |- b' : B''[a'..]] ->
+          is0 gr = false ->
+          [Γ |- tPairW gr A' B' a b ≅ tPairW gr A'' B'' a' b' : tSigW gr A B]
+      (** Stage O: the first components of grade-0 weak pairs are not compared. *)
+      | TermPairWCong0 {Γ gr A A' A'' B B' B'' a a' b b' B0 B0' B0''} :
+          [Γ |- A] ->
+          [Γ,, A |- B] ->
+          [Γ |- A'] ->
+          [Γ,, A' |- B'] ->
+          [Γ |- A''] ->
+          [Γ,, A'' |- B''] ->
+          [Γ |- tSigW gr A B ≅ tSigW gr A' B'] ->
+          [Γ |- tSigW gr A B ≅ tSigW gr A'' B''] ->
+          [Γ |- b ≅ b' : B[a..]] ->
+          [Γ |- a : A'] ->
+          [Γ |- b : B'[a..]] ->
+          [Γ |- a' : A''] ->
+          [Γ |- b' : B''[a'..]] ->
+          is0 gr = true ->
+          B = B0⟨↑⟩ ->
+          B' = B0'⟨↑⟩ ->
+          B'' = B0''⟨↑⟩ ->
+          [Γ |- B0] ->
+          [Γ |- B0'] ->
+          [Γ |- B0''] ->
           [Γ |- tPairW gr A' B' a b ≅ tPairW gr A'' B'' a' b' : tSigW gr A B]
       | TermProdRecCong {Γ r gr A B C C' t t' u u'} :
           [Γ |- A] ->
@@ -395,6 +620,8 @@ Section Definitions.
           [Γ,, tSigW gr A B |- C ≅ C'] ->
           [Γ |- t ≅ t' : tSigW gr A B] ->
           [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] ->
+          ShapedU (is0 gr) u ->
+          ShapedU (is0 gr) u' ->
           [Γ |- tProdRec r gr C t u ≅ tProdRec r gr C' t' u' : C[t..]]
       | TermProdRecBeta {Γ r gr A B C A' B' a b u} :
           [Γ |- A] ->
@@ -408,6 +635,7 @@ Section Definitions.
           [Γ |- a : A'] ->
           [Γ |- b : B'[a..]] ->
           [Γ,, A,, B |- u : prodRecMotive gr A B C] ->
+          ShapedU (is0 gr) u ->
           [Γ |- tProdRec r gr C (tPairW gr A' B' a b) u ≅ u[b .: a..] : C[(tPairW gr A' B' a b)..]]
       | TermListCong {Γ} {A A'} :
           [Γ |- A ≅ A' : U] ->
@@ -431,6 +659,8 @@ Section Definitions.
           [Γ |- hn ≅ hn' : P[(tNil A)..]] ->
           [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
           [Γ |- l ≅ l' : tList A] ->
+          Shaped (is0 gp || is0 gq) P ->
+          Shaped (is0 gp || is0 gq) P' ->
           [Γ |- tListElim gp gq gr A P hn hc l ≅ tListElim gp gq gr A' P' hn' hc' l' : P[l..]]
       | TermListElimNil {Γ gp gq gr A P hn hc A'} :
           [Γ |- A] ->
@@ -439,6 +669,7 @@ Section Definitions.
           [Γ |- hc : elimConsHypTy gp gq gr A P] ->
           [Γ |- A'] ->
           [Γ |- A ≅ A'] ->
+          Shaped (is0 gp || is0 gq) P ->
           [Γ |- tListElim gp gq gr A P hn hc (tNil A') ≅ hn : P[(tNil A')..]]
       | TermListElimCons {Γ gp gq gr A P hn hc A' hd tl} :
           [Γ |- A] ->
@@ -449,6 +680,7 @@ Section Definitions.
           [Γ |- A ≅ A'] ->
           [Γ |- hd : A] ->
           [Γ |- tl : tList A] ->
+          Shaped (is0 gp || is0 gq) P ->
           [Γ |- tListElim gp gq gr A P hn hc (tCons A' hd tl) ≅
             tApp gr (tApp gq (tApp gp hc hd) tl) (tListElim gp gq gr A P hn hc tl) : P[(tCons A' hd tl)..]]
       | TermPrfCong {Γ} {P P'} :
@@ -532,11 +764,22 @@ Section Definitions.
       [Γ |- a ≅ a' : A] ->
       [Γ |- tApp gr n a ~ tApp gr n' a' : B[a..]]
 
+  (** Stage O: grade-0 arguments are not compared. *)
+  | neuConvApp0 {gr} A B B0 n n' a a' :
+      [Γ |- n ~ n' : tProd gr A B] ->
+      [Γ |- a : A] ->
+      [Γ |- a' : A] ->
+      is0 gr = true ->
+      B = B0⟨↑⟩ ->
+      [Γ |- tApp gr n a ~ tApp gr n' a' : B0]
+
   | neuConvNat {gp gq P P' hz hz' hs hs' n n'} :
       [Γ |- n ~ n' : tNat] ->
       [Γ ,, tNat |- P ≅ P'] ->
       [Γ |- hz ≅ hz' : P[tZero..]] ->
       [Γ |- hs ≅ hs' : elimSuccHypTy gp gq P] ->
+      Shaped (is0 gp) P ->
+      Shaped (is0 gp) P' ->
       [Γ |- tNatElim gp gq P hz hs n ~ tNatElim gp gq P' hz' hs' n' : P[n..]]
 
   | neuConvEmpty {P P' e e'} :
@@ -546,6 +789,7 @@ Section Definitions.
 
   | neuConvFst {gr A B p p'} :
       [Γ |- p ~ p' : tSig gr A B] ->
+      is0 gr = false ->
       [Γ |- tFst gr p ~ tFst gr p' : A]
 
   | neuConvSnd {gr A B p p'} :
@@ -565,6 +809,8 @@ Section Definitions.
       [Γ,, tSigW gr A B |- C ≅ C'] ->
       [Γ |- n ~ n' : tSigW gr A B] ->
       [Γ,, A,, B |- u ≅ u' : prodRecMotive gr A B C] ->
+      ShapedU (is0 gr) u ->
+      ShapedU (is0 gr) u' ->
       [Γ |- tProdRec r gr C n u ~ tProdRec r gr C' n' u' : C[n..]]
 
   | neuConvListElim {gp gq gr A A' P P' hn hn' hc hc' n n'} :
@@ -573,6 +819,8 @@ Section Definitions.
       [Γ |- hn ≅ hn' : P[(tNil A)..]] ->
       [Γ |- hc ≅ hc' : elimConsHypTy gp gq gr A P] ->
       [Γ |- n ~ n' : tList A] ->
+      Shaped (is0 gp || is0 gq) P ->
+      Shaped (is0 gp || is0 gq) P' ->
       [Γ |- tListElim gp gq gr A P hn hc n ~ tListElim gp gq gr A' P' hn' hc' n' : P[n..]]
 
   | neuConvPAbsurd {A A' e e'} :
@@ -775,9 +1023,9 @@ Lemma prod_ty_inv {gr} Γ A B :
 Proof.
   intros Hty.
   inversion Hty ; subst ; refold.
-  - easy.
-  - eapply _termGen in H as (?&[]&_) ; subst.
-    split ; now econstructor.
+  1,2: easy.
+  match goal with H : [_ |- _ : U] |- _ => eapply _termGen in H as (?&[]&_) end; subst.
+  split ; now econstructor.
 Qed.
 
 Lemma sig_ty_inv {gr} Γ A B :
@@ -786,9 +1034,9 @@ Lemma sig_ty_inv {gr} Γ A B :
 Proof.
   intros Hty.
   inversion Hty ; subst ; refold.
-  - easy.
-  - eapply _termGen in H as (?&[]&_) ; subst.
-    split ; now econstructor.
+  1,2: easy.
+  match goal with H : [_ |- _ : U] |- _ => eapply _termGen in H as (?&[]&_) end; subst.
+  split ; now econstructor.
 Qed.
 
 Lemma sigW_ty_inv {gr} Γ A B :
@@ -797,9 +1045,9 @@ Lemma sigW_ty_inv {gr} Γ A B :
 Proof.
   intros Hty.
   inversion Hty ; subst ; refold.
-  - easy.
-  - eapply _termGen in H as (?&[]&_) ; subst.
-    split ; now econstructor.
+  1,2: easy.
+  match goal with H : [_ |- _ : U] |- _ => eapply _termGen in H as (?&[]&_) end; subst.
+  split ; now econstructor.
 Qed.
 
 Lemma list_ty_inv Γ A :
@@ -830,4 +1078,182 @@ Proof.
   inversion Hty ; subst ; refold.
   all: try now inversion Hne.
   easy.
+Qed.
+(** ** Stage O: grade-aware generation *)
+
+(** [termGenData] does not depend on grades: the grade-0 twins keep the premises of the rules
+they double. [termGen0Data] records what the last non-conversion rule adds at grade 0: the
+shape of a grade-0 codomain (body, second-component type) with its premise in [Γ], the
+shape side conditions of the eliminators, and the non-zero grade of a typable [tFst]. None of
+this needs weakening: it is read off the rules. *)
+
+Definition termGen0Data (Γ : context) (t T : term) : Type :=
+  match t with
+    | tProd gr A B => is0 gr = true -> ∑ B0, B = B0⟨↑⟩ × [Γ |- B0 : U]
+    | tLambda gr A t => is0 gr = true ->
+        ∑ B0 t0, [× T = tProd gr A B0⟨↑⟩, t = t0⟨↑⟩ & [Γ |- t0 : B0]]
+    | tNatElim gp gq P hz hs n => Shaped (is0 gp) P
+    | tSig gr A B => is0 gr = true -> ∑ B0, B = B0⟨↑⟩ × [Γ |- B0 : U]
+    | tPair gr A B a b => is0 gr = true -> ∑ B0, B = B0⟨↑⟩ × [Γ |- B0]
+    | tFst gr p => is0 gr = false
+    | tSigW gr A B => is0 gr = true -> ∑ B0, B = B0⟨↑⟩ × [Γ |- B0 : U]
+    | tPairW gr A B a b => is0 gr = true -> ∑ B0, B = B0⟨↑⟩ × [Γ |- B0]
+    | tProdRec r gr C t u => ShapedU (is0 gr) u
+    | tListElim gp gq gr A P hn hc l => Shaped (is0 gp || is0 gq) P
+    | _ => True
+  end.
+
+Lemma _termGen0 Γ t A :
+  [Γ |- t : A] ->
+  ∑ A', [× termGenData Γ t A', termGen0Data Γ t A' & ((A' = A) + [Γ |- A' ≅ A])].
+Proof.
+  induction 1.
+  all: try solve [eexists ; split ;
+    [ cbn ; by_prod_splitter
+    | cbn ; first
+      [ exact I
+      | assumption
+      | intros ?; congruence
+      | intros _ ; subst ; prod_splitter ; first [reflexivity | eassumption] ]
+    | left ; reflexivity ]].
+  destruct IHTypingDecl as [? [? ? [-> | ]]].
+  - eexists ; split ; tea ; now right.
+  - eexists ; split ; tea ; right ; now eapply TypeTrans.
+Qed.
+
+(** *** The first projection of a grade-0 pair is not typable *)
+
+Lemma fst_ty_grade {Γ gr p A} : [Γ |- tFst gr p : A] -> is0 gr = false.
+Proof.
+  intros H; eapply _termGen0 in H as (?&[_ h _]); exact h.
+Qed.
+
+Lemma fst0_untypable {Γ gr p A} : is0 gr = true -> [Γ |- tFst gr p : A] -> False.
+Proof.
+  intros e H; apply fst_ty_grade in H; congruence.
+Qed.
+
+(** *** Shape inversions of the grade-0 type formers *)
+
+Lemma prod0_ty_inv {gr} Γ A B :
+  [Γ |- tProd gr A B] -> is0 gr = true ->
+  ∑ B0, [× B = B0⟨↑⟩, [Γ |- A], [Γ,, A |- B] & [Γ |- B0]].
+Proof.
+  intros Hty e.
+  inversion Hty ; subst ; refold.
+  - congruence.
+  - eexists ; split ; tea ; reflexivity.
+  - match goal with H : [_ |- _ : U] |- _ => eapply _termGen0 in H as (?&[[-> ? ?] h _]) end.
+    destruct (h e) as [B0 [-> ?]].
+    eexists ; split ; [reflexivity|..] ; now econstructor.
+Qed.
+
+Lemma sig0_ty_inv {gr} Γ A B :
+  [Γ |- tSig gr A B] -> is0 gr = true ->
+  ∑ B0, [× B = B0⟨↑⟩, [Γ |- A], [Γ,, A |- B] & [Γ |- B0]].
+Proof.
+  intros Hty e.
+  inversion Hty ; subst ; refold.
+  - congruence.
+  - eexists ; split ; tea ; reflexivity.
+  - match goal with H : [_ |- _ : U] |- _ => eapply _termGen0 in H as (?&[[-> ? ?] h _]) end.
+    destruct (h e) as [B0 [-> ?]].
+    eexists ; split ; [reflexivity|..] ; now econstructor.
+Qed.
+
+Lemma sigW0_ty_inv {gr} Γ A B :
+  [Γ |- tSigW gr A B] -> is0 gr = true ->
+  ∑ B0, [× B = B0⟨↑⟩, [Γ |- A], [Γ,, A |- B] & [Γ |- B0]].
+Proof.
+  intros Hty e.
+  inversion Hty ; subst ; refold.
+  - congruence.
+  - eexists ; split ; tea ; reflexivity.
+  - match goal with H : [_ |- _ : U] |- _ => eapply _termGen0 in H as (?&[[-> ? ?] h _]) end.
+    destruct (h e) as [B0 [-> ?]].
+    eexists ; split ; [reflexivity|..] ; now econstructor.
+Qed.
+
+(** The same at the level of terms of [U]. *)
+
+Lemma prod0_tm_inv {gr} Γ A B T :
+  [Γ |- tProd gr A B : T] -> is0 gr = true ->
+  ∑ B0, [× B = B0⟨↑⟩, [Γ |- A : U], [Γ,, A |- B : U], [Γ |- B0 : U] & ((U = T) + [Γ |- U ≅ T])].
+Proof.
+  intros H e; eapply _termGen0 in H as (?&[[-> ? ?] h c]).
+  destruct (h e) as [B0 [-> ?]].
+  eexists ; split ; tea ; reflexivity.
+Qed.
+
+Lemma sig0_tm_inv {gr} Γ A B T :
+  [Γ |- tSig gr A B : T] -> is0 gr = true ->
+  ∑ B0, [× B = B0⟨↑⟩, [Γ |- A : U], [Γ,, A |- B : U], [Γ |- B0 : U] & ((U = T) + [Γ |- U ≅ T])].
+Proof.
+  intros H e; eapply _termGen0 in H as (?&[[-> ? ?] h c]).
+  destruct (h e) as [B0 [-> ?]].
+  eexists ; split ; tea ; reflexivity.
+Qed.
+
+Lemma sigW0_tm_inv {gr} Γ A B T :
+  [Γ |- tSigW gr A B : T] -> is0 gr = true ->
+  ∑ B0, [× B = B0⟨↑⟩, [Γ |- A : U], [Γ,, A |- B : U], [Γ |- B0 : U] & ((U = T) + [Γ |- U ≅ T])].
+Proof.
+  intros H e; eapply _termGen0 in H as (?&[[-> ? ?] h c]).
+  destruct (h e) as [B0 [-> ?]].
+  eexists ; split ; tea ; reflexivity.
+Qed.
+
+(** *** Generation for grade-0 λ and pairs *)
+
+Lemma lam0_gen {Γ gr A t T} :
+  [Γ |- tLambda gr A t : T] -> is0 gr = true ->
+  ∑ B0 t0, [× t = t0⟨↑⟩, [Γ |- A], [Γ,, A |- t : B0⟨↑⟩], [Γ |- t0 : B0] &
+    ((tProd gr A B0⟨↑⟩ = T) + [Γ |- tProd gr A B0⟨↑⟩ ≅ T])].
+Proof.
+  intros H e; eapply _termGen0 in H as (?&[[B [-> ? ?]] h c]).
+  destruct (h e) as (B0 & t1 & [eT -> ?]).
+  injection eT as ->.
+  do 2 eexists ; split ; tea ; reflexivity.
+Qed.
+
+Lemma pair0_gen {Γ gr A B a b T} :
+  [Γ |- tPair gr A B a b : T] -> is0 gr = true ->
+  ∑ B0, [× B = B0⟨↑⟩, [Γ |- A], [Γ,, A |- B], [Γ |- B0], [Γ |- a : A], [Γ |- b : B0] &
+    ((tSig gr A B = T) + [Γ |- tSig gr A B ≅ T])].
+Proof.
+  intros H e; eapply _termGen0 in H as (?&[[-> ? ? ? hb] h c]).
+  destruct (h e) as [B0 [-> ?]].
+  rewrite shift_one_eq in hb.
+  eexists ; split ; tea ; reflexivity.
+Qed.
+
+Lemma pairW0_gen {Γ gr A B a b T} :
+  [Γ |- tPairW gr A B a b : T] -> is0 gr = true ->
+  ∑ B0, [× B = B0⟨↑⟩, [Γ |- A], [Γ,, A |- B], [Γ |- B0], [Γ |- a : A], [Γ |- b : B0] &
+    ((tSigW gr A B = T) + [Γ |- tSigW gr A B ≅ T])].
+Proof.
+  intros H e; eapply _termGen0 in H as (?&[[-> ? ? ? hb] h c]).
+  destruct (h e) as [B0 [-> ?]].
+  rewrite shift_one_eq in hb.
+  eexists ; split ; tea ; reflexivity.
+Qed.
+
+(** The shape side conditions of the eliminators, read off their typing. *)
+
+Lemma natElim_shape {Γ gp gq P hz hs n T} :
+  [Γ |- tNatElim gp gq P hz hs n : T] -> Shaped (is0 gp) P.
+Proof.
+  intros H; eapply _termGen0 in H as (?&[_ h _]); exact h.
+Qed.
+
+Lemma listElim_shape {Γ gp gq gr A P hn hc l T} :
+  [Γ |- tListElim gp gq gr A P hn hc l : T] -> Shaped (is0 gp || is0 gq) P.
+Proof.
+  intros H; eapply _termGen0 in H as (?&[_ h _]); exact h.
+Qed.
+
+Lemma prodRec_shape {Γ r gr C t u T} :
+  [Γ |- tProdRec r gr C t u : T] -> ShapedU (is0 gr) u.
+Proof.
+  intros H; eapply _termGen0 in H as (?&[_ h _]); exact h.
 Qed.

@@ -571,8 +571,8 @@ Proof. apply unliftk_size. Qed.
     [b := is0 gp || is0 gq]); [ShapedU b u] is the side condition on a [prodrec] branch
     (with [b := is0 gr]: the branch does not use the first component).  Both are
     non-recursive, so they can be premises of the typing rules. *)
-Definition Shaped (b : bool) (t : term) : Type := b = true -> ∑ t0, t = t0⟨↑⟩.
-Definition ShapedU (b : bool) (u : term) : Type :=
+Definition Shaped (b : bool) (t : term) : Set := b = true -> ∑ t0, t = t0⟨↑⟩.
+Definition ShapedU (b : bool) (u : term) : Set :=
   b = true -> ∑ u0, u = u0⟨upRen_term_term ↑⟩.
 
 Lemma Shaped_false t : Shaped false t.
