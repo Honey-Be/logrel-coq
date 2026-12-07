@@ -113,10 +113,11 @@ Section TypingWk.
       econstructor.
       now eapply IH.
     - intros; rewrite <- wk_Id; econstructor; eauto.
-    - intros; rewrite <- wk_refl; econstructor; eauto.
+    - intros * ? IHA ? IHx ? IHy ? IHp Δ ρ; rewrite <- wk_refl.
+      econstructor; [now eapply IHA|now eapply IHx|now eapply IHy|exact (IHp Δ ρ)].
     - intros; erewrite <- wk_idElim, subst_ren_wk_up2; econstructor; eauto.
       + rewrite 2!(wk_up_wk1 ρ); eauto.
-      + rewrite wk_refl, <- subst_ren_wk_up2; eauto.
+      + rewrite <- wk_reflAt, <- subst_ren_wk_up2; eauto.
     - intros * ??? IHB *.
       rewrite <- wk_sigW.
       econstructor; eauto.
@@ -169,6 +170,31 @@ Section TypingWk.
     - intros * ? IHA ? IHe Δ ρ; cbn; eapply infPAbsurd.
       + now eapply IHA.
       + now eapply IHe.
+    (* Stage OB: observational equality. *)
+    - intros * ? IHA ? IHa ? IHb Δ ρ; cbn; eapply infEq.
+      + now eapply IHA.
+      + now eapply IHa.
+      + now eapply IHb.
+    - intros * ? IHA ? IHB Δ ρ; cbn; eapply infEqTy; [now eapply IHA|now eapply IHB].
+    - intros * ? IHA ? IHa Δ ρ; cbn; eapply infEqRefl; [now eapply IHA|now eapply IHa].
+    - intros * ? IHA Δ ρ; cbn; eapply infEqTyRefl; now eapply IHA.
+    - intros * ? IHA ? IHa ? IHP ? IHb ? IHe ? IHd Δ ρ; cbn.
+      eapply typing_meta_conv.
+      1: eapply infEqTransp.
+      + now eapply IHA.
+      + now eapply IHa.
+      + now eapply IHP with (ρ := wk_up _ ρ).
+      + now eapply IHb.
+      + now eapply IHe.
+      + eapply typing_meta_conv.
+        1: now eapply IHd.
+        now bsimpl.
+      + now bsimpl.
+    - intros * ? IHA ? IHB ? IHe ? IHt Δ ρ; cbn; eapply infCast.
+      + now eapply IHA.
+      + now eapply IHB.
+      + now eapply IHe.
+      + now eapply IHt.
     - intros.
       econstructor.
       + eauto.
@@ -249,7 +275,7 @@ Proof.
     inversion Hconv; subst; refold.
     match goal with H : [_ |-[ta] _ ▹h _] |- _ => apply IH in H; try constructor; now inversion H end.
   - intros * ?????? * Hconv; inversion Hconv; now subst.
-  - intros * ???? * Hconv; now inversion Hconv.
+  - intros * ???????? * Hconv; now inversion Hconv.
   - intros * ???????????? * Hconv; now inversion Hconv.
   - intros * ????? Hconv.
     now inversion Hconv.
@@ -274,6 +300,13 @@ Proof.
       unshelve epose proof (whred_det _ _ _ _ _ H Hred) as e; [constructor|constructor|] end.
     injection e as -> ->.
     reflexivity.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  (* Stage OB: observational equality. *)
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
+  - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
   - intros; match goal with H : [_ |-[ta] _ ▹ _] |- _ => inversion H; now subst end.
   - intros * ? IH ?? ? Hconv.
     inversion Hconv ; subst ; clear Hconv ; refold.
@@ -633,9 +666,9 @@ Section AlgoTypingCtxConv.
       eexists; split.
       1: econstructor; [eassumption|eapply IHx|eapply IHy]; tea; trefl.
       eapply TypeRefl; constructor; boundary.
-    - intros * ? [IHA HA] ? [IHx Hx] HΓ Γ' HΓ'.
+    - intros * ? [IHA HA] ? [IHx Hx] ? [IHy Hy] ? [IHp Hp] HΓ Γ' HΓ'.
       eexists; split.
-      1: econstructor; [now eapply IHA|eapply IHx]; tea; trefl.
+      1: econstructor; [now eapply IHA|eapply IHx|eapply IHy|eapply IHp]; tea; trefl.
       eapply TypeRefl; stab.
       now constructor.
     - intros * ? [IHA HA] ? [IHx Hx] ? [IHP HP] ? [IHhr Hhr] ? [IHy Hy] ? [IHe He] HΓ Γ' HΓ'.
@@ -748,6 +781,39 @@ Section AlgoTypingCtxConv.
       eexists; split.
       1: eapply infPAbsurd; [now eapply IHA|eapply IHe; tea; trefl].
       now eapply TypeRefl.
+    (* Stage OB: observational equality. *)
+    - intros * ? [IHA HA] ? [IHa Ha] ? [IHb Hb] HΓ Γ' HΓ'.
+      eexists; split.
+      1: eapply infEq; [now eapply IHA|eapply IHa|eapply IHb]; tea; trefl.
+      eapply TypeRefl; constructor; boundary.
+    - intros * ? [IHA HA] ? [IHB HB] HΓ Γ' HΓ'.
+      eexists; split.
+      1: eapply infEqTy; [now eapply IHA|now eapply IHB].
+      eapply TypeRefl; constructor; boundary.
+    - intros * ? [IHA HA] ? [IHa Ha] HΓ Γ' HΓ'.
+      eexists; split.
+      1: eapply infEqRefl; [now eapply IHA|eapply IHa; tea; trefl].
+      eapply TypeRefl; stab.
+      enough [Γ |-[de] tEqRefl A a : tPrf (tEq A a a)] by boundary.
+      now constructor.
+    - intros * ? [IHA HA] HΓ Γ' HΓ'.
+      eexists; split.
+      1: eapply infEqTyRefl; now eapply IHA.
+      eapply TypeRefl; stab.
+      enough [Γ |-[de] tEqTyRefl A : tPrf (tEqTy A A)] by boundary.
+      now constructor.
+    - intros * ? [IHA HA] ? [IHa Ha] ? [IHP HP] ? [IHb Hb] ? [IHe He] ? [IHd Hd] HΓ Γ' HΓ'.
+      assert [|-[de] Γ',, A ≅ Γ,, A] by ctxext.
+      eexists; split.
+      1: eapply infEqTransp;
+        [now eapply IHA|eapply IHa|eapply IHP|eapply IHb|eapply IHe|eapply IHd]; tea; trefl.
+      eapply TypeRefl; stab.
+      enough [Γ |-[de] tEqTransp A a P b e d : tPrf P[b..]] by boundary.
+      now constructor.
+    - intros * ? [IHA HA] ? [IHB HB] ? [IHe He] ? [IHt Ht] HΓ Γ' HΓ'.
+      eexists; split.
+      1: eapply infCast; [now eapply IHA|now eapply IHB|eapply IHe|eapply IHt]; tea; trefl.
+      eapply TypeRefl; stab; tea.
     (* reduction and checking *)
     - intros * ? [IH [Ht _]] Hred Hwh HΓ Γ' HΓ'.
       edestruct IH as [A'' [hA'' eA'']]; tea.
@@ -915,11 +981,16 @@ Module AlgorithmicTypingProperties.
         2,3: econstructor ; tea; now eapply ty_conv_compl.
         econstructor; tea; [now eapply red_compl_univ_r|constructor].
       + now do 2 econstructor.
-    - intros * tyA tyx.
+    - intros * tyA tyx tyy typ.
       pose proof tyA as ?%bn_alg_typing_sound.
       pose proof tyx as ?%bn_typing_sound.
-      destruct tyA, tyx.
-      do 3 (econstructor; tea); now eapply ty_conv_compl.
+      pose proof tyy as ?%bn_typing_sound.
+      pose proof typ as ?%bn_typing_sound.
+      destruct tyA, tyx, tyy, typ.
+      econstructor; [assumption| |].
+      + eapply infRefl; tea.
+        all: econstructor; tea; now eapply ty_conv_compl.
+      + eapply TypeRefl; now eapply DeclarativeTyping.wftTypeId.
     - intros * tyA tyx tyP tyhr tyy tye.
       pose proof tyA as ?%bn_alg_typing_sound.
       pose proof tyx as ?%bn_typing_sound.
@@ -1057,7 +1128,216 @@ Module AlgorithmicTypingProperties.
       1: eassumption.
       etransitivity ; tea.
       now eapply algo_conv_sound in bun_conv_ty.
+    (* Stage OB: observational equality. *)
+    - intros * tyA tya tyb.
+      destruct tyA, tya, tyb.
+      econstructor; [assumption| |].
+      + eapply infEq; tea.
+        all: econstructor; tea; now eapply ty_conv_compl.
+      + eapply TypeRefl; now econstructor.
+    - intros * tyA tyB.
+      destruct tyA, tyB.
+      econstructor; [assumption| |].
+      + now eapply infEqTy.
+      + eapply TypeRefl; now econstructor.
+    - intros * tyA tya.
+      pose proof tyA as ?%bn_alg_typing_sound.
+      pose proof tya as ?%bn_typing_sound.
+      destruct tyA, tya.
+      econstructor; [assumption| |].
+      + eapply infEqRefl; tea.
+        econstructor; tea; now eapply ty_conv_compl.
+      + eapply TypeRefl; refold.
+        enough [Γ |-[de] tEqRefl A a : tPrf (tEq A a a)] by boundary.
+        now eapply wfTermEqRefl.
+    - intros * tyA.
+      pose proof tyA as ?%bn_alg_typing_sound.
+      destruct tyA.
+      econstructor; [assumption| |].
+      + now eapply infEqTyRefl.
+      + eapply TypeRefl; refold.
+        enough [Γ |-[de] tEqTyRefl A : tPrf (tEqTy A A)] by boundary.
+        now eapply wfTermEqTyRefl.
+    - intros * tyA tya tyP tyb tye tyd.
+      pose proof tyA as ?%bn_alg_typing_sound.
+      pose proof tya as ?%bn_typing_sound.
+      pose proof tyP as ?%bn_typing_sound.
+      pose proof tyb as ?%bn_typing_sound.
+      pose proof tye as ?%bn_typing_sound.
+      pose proof tyd as ?%bn_typing_sound.
+      destruct tyA, tya, tyP, tyb, tye, tyd.
+      econstructor; [assumption| |].
+      + eapply infEqTransp; tea.
+        all: econstructor; tea; now eapply ty_conv_compl.
+      + eapply TypeRefl; refold.
+        enough [Γ |-[de] tEqTransp A a P b e d : tPrf P[b..]] by boundary.
+        now eapply wfTermEqTransp.
+    - intros * tyA tyB tye tyt.
+      pose proof tyB as ?%bn_alg_typing_sound.
+      destruct tyA, tyB, tye, tyt.
+      econstructor; [assumption| |].
+      + eapply infCast; tea.
+        all: econstructor; tea; now eapply ty_conv_compl.
+      + now eapply TypeRefl.
+    - intros * tye [? tyP r].
+      pose proof tyP as hP%bn_typing_sound.
+      destruct tye.
+      econstructor; [assumption|eassumption|].
+      etransitivity; [eassumption|].
+      eapply TypePrfCong, RedConvTeC, subject_reduction; tea.
   Qed.
+
+  (** Stage OB: helpers for the reductions below. The redex is typed with the bundled typing
+    rules above; its reduction comes from the declarative instance. *)
+  Section BnRedHelpers.
+    Context `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de}
+      `{!PropConstructorsInj de} `{!ConvImplies de al}.
+
+    Lemma bn_wft_sound Γ A : [Γ |-[bn] A] -> [Γ |-[de] A].
+    Proof.
+      intros []; now eapply algo_typing_sound.
+    Qed.
+
+    Lemma bn_redtm_sound Γ A t u : [Γ |-[bn] t ⤳* u : A] -> [Γ |-[de] t ⤳* u : A].
+    Proof.
+      intros [? h r]; eapply subject_reduction; [now eapply bn_typing_sound|exact r].
+    Qed.
+
+    Lemma bn_redty_sound Γ A B : [Γ |-[bn] A ⤳* B] -> [Γ |-[de] A ⤳* B].
+    Proof.
+      intros [? h r]; eapply subject_reduction_type; [now eapply algo_typing_sound|exact r].
+    Qed.
+
+    Lemma bn_red_src Γ A t u : [Γ |-[bn] t ⤳* u : A] -> [Γ |-[bn] t : A].
+    Proof.
+      now intros [].
+    Qed.
+
+    Lemma bn_redty_src Γ A B : [Γ |-[bn] A ⤳* B] -> [Γ |-[bn] A].
+    Proof.
+      intros []; now econstructor.
+    Qed.
+
+    Lemma bn_red_of_de Γ A t u :
+      [Γ |-[bn] t : A] -> [Γ |-[de] t ⤳* u : A] -> [Γ |-[bn] t ⤳* u : A].
+    Proof.
+      intros h r; econstructor; [now destruct h|exact h|now eapply redtm_sound].
+    Qed.
+
+    (** Bundled typing changes its type along a declarative conversion. *)
+    Lemma bn_ty_conv_de Γ t A B : [Γ |-[bn] t : A] -> [Γ |-[de] A ≅ B] -> [Γ |-[bn] t : B].
+    Proof.
+      intros [] e; econstructor; tea; etransitivity; tea.
+    Qed.
+
+    Lemma bn_nil_conv Γ A A0 :
+      [Γ |-[bn] A0] -> [Γ |-[de] A ≅ A0] -> [Γ |-[bn] tNil A0 : tList A].
+    Proof.
+      intros hA0 e.
+      eapply bn_ty_conv_de; [now eapply ty_nil|now eapply TypeSym, TypeListCong].
+    Qed.
+
+    Lemma bn_cons_conv Γ A A0 h t :
+      [Γ |-[bn] A0] -> [Γ |-[de] A ≅ A0] -> [Γ |-[bn] h : A] -> [Γ |-[bn] t : tList A] ->
+      [Γ |-[bn] tCons A0 h t : tList A].
+    Proof.
+      intros hA0 e hh ht.
+      eapply bn_ty_conv_de; [eapply ty_cons|].
+      - exact hA0.
+      - eapply bn_ty_conv_de; [exact hh|exact e].
+      - eapply bn_ty_conv_de; [exact ht|now eapply TypeListCong].
+      - now eapply TypeSym, TypeListCong.
+    Qed.
+
+    Lemma bn_pairW_conv Γ gr A B A0 B0 a b :
+      [Γ |-[bn] A0] -> [Γ,, A0 |-[bn] B0] -> [Γ |-[de] tSigW gr A B ≅ tSigW gr A0 B0] ->
+      [Γ |-[bn] a : A0] -> [Γ |-[bn] b : B0[a..]] ->
+      [Γ |-[bn] tPairW gr A0 B0 a b : tSigW gr A B].
+    Proof.
+      intros hA0 hB0 e ha hb.
+      eapply bn_ty_conv_de; [now eapply ty_pairW|now eapply TypeSym].
+    Qed.
+
+    Lemma bn_refl_conv Γ A x y A0 x0 y0 p :
+      [Γ |-[de] A] -> [Γ |-[bn] A0] -> [Γ |-[bn] x0 : A] -> [Γ |-[bn] y0 : A] ->
+      [Γ |-[de] A ≅ A0] -> [Γ |-[de] x ≅ x0 : A] -> [Γ |-[de] y ≅ y0 : A] ->
+      [Γ |-[bn] p : tPrf (tEq A x y)] ->
+      [Γ |-[bn] tRefl A0 x0 y0 p : tId A x y].
+    Proof.
+      intros hA hA0 hx0 hy0 e ex ey hp.
+      eapply bn_ty_conv_de; [eapply ty_refl|].
+      - exact hA0.
+      - eapply bn_ty_conv_de; [exact hx0|exact e].
+      - eapply bn_ty_conv_de; [exact hy0|exact e].
+      - eapply bn_ty_conv_de; [exact hp|].
+        eapply TypePrfCong, TermEqCong; tea.
+      - eapply TypeSym, TypeIdCong; tea.
+    Qed.
+
+  End BnRedHelpers.
+
+  (** Adds the declarative counterpart of every bundled hypothesis, keeping the original. *)
+  Ltac bn_prep :=
+    repeat match goal with
+    | H : [|-[bn] ?Γ] |- _ =>
+        tryif (match goal with _ : [|-[de] Γ] |- _ => idtac end) then fail
+        else (let h := fresh "d" in pose proof (bn_wf_ctx _ H) as h)
+    | H : [?Γ |-[bn] ?A] |- _ =>
+        tryif (match goal with _ : [Γ |-[de] A] |- _ => idtac end) then fail
+        else (let h := fresh "d" in pose proof (bn_wft_sound _ _ H) as h)
+    | H : [?Γ |-[bn] ?t : ?A] |- _ =>
+        tryif (match goal with _ : [Γ |-[de] t : A] |- _ => idtac end) then fail
+        else (let h := fresh "d" in pose proof H as h%bn_typing_sound)
+    | H : [?Γ |-[bn] ?A ≅ ?B] |- _ =>
+        tryif (match goal with _ : [Γ |-[de] A ≅ B] |- _ => idtac end) then fail
+        else (let h := fresh "d" in pose proof H as h%bn_conv_sound)
+    | H : [?Γ |-[bn] ?t ≅ ?u : ?A] |- _ =>
+        tryif (match goal with _ : [Γ |-[de] t ≅ u : A] |- _ => idtac end) then fail
+        else (let h := fresh "d" in pose proof H as h%bn_conv_sound)
+    | H : [?Γ |-[bn] ?t ⤳* ?u : ?A] |- _ =>
+        tryif (match goal with _ : [Γ |-[de] t ⤳* u : A] |- _ => idtac end) then fail
+        else (let h := fresh "d" in pose proof (bn_redtm_sound _ _ _ _ H) as h)
+    | H : [?Γ |-[bn] ?A ⤳* ?B] |- _ =>
+        tryif (match goal with _ : [Γ |-[de] A ⤳* B] |- _ => idtac end) then fail
+        else (let h := fresh "d" in pose proof (bn_redty_sound _ _ _ H) as h)
+    end.
+
+  Ltac bn_wfc :=
+    first [ assumption
+          | eapply wfc_ty; eassumption
+          | eapply wfc_wft; eassumption
+          | eapply wfc_redtm; eassumption
+          | eapply wfc_redty; eassumption ].
+
+  (** Bundled typing of the arguments of a redex. *)
+  Ltac bn_arg :=
+    first [ eassumption
+          | eapply bn_red_src; eassumption
+          | eapply ty_zero; bn_wfc
+          | eapply ty_succ; eassumption
+          | eapply bn_pairW_conv; eassumption
+          | eapply bn_nil_conv; eassumption
+          | eapply bn_cons_conv; eassumption
+          | eapply bn_refl_conv; eassumption ].
+
+  Ltac bn_tyarg :=
+    first [ eassumption
+          | eapply bn_redty_src; eassumption
+          | eapply wft_U; bn_wfc
+          | eapply wft_propsort; bn_wfc
+          | eapply wft_term, ty_nat; bn_wfc
+          | eapply wft_term, ty_empty; bn_wfc
+          | eapply wft_term, ty_prf; eassumption
+          | eapply wft_Id; eassumption
+          | eapply wft_prod; eassumption
+          | eapply wft_sig; eassumption
+          | eapply wft_sigW; eassumption
+          | eapply wft_list; eassumption ].
+
+  Ltac bn_lhs :=
+    first [ eapply ty_eq; [bn_tyarg|bn_arg|bn_arg]
+          | eapply ty_eqty; [bn_tyarg|bn_tyarg]
+          | eapply ty_cast; [bn_tyarg|bn_tyarg|bn_arg|bn_arg] ].
 
   #[export, refine] Instance RedTermAlgProperties
     `{!TypingSubst de} `{!TypeReductionComplete de} `{!TypeConstructorsInj de} `{!PropConstructorsInj de} `{!ConvImplies de al}:
@@ -1189,33 +1469,10 @@ Module AlgorithmicTypingProperties.
       eapply typing_subst1 ; tea.
       eapply TermRefl; eapply wfTermConv; refold; [|now symmetry].
       econstructor; now eapply inf_conv_decl.
-    - intros * tyA tyx tyP tyhr tyy tyA' tyz convA convxy convxz.
-      pose proof tyA as ?%bn_alg_typing_sound.
-      pose proof tyx as ?%bn_typing_sound.
-      pose proof tyP as ?%bn_alg_typing_sound.
-      pose proof tyhr as ?%bn_typing_sound.
-      pose proof tyy as ?%bn_typing_sound.
-      pose proof convA as ?%bn_conv_sound.
-      pose proof convxy as ?%bn_conv_sound.
-      pose proof convxz as ?%bn_conv_sound.
-      destruct tyA, tyx, tyP, tyhr, tyy, tyA', tyz, convA, convxy, convxz.
-      econstructor; tea.
-      2: eapply redalg_one_step; constructor.
-      assert [Γ |-[ de ] tId A' z z ≅ tId A x y].
-      1:{
-        econstructor; symmetry; tea.
-        1,2: econstructor; tea.
-        etransitivity; tea; now symmetry.
-      }
-      econstructor; tea.
-      + econstructor; tea; econstructor; tea.
-        4: econstructor; tea; econstructor; tea.
-        all: eapply ty_conv_compl; tea.
-        now etransitivity.
-      + econstructor; eapply typing_subst2; tea.
-        cbn; rewrite 2!wk1_ren_on, 2!shift_one_eq.
-        econstructor; [econstructor; tea|tea].
-        now econstructor.
+    - intros; bn_prep; apply bn_red_of_de.
+      + eapply ty_IdElim; tea.
+        eapply bn_refl_conv; tea.
+      + eapply (redtm_idElimRefl (ta := de)); tea.
     - intros * tyA tyx tyP tyhr tyy [? tye].
       pose proof tyP as ?%bn_alg_typing_sound.
       pose proof tyy as ?%bn_typing_sound.
@@ -1271,6 +1528,52 @@ Module AlgorithmicTypingProperties.
     - red. intros_bn.
       2: now etransitivity.
       now econstructor.
+    (* Stage OB: reductions of [tEq], [tEqTy] and [tCast]. *)
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eq (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqUniv (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqProp (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqPrf (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqEmpty (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqId (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqPi (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqSig (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqNatL (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqNatZeroR (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqNatSuccR (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqNatZZ (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqNatZS (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqNatSZ (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqNatSS (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqListL (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqListNilR (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqListConsR (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqListNN (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqListNC (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqListCN (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqListCC (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqSigWL (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqSigWR (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqSigWPair (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqTyL (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqTyR (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_eqTyHead (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castL (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castR (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castNe (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castUniv (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castNat (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castEmpty (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castProp (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castPrf (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castPi (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castSig (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castSigWSubst (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castSigWPair (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castListSubst (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castListNil (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castListCons (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castIdSubst (ta := de)); tea].
+    - intros; bn_prep; apply bn_red_of_de; [bn_lhs|eapply (redtm_castIdRefl (ta := de)); tea].
   Qed.
 
   #[export, refine] Instance RedTypeAlgProperties
