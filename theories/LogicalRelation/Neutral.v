@@ -100,6 +100,7 @@ Lemma reflect_Pi
   : reflect (LRPi' RA).
 Proof.
   destruct (ParamRedTy.redL RA).
+  pose proof (ParamRedTy.grdNZ RA).
   intros ???? h.
   pose proof (lrefl h); pose proof (urefl h).
   unshelve econstructor.
@@ -152,9 +153,10 @@ Definition hconv_fst
   [Γ |- n : A] -> [Γ |- n' : A] -> [Γ |- n ~ n' : A] ->
   [PolyRed.shpRed RA ρ h | Δ ||- tFst (ParamRedTy.grd RA) n⟨ρ⟩ ≅ tFst (ParamRedTy.grd RA) n'⟨ρ⟩ : _].
 Proof.
+  pose proof (ParamRedTy.grdNZ RA).
   intros; eapply ihdom; rewrite !wk_fst.
-  1,2: eapply ty_wk; tea; now eapply ty_fst, ty_conv.
-  eapply convneu_wk; tea; now eapply convneu_fst, convneu_conv.
+  1,2: eapply ty_wk; tea; (eapply ty_fst; [now eapply ty_conv | assumption]).
+  eapply convneu_wk; tea; (eapply convneu_fst; [now eapply convneu_conv | assumption]).
 Qed.
 
 #[local]
@@ -190,6 +192,7 @@ Lemma reflect_Sig
   : reflect (LRSig' RA).
 Proof.
   destruct (ParamRedTy.redL RA).
+  pose proof (ParamRedTy.grdNZ RA).
   intros ???? h.
   pose proof (lrefl h); pose proof (urefl h).
   unshelve econstructor.
@@ -205,6 +208,146 @@ Proof.
   * intros; now eapply hconv_snd.
 Qed.
 End ReflectSig.
+
+(** ** Stage O: the grade-0 formers *)
+
+(** At Π0, the η premise of [convtm_eta0] is the reflection of [f·0 x ≅ g·0 x] in [Γ,, A];
+    the applications to two reducible arguments are related by [convneu_app0], which does
+    not compare the arguments. *)
+Section ReflectPi0.
+Context {l Γ A B} (RA : [Γ ||-Π0< l > A ≅ B]).
+
+Let convΠ : [Γ |- A ≅ outTyL0 RA] := whredL_conv (LRPi0' RA).
+
+#[local]
+Definition funred0 {n} : [Γ |- n : A] -> [Γ |- n ~ n : A] -> PiRedTm0 RA n.
+Proof.
+  intros. exists n; cbn.
+  - now eapply redtmwf_refl, ty_conv.
+  - constructor; now eapply convneu_conv.
+Defined.
+
+(** Applications of weakenings of two related neutrals to two arguments of the domain. *)
+#[local]
+Lemma app0_neu {n n' Δ a b} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) :
+  [Γ |- n : A] -> [Γ |- n' : A] -> [Γ |- n ~ n' : A] ->
+  [Δ |- a : (ParamRedTy0.domL RA)⟨ρ⟩] -> [Δ |- b : (ParamRedTy0.domL RA)⟨ρ⟩] ->
+  [× [Δ |- tApp (ParamRedTy0.grd RA) n⟨ρ⟩ a : (ParamRedTy0.codL RA)⟨ρ⟩],
+     [Δ |- tApp (ParamRedTy0.grd RA) n'⟨ρ⟩ b : (ParamRedTy0.codL RA)⟨ρ⟩] &
+     [Δ |- tApp (ParamRedTy0.grd RA) n⟨ρ⟩ a ~ tApp (ParamRedTy0.grd RA) n'⟨ρ⟩ b : (ParamRedTy0.codL RA)⟨ρ⟩]].
+Proof.
+  intros tyn tyn' conv tya tyb; split.
+  - rewrite <- (shift_subst_scons (B := ParamRedTy0.codL RA) (a := a) ρ).
+    eapply ty_app_ren; tea.
+  - rewrite <- (shift_subst_scons (B := ParamRedTy0.codL RA) (a := b) ρ).
+    eapply ty_app_ren; tea.
+  - eapply (convneu_app0 (A := (ParamRedTy0.domL RA)⟨ρ⟩)); tea.
+    2: apply ParamRedTy0.grdZ.
+    rewrite wk_prod0; eapply convneu_wk; tea.
+    now eapply convneu_conv.
+Qed.
+
+Lemma reflect_Pi0
+  (ihdom : forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]),
+        reflect (ArrRed.shpRed RA ρ h))
+  (ihcod : forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]),
+        reflect (ArrRed.posRed RA ρ h))
+  : reflect (LRPi0' RA).
+Proof.
+  destruct (ParamRedTy0.redL RA).
+  pose proof (ParamRedTy0.grdZ RA).
+  intros n n' tyn tyn' h.
+  pose proof (lrefl h); pose proof (urefl h).
+  unshelve econstructor.
+  1,2: now apply funred0.
+  * cbn; eapply convtm_eta0 ; tea.
+    1-4: first [now eapply ty_conv| constructor; now eapply convneu_conv].
+    assert (wfΓA : [|- Γ,, ParamRedTy0.domL RA]) by gtyping.
+    assert [Γ,, ParamRedTy0.domL RA |-[ ta ] tRel 0 : (ParamRedTy0.domL RA)⟨@wk1 Γ (ParamRedTy0.domL RA)⟩]
+    by (rewrite wk1_ren_on; now eapply ty_var0).
+    destruct (app0_neu (@wk1 Γ (ParamRedTy0.domL RA)) wfΓA tyn tyn' h ltac:(eassumption) ltac:(eassumption))
+      as [ty1 ty2 neq].
+    rewrite <- (wk1_ren_on Γ (ParamRedTy0.domL RA) n), <- (wk1_ren_on Γ (ParamRedTy0.domL RA) n'),
+      <- (wk1_ren_on Γ (ParamRedTy0.domL RA) (ParamRedTy0.codL RA)).
+    eapply escapeTm, (ihcod _ _ wfΓA); tea.
+  * cbn; intros Δ a b ρ wfΔ ha hb.
+    destruct (escapeTm _ ha) as [tya _], (escapeTm _ hb) as [tyb _].
+    destruct (app0_neu ρ wfΔ tyn tyn' h tya tyb) as [ty1 ty2 neq].
+    now apply ihcod.
+Qed.
+
+End ReflectPi0.
+
+(** At Σ0, the η premise of [convtm_eta_sig0] compares second projections only. *)
+Section ReflectSig0.
+Context {l Γ A B} (RA : [Γ ||-Σ0< l > A ≅ B]).
+
+Let convΣ : [Γ |- A ≅ outTyL0 RA] := whredL_conv (LRSig0' RA).
+
+#[local]
+Definition sigred0 {n} : [Γ |- n : A] -> [Γ |- n ~ n : A] -> SigRedTm0 RA n.
+Proof.
+  intros. exists n; cbn.
+  - now eapply redtmwf_refl, ty_conv.
+  - constructor; now eapply convneu_conv.
+Defined.
+
+#[local]
+Lemma snd0_neu {n n' Δ} (ρ : Δ ≤ Γ) (wfΔ : [|- Δ]) :
+  [Γ |- n : A] -> [Γ |- n' : A] -> [Γ |- n ~ n' : A] ->
+  [× [Δ |- tSnd (ParamRedTy0.grd RA) n⟨ρ⟩ : (ParamRedTy0.codL RA)⟨ρ⟩],
+     [Δ |- tSnd (ParamRedTy0.grd RA) n'⟨ρ⟩ : (ParamRedTy0.codL RA)⟨ρ⟩] &
+     [Δ |- tSnd (ParamRedTy0.grd RA) n⟨ρ⟩ ~ tSnd (ParamRedTy0.grd RA) n'⟨ρ⟩ : (ParamRedTy0.codL RA)⟨ρ⟩]].
+Proof.
+  intros tyn tyn' conv; rewrite 2!wk_snd; split.
+  1,2: eapply ty_wk; tea.
+  3: eapply convneu_wk; tea.
+  - rewrite <- (shift_subst1 (B := ParamRedTy0.codL RA) (a := tFst (ParamRedTy0.grd RA) n)).
+    now eapply ty_snd, ty_conv.
+  - rewrite <- (shift_subst1 (B := ParamRedTy0.codL RA) (a := tFst (ParamRedTy0.grd RA) n')).
+    now eapply ty_snd, ty_conv.
+  - rewrite <- (shift_subst1 (B := ParamRedTy0.codL RA) (a := tFst (ParamRedTy0.grd RA) n)).
+    now eapply convneu_snd, convneu_conv.
+Qed.
+
+Lemma reflect_Sig0
+  (ihdom : forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]),
+        reflect (ArrRed.shpRed RA ρ h))
+  (ihcod : forall (Δ : context) (ρ : Δ ≤ Γ) (h : [ |-[ ta ] Δ]),
+        reflect (ArrRed.posRed RA ρ h))
+  : reflect (LRSig0' RA).
+Proof.
+  destruct (ParamRedTy0.redL RA).
+  pose proof (ParamRedTy0.grdZ RA).
+  intros n n' tyn tyn' h.
+  pose proof (lrefl h); pose proof (urefl h).
+  unshelve econstructor.
+  1,2: now apply sigred0.
+  * assert (wfΓ : [|-Γ]) by gtyping.
+    destruct (snd0_neu wk_id wfΓ tyn tyn' h) as [ty1 ty2 neq].
+    pose proof (hsnd := ihcod _ wk_id wfΓ _ _ ty1 ty2 neq).
+    destruct (escapeTm _ hsnd) as [_ [_ hconv]].
+    rewrite !wk_id_ren_on in hconv.
+    cbn; eapply convtm_eta_sig0 ; tea.
+    all: first [now eapply ty_conv| constructor; now eapply convneu_conv].
+  * intros Δ ρ wfΔ.
+    destruct (snd0_neu ρ wfΔ tyn tyn' h) as [ty1 ty2 neq].
+    now apply ihcod.
+Qed.
+End ReflectSig0.
+
+Lemma reflect_SigW0 {l Γ A B} (ΣA : [Γ ||-Σw0<l> A ≅ B]) :
+  reflect (LRSigW0' ΣA).
+Proof.
+  red; intros; pose proof (whredL_conv (LRSigW0' ΣA)).
+  assert [Γ |- n : outTyL0 ΣA] by now eapply ty_conv.
+  assert [Γ |- n' : outTyL0 ΣA] by now eapply ty_conv.
+  econstructor.
+  1,2: eapply redtmwf_refl; tea; now eapply ty_conv.
+  2: do 2 constructor; tea.
+  1: eapply convtm_convneu ; [now constructor|..].
+  all: now eapply convneu_conv.
+Qed.
 
 Lemma reflect_Nat {l Γ A B} (NA : [Γ ||-Nat A ≅ B]) : reflect (LRNat_ l NA).
 Proof.
@@ -306,6 +449,9 @@ Proof.
   - now apply reflect_List.
   - now apply reflect_PropSort.
   - now apply reflect_Prf.
+  - now apply reflect_Pi0.
+  - now apply reflect_Sig0.
+  - now apply reflect_SigW0.
 Qed.
 
 Definition neuTerm {l Γ A B} (RA : [Γ ||-<l> A ≅ B]) {n} :=
